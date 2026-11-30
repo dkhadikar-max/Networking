@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import NetworkBackground from '@/components/NetworkBackground';
 import { safeNext, withNext } from '@/lib/authRedirect';
 
@@ -110,6 +111,8 @@ function LoginInner() {
             {error}
           </div>
         )}
+
+        <GoogleSignInButton mode="login" next={next} onError={setError} withDivider />
 
         <form onSubmit={handleSubmit} noValidate>
           <div style={{ fontSize: 11, color: '#64748B', marginBottom: 7, letterSpacing: '0.7px', fontWeight: 600, textTransform: 'uppercase' }}>

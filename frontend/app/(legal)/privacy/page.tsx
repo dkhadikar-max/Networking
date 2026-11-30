@@ -74,6 +74,7 @@ export default function PrivacyPage() {
           <li><strong>Expo</strong> (push notifications) — delivers in-app notifications.</li>
           <li><strong>Google Analytics</strong> (analytics, consent-gated) — aggregated usage stats.</li>
           <li><strong>Cloudflare</strong> (network delivery and Cloudflare Web Analytics) — cookieless, aggregated page-view and performance statistics.</li>
+          <li><strong>Google Sign-In</strong> (optional) — if you choose &ldquo;Sign in with Google&rdquo;, Google confirms your identity and shares your name, email address and whether that email is verified. We do not receive your Google password or access your Google account.</li>
           <li><strong>Railway</strong> (hosting) — runs the application server.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>

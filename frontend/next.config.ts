@@ -21,16 +21,18 @@ const NOINDEX_HEADER = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
 // actually loads (verified 2026-08-01) — Razorpay checkout, GA4
 // (consent-gated), Cloudinary images, and Cloudflare Web Analytics (cookieless
 // beacon Cloudflare injects at its edge: script from static.cloudflareinsights.com,
-// reports to cloudflareinsights.com; added 2026-11-26). No external fonts/Tailwind CDN —
+// reports to cloudflareinsights.com; added 2026-11-26), and Google Identity
+// Services for Sign in with Google (accounts.google.com/gsi/*: script, style,
+// button iframe and its fetches; added 2026-11-26). No external fonts/Tailwind CDN —
 // next/font self-hosts, no CDN is used here.
 const CSP_HEADER = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com https://static.cloudflareinsights.com" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
-  "style-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/client" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
   "img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com https://www.google-analytics.com",
   "font-src 'self'",
-  "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com",
-  "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+  "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com https://accounts.google.com/gsi/",
+  "frame-src https://api.razorpay.com https://checkout.razorpay.com https://accounts.google.com/gsi/",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

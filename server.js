@@ -5236,6 +5236,171 @@ app.post('/api/auth/magic-link/verify', verifyLimiter, async (req, res) => {
   }
 });
 
+// ── GOOGLE SIGN-IN ──
+// The browser gets a Google-signed ID token from Google Identity Services and
+// posts it here. We verify it ourselves against Google's published keys (no
+// extra dependency): RS256 signature, issuer, audience == our client id,
+// expiry, and email_verified. A verified Google email proves inbox ownership
+// as strongly as our magic link, so it signs in the account with that email,
+// or creates one. Not configured (no GOOGLE_CLIENT_ID) => the frontend hides
+// the button and this route answers 503.
+const GOOGLE_CLIENT_ID = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
+let googleJwks = { keys: new Map(), expiresAt: 0, fetchedAt: 0 };
+
+async function getGoogleSigningKey(kid) {
+  const now = Date.now();
+  const stale = now >= googleJwks.expiresAt;
+  // An unknown kid can mean Google rotated keys, but refetch at most once a
+  // minute so forged tokens with random kids can't make us hammer Google.
+  const unknownKid = !googleJwks.keys.has(kid) && now - googleJwks.fetchedAt > 60_000;
+  if (stale || unknownKid) {
+    const r = await fetch(GOOGLE_JWKS_URL);
+    if (!r.ok) throw new Error(`Google JWKS fetch failed: ${r.status}`);
+    const body = await r.json();
+    const keys = new Map();
+    for (const k of (body && body.keys) || []) {
+      if (k && k.kid && k.kty === 'RSA') keys.set(k.kid, crypto.createPublicKey({ key: k, format: 'jwk' }));
+    }
+    const maxAge = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
+    googleJwks = { keys, fetchedAt: now, expiresAt: now + (maxAge ? Number(maxAge[1]) * 1000 : 60 * 60 * 1000) };
+  }
+  return googleJwks.keys.get(kid) || null;
+}
+
+// Returns the verified claims, or null for any token that isn't a valid,
+// current Google ID token for this app. Throws only when Google's keys can't
+// be fetched (an outage, not a bad token).
+async function verifyGoogleIdToken(idToken) {
+  const decoded = jwt.decode(idToken, { complete: true });
+  if (!decoded || !decoded.header || decoded.header.alg !== 'RS256' || !decoded.header.kid) return null;
+  const key = await getGoogleSigningKey(decoded.header.kid);
+  if (!key) return null;
+  try {
+    return jwt.verify(idToken, key, { algorithms: ['RS256'], audience: GOOGLE_CLIENT_ID, issuer: GOOGLE_ISSUERS });
+  } catch (_) {
+    return null;
+  }
+}
+
+app.get('/api/auth/google/config', (req, res) => {
+  res.json({ clientId: GOOGLE_CLIENT_ID || null });
+});
+
+app.post('/api/auth/google', authLimiter, async (req, res) => {
+  try {
+    if (!GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google sign-in is not available', code: 'GOOGLE_NOT_CONFIGURED' });
+    const { credential, age_confirmed, ref_code } = req.body || {};
+    if (typeof credential !== 'string' || !credential || credential.length > 8192) {
+      return res.status(400).json({ error: 'Missing Google credential', code: 'GOOGLE_INVALID' });
+    }
+
+    let claims;
+    try {
+      claims = await verifyGoogleIdToken(credential);
+    } catch (e) {
+      console.error('[google] key fetch failed:', e.message);
+      return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+    }
+    if (!claims) return res.status(401).json({ error: 'Google sign-in failed. Please try again.', code: 'GOOGLE_INVALID' });
+    const email = String(claims.email || '').trim().toLowerCase();
+    if (claims.email_verified !== true || !EMAIL_REGEX.test(email)) {
+      return res.status(401).json({ error: 'Your Google account email is not verified.', code: 'GOOGLE_EMAIL_UNVERIFIED' });
+    }
+
+    const { data: existing, error: lookupErr } = await supabase.from('users').select('*').eq('email', email).maybeSingle();
+    if (lookupErr) {
+      console.error('[google] user lookup failed:', lookupErr.message);
+      return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+    }
+
+    let user = existing;
+    let isNew = false;
+    if (user) {
+      if (user.deleted_at) return res.status(403).json({ error: 'This account is no longer available', code: 'ACCOUNT_UNAVAILABLE' });
+      if (user.banned && user.role !== 'admin') return res.status(403).json({ error: 'Account restricted' });
+      const updates = { failed_login_attempts: 0, lockout_until: null };
+      const justVerified = !user.email_verified;
+      // Google just proved inbox ownership, same as our magic link would.
+      if (justVerified) updates.email_verified = true;
+      if (ADMIN_EMAILS.includes(email) && user.role !== 'admin') updates.role = 'admin';
+      const { error: updErr } = await supabase.from('users').update(updates).eq('id', user.id);
+      if (updErr) console.warn('[google] login update failed:', updErr.message);
+      Object.assign(user, updates);
+      if (justVerified && user.referred_by) {
+        maybeGrantReferralReward(user.referred_by).catch(e => console.error('[ReferralReward] google hook failed:', e.message));
+      }
+    } else {
+      // Same consent gate as the magic-link signup: this creates an account.
+      if (!age_confirmed) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
+      const fallbackName = email.split('@')[0];
+      let name = sanitize(String(claims.name || claims.given_name || ''));
+      if (!name || !hasDisplayableChar(name)) name = sanitize(fallbackName) || 'Member';
+      const id = uuidv4();
+      const nowIso = new Date().toISOString();
+      const newUser = {
+        id, email,
+        // Random, never-disclosed hash (NOT NULL column). The account signs in
+        // with Google; "Forgot password" can set a real password later.
+        password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
+        name: name.slice(0, 120),
+        bio: '', photos: [], instagram: '', linkedin: '', website: '',
+        location: '', lat: null, lng: null, remote: false,
+        skills: [], interests: [],
+        currently_exploring: '', working_on: '', interested_in: '',
+        intent: 'explore-network', role: ADMIN_EMAILS.includes(email) ? 'admin' : 'user', premium: false,
+        trust_score: 0, profile_score: 0, is_profile_complete: false,
+        verification: { status: 'none', confidence: 0 },
+        banned: false, created_at: nowIso,
+        consent_given_at: nowIso, consent_version: 'v1.0',
+        do_not_sell: false, email_verified: true,
+        // true = no forced "set a password" step; Google is the sign-in.
+        password_set: true,
+      };
+      newUser.trust_score   = calcTrust(newUser);
+      newUser.profile_score = calcProfileScore(newUser);
+      newUser.is_profile_complete = isProfileComplete(newUser);
+      const { data: inserted, error: insertErr } = await supabase.from('users').insert(newUser).select().single();
+      if (insertErr) {
+        if (insertErr.code === '23505') {
+          return res.status(409).json({ error: 'Please try again', code: 'RETRY' });
+        }
+        console.error('[google] insert failed:', insertErr.message);
+        return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+      }
+      user = inserted;
+      isNew = true;
+      if (ref_code) {
+        const cleanCode = String(ref_code).replace(/[^a-f0-9]/gi, '').slice(0, 8);
+        if (cleanCode.length >= 6) {
+          try {
+            const { data: referrer } = await supabase.from('users')
+              .select('id').ilike('id', `${cleanCode}%`).limit(1).maybeSingle();
+            if (referrer && referrer.id !== id) {
+              await supabase.from('users').update({ referred_by: referrer.id }).eq('id', id);
+              await supabase.from('user_acquisition').upsert(
+                { user_id: id, source: 'Friend/Referral', referral: referrer.id },
+                { onConflict: 'user_id' }
+              );
+              // Account is verified at creation, so this is the verification moment.
+              maybeGrantReferralReward(referrer.id).catch(e => console.error('[ReferralReward] google signup hook failed:', e.message));
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+    res.cookie('byn_token', jwtToken, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
+    const { data: fullUser } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle();
+    res.json({ token: jwtToken, user: clean(fullUser || user), email_verified: true, is_new: isNew });
+  } catch (e) {
+    console.error('Google sign-in error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // ── SET PASSWORD (magic-link signup completion) ──
 // Magic link is scoped to signup only, per explicit product direction —
 // after the first successful verify, the account still holds the random,

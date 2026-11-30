@@ -7,6 +7,7 @@ import { apiPost } from '@/lib/api';
 import NetworkBackground from '@/components/NetworkBackground';
 import { safeNext, withNext } from '@/lib/authRedirect';
 import { track } from '@/lib/analytics';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 
 const MAGIC_LINK_COOLDOWN_S = 60;
 
@@ -35,6 +36,8 @@ function SignupInner() {
   // (server.js) re-validates and sanitizes this regardless; no need to
   // duplicate that here.
   const refCode = searchParams.get('ref');
+  // Arrived from "Sign in with Google" on /login with no account yet.
+  const fromGoogle = searchParams.get('google') === '1';
 
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -268,6 +271,23 @@ function SignupInner() {
                 {magicError}
               </div>
             )}
+            {fromGoogle && !magicError && (
+              <div style={{ background: 'rgba(21,122,110,.07)', border: '1.5px solid rgba(21,122,110,.2)', borderRadius: 12, padding: '12px 14px', marginBottom: 14, fontSize: 13, color: '#157A6E', lineHeight: 1.5 }}>
+                No account yet for that Google address. Tick both boxes below, then continue with Google to create one.
+              </div>
+            )}
+            {consentCheckboxes}
+            <div style={{ marginTop: 6 }}>
+              <GoogleSignInButton
+                mode="signup"
+                consentGiven={ageConfirmed && termsAccepted}
+                onConsentMissing={() => setMagicError(!ageConfirmed ? 'Please confirm you are 18 or older.' : 'Please accept the Terms and Privacy Policy.')}
+                refCode={refCode}
+                next={next}
+                onError={setMagicError}
+                withDivider
+              />
+            </div>
             <form onSubmit={handleMagicLinkSubmit} noValidate>
               {/* Honeypot — positioned off-screen rather than display:none (some
                   scrapers skip display:none fields), not tab-reachable, no label
@@ -323,7 +343,6 @@ function SignupInner() {
                 onBlur={blurInput}
                 style={{ ...inputStyle, marginBottom: 14 }}
               />
-              {consentCheckboxes}
               <button
                 type="submit"
                 disabled={magicSubmitting || magicCooldown > 0}
