@@ -9,6 +9,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useProfileDrawer } from '@/context/ProfileDrawerContext';
 import Avatar from '@/components/ui/Avatar';
 import MatchModal from '@/components/discover/MatchModal';
+import FinishProfileSheet from '@/components/discover/FinishProfileSheet';
+import { canConnect } from '@/lib/profileStrength';
 import type { LikedMeResponse } from '@/lib/types';
 
 type MatchInfo = { connectionId: string | null; theirPhoto?: string | null; theirName: string };
@@ -22,6 +24,9 @@ export default function LikesPage() {
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [matchInfo, setMatchInfo] = useState<MatchInfo | null>(null);
+  // Someone liked you: the best moment to finish a profile. Connect opens
+  // the inline sheet instead of sending people away to /profile.
+  const [finishFor, setFinishFor] = useState<string | null>(null);
 
   useEffect(() => {
     apiGet<LikedMeResponse>('/api/liked-me')
@@ -30,7 +35,8 @@ export default function LikesPage() {
       .finally(() => setLoading(false));
   }, [toast]);
 
-  async function handleConnect(uid: string) {
+  async function handleConnect(uid: string, skipCheck = false) {
+    if (!skipCheck && user && !canConnect(user)) { closeProfile(); setFinishFor(uid); return; }
     setConnecting(uid);
     const target = data?.profiles?.find(p => p.id === uid);
     try {
@@ -53,14 +59,13 @@ export default function LikesPage() {
       } : prev);
       closeProfile();
     } catch (e) {
-      const err = e as { message?: string; status?: number };
+      const err = e as { message?: string; code?: string };
       const msg = err.message ?? '';
-      if (err.status === 403 && msg.includes('PROFILE_INCOMPLETE')) {
-        toast('Complete your profile to send connection requests', 'error');
-        router.push('/profile');
-      } else if (err.status === 403 && msg.includes('TRUST_TOO_LOW')) {
-        toast('Add more profile details to unlock connections', 'error');
-        router.push('/profile');
+      // The API's code is on err.code; this used to search the message text
+      // for it, which never matched, so these cases fell through to a toast.
+      if (err.code === 'PROFILE_INCOMPLETE' || err.code === 'TRUST_TOO_LOW') {
+        closeProfile();
+        setFinishFor(uid);
       } else {
         toast(msg || 'Failed to connect', 'error');
       }
@@ -181,6 +186,13 @@ export default function LikesPage() {
         )}
 
       </div>
+
+      <FinishProfileSheet
+        open={!!finishFor}
+        targetName={profiles.find(p => p.id === finishFor)?.name ?? null}
+        onClose={() => setFinishFor(null)}
+        onReady={() => { const uid = finishFor; setFinishFor(null); if (uid) handleConnect(uid, true); }}
+      />
 
       <MatchModal
         open={!!matchInfo}

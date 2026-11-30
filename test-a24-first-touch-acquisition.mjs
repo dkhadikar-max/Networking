@@ -294,9 +294,12 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     // this item is about - just insurance), the stored value cannot change.
     const retryUser = await mkUser('Retry User');
     await submitAcquisition(retryUser, 'Instagram');
-    r = await submitAcquisition(retryUser, 'Instagram');
-    check('a second call after the stage has already advanced -> 409 Wrong onboarding stage (unchanged)', r.status === 409, JSON.stringify(r));
-    check('the stored source is still exactly "Instagram" either way', (await acquisitionOf(retryUser)).source === 'Instagram', JSON.stringify(await acquisitionOf(retryUser)));
+    // 2026-11-30 onboarding redesign: the question is optional and asked AFTER onboarding, so it
+    // is accepted at any stage (no more 409). A later answer must still neither move the stage
+    // nor replace the first-touch value - asserted with a DIFFERENT source to make that visible.
+    r = await submitAcquisition(retryUser, 'YouTube');
+    check('a second call after the stage has already advanced -> 200, stage stays "intent" (not moved back or forward)', r.status === 200 && r.body?.stage === 'intent' && (await stageOf(retryUser)) === 'intent', JSON.stringify(r));
+    check('the stored source is still exactly "Instagram" (first-touch kept)', (await acquisitionOf(retryUser)).source === 'Instagram', JSON.stringify(await acquisitionOf(retryUser)));
 
     console.log('\n--- concurrent onboarding writes cannot lose the first attribution - genuine racing submissions still converge on exactly ONE value ---');
     const raceUser = await mkUser('Race User');

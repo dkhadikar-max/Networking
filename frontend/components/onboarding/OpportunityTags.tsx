@@ -1,53 +1,46 @@
 'use client';
 
-const POPULAR_INTERESTS = [
-  'Startups','SaaS','VC / Investing','E-commerce','Creator Economy',
-  'Web3 / Crypto','AI / ML','Product Management','Marketing','Sales',
-  'Design','Engineering','Finance','Climate Tech','EdTech','HealthTech',
-  'B2B','Freelancing','Leadership','Community Building',
+export const POPULAR_INTERESTS = [
+  'Startups','SaaS','AI / ML','VC / Investing','Product Management','Engineering',
+  'Design','Marketing','Sales','E-commerce','Creator Economy','Finance',
+  'B2B','Freelancing','Leadership','Community Building','Climate Tech','EdTech',
+  'HealthTech','Web3 / Crypto',
 ];
 
 interface Props {
   selected: string[];
   onChange: (tags: string[]) => void;
+  // Interests already on the profile (Discover sheet): shown as selected and
+  // not removable here, so the sheet only ever adds.
+  locked?: string[];
 }
 
-export default function OpportunityTags({ selected, onChange }: Props) {
+export default function OpportunityTags({ selected, onChange, locked = [] }: Props) {
   const toggle = (tag: string) => {
-    onChange(
-      selected.includes(tag)
-        ? selected.filter(t => t !== tag)
-        : [...selected, tag]
-    );
+    if (locked.includes(tag)) return;
+    onChange(selected.includes(tag) ? selected.filter(t => t !== tag) : [...selected, tag]);
   };
+  const all = [...locked.filter(t => !POPULAR_INTERESTS.includes(t)), ...POPULAR_INTERESTS];
 
   return (
-    <div>
-      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: 10 }}>
-        Your interests
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {POPULAR_INTERESTS.map(tag => {
-          const active = selected.includes(tag);
-          return (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => toggle(tag)}
-              style={{
-                padding: '7px 13px', borderRadius: 999, fontSize: 13, fontWeight: 600,
-                border: active ? '1.5px solid #157A6E' : '1.5px solid #E2E8F0',
-                background: active ? '#157A6E' : '#F8FAFC',
-                color: active ? '#fff' : '#64748B',
-                cursor: 'pointer', transition: 'all 0.15s ease',
-                fontFamily: 'inherit',
-              }}
-            >
-              {tag}
-            </button>
-          );
-        })}
-      </div>
+    <div className="ob-chips" role="group" aria-label="Interests">
+      {all.map(tag => {
+        const active = selected.includes(tag) || locked.includes(tag);
+        return (
+          <button
+            key={tag}
+            type="button"
+            className="ob-chip"
+            aria-pressed={active}
+            onClick={() => toggle(tag)}
+          >
+            {active && (
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3L9.5 3.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            )}
+            {tag}
+          </button>
+        );
+      })}
     </div>
   );
 }

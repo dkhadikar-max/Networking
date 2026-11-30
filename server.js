@@ -9210,7 +9210,11 @@ app.post('/api/onboarding/acquisition', onboardingLimiter, auth, async (req, res
     // unverified account.
     if (!user.email_verified) return res.status(403).json({ error: 'Verify your email first', code: 'EMAIL_NOT_VERIFIED' });
     const stage = user.onboarding_stage || 'acquisition';
-    if (stage !== 'acquisition') return res.status(409).json({ error: 'Wrong onboarding stage', stage });
+    // 2026-11-30 onboarding redesign: this question is no longer the first
+    // screen. The web app asks it, optionally, after onboarding (on the
+    // "first matches" screen), so it is accepted at ANY stage. It only
+    // advances the stage when it is answered first (older clients' order);
+    // first-touch storage below means a repeat answer changes nothing.
 
     const { source, referral } = req.body;
     if (!source || !ACQUISITION_SOURCES.includes(source)) {
@@ -9241,13 +9245,17 @@ app.post('/api/onboarding/acquisition', onboardingLimiter, auth, async (req, res
     );
     if (upsertErr) throw new Error(upsertErr.message);
 
-    const { error: updateErr } = await supabase.from('users')
-      .update({ onboarding_stage: 'intent' }).eq('id', user.id);
-    if (updateErr) throw new Error(updateErr.message);
+    let nextStage = stage;
+    if (stage === 'acquisition') {
+      const { error: updateErr } = await supabase.from('users')
+        .update({ onboarding_stage: 'intent' }).eq('id', user.id);
+      if (updateErr) throw new Error(updateErr.message);
+      nextStage = 'intent';
+    }
 
     const elapsedAcq = Math.round((Date.now() - new Date(user.created_at).getTime()) / 1000);
-    console.log(`[Onboarding] userId=${user.id} stage=intent elapsed=${elapsedAcq}s source=${source}`);
-    res.json({ stage: 'intent' });
+    console.log(`[Onboarding] userId=${user.id} acquisition answered at stage=${stage} elapsed=${elapsedAcq}s source=${source}`);
+    res.json({ stage: nextStage });
   } catch(e) {
     console.error('Onboarding acquisition error:', e);
     res.status(500).json({ error: 'Internal server error' });
@@ -9266,7 +9274,10 @@ app.post('/api/onboarding/intent', onboardingLimiter, auth, async (req, res) => 
     }
     if (!user.email_verified) return res.status(403).json({ error: 'Verify your email first', code: 'EMAIL_NOT_VERIFIED' });
     const stage = user.onboarding_stage || 'acquisition';
-    if (stage !== 'intent') return res.status(409).json({ error: 'Wrong onboarding stage', stage });
+    // Intent is now the FIRST screen; the acquisition question is optional
+    // and asked later, so 'acquisition' (not yet answered) is accepted too.
+    // 'profile' is accepted so "Back" from the profile step can change it.
+    if (!['acquisition', 'intent', 'profile'].includes(stage)) return res.status(409).json({ error: 'Wrong onboarding stage', stage });
 
     const { intents } = req.body;
     if (!Array.isArray(intents) || intents.length === 0) {
@@ -9276,6 +9287,11 @@ app.post('/api/onboarding/intent', onboardingLimiter, auth, async (req, res) => 
     if (invalid.length) return res.status(400).json({ error: 'Invalid intent values: ' + invalid.join(', ') });
 
     const deduped = [...new Set(intents)];
+    if (stage === 'profile') {
+      // A changed answer (via Back) replaces the earlier one.
+      const { error: delErr } = await supabase.from('user_intents').delete().eq('user_id', user.id);
+      if (delErr) throw new Error(delErr.message);
+    }
     const rows = deduped.map(intent => ({ id: uuidv4(), user_id: user.id, intent }));
     const { error: upsertErr } = await supabase.from('user_intents')
       .upsert(rows, { onConflict: 'user_id,intent', ignoreDuplicates: true });
@@ -9381,12 +9397,14 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     userUpdates.profile_score       = calcProfileScore(merged);
     userUpdates.is_profile_complete = isProfileComplete(merged);
 
-    // Onboarding completion uses the SAME threshold profileGuard enforces
-    // downstream — not a second definition of "complete". If this
-    // submission doesn't reach it, the fields above are still persisted
-    // (nothing the user entered is lost) but onboarding_stage stays
-    // 'profile', so they can keep editing and resubmit.
-    const qualifies = userUpdates.is_profile_complete;
+    // 2026-11-30 redesign ("value first"): onboarding now finishes with just
+    // a photo (plus the name and goal it already has), so people reach
+    // Discover and see real matches before being asked for more. The full
+    // bar (isProfileComplete: score >= 70 + photo) is unchanged and still
+    // enforced by profileGuard on Connect / Swipe / Circles, where the web
+    // app asks for the missing pieces inline. A photo stays required here
+    // because Discover can neither show nor serve anyone without one.
+    const qualifies = (merged.photos || []).length >= 1;
     if (qualifies) {
       userUpdates.onboarding_stage = 'complete';
       userUpdates.onboarding_completed_at = new Date().toISOString();
@@ -9445,13 +9463,14 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     console.log(`[Onboarding] userId=${user.id} stage=${qualifies ? 'complete' : 'profile(retry)'} elapsed=${elapsedPro}s score=${userUpdates.profile_score} gate=${qualifies ? 'pass' : 'fail'}`);
 
     if (!qualifies) {
+      // Same code/shape as before, so existing clients keep working; the only
+      // thing missing now is the photo.
       return res.status(403).json({
-        error: 'Complete your profile to continue',
+        error: 'Add a profile photo to continue',
         code: 'PROFILE_INCOMPLETE',
         profile_score: userUpdates.profile_score,
         required_score: PROFILE_COMPLETION_THRESHOLD,
-        // A photo is part of "complete" even when the score alone would clear the bar.
-        photo_required: (merged.photos || []).length < 1,
+        photo_required: true,
         checklist: profileScoreChecklist(merged),
       });
     }
@@ -9460,6 +9479,11 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
       stage: 'complete',
       trust_score: userUpdates.trust_score,
       profile_score: userUpdates.profile_score,
+      // Whether Connect/Swipe will already work, and what's left if not, so
+      // the client can say so up front instead of on the first 403.
+      is_profile_complete: userUpdates.is_profile_complete,
+      required_score: PROFILE_COMPLETION_THRESHOLD,
+      checklist: profileScoreChecklist(merged),
     });
   } catch(e) {
     console.error('Onboarding profile error:', e);

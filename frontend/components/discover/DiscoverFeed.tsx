@@ -12,6 +12,8 @@ import SwipeCardSkeleton from './SwipeCardSkeleton';
 import ContextPanel from './ContextPanel';
 import ProfileInspectOverlay from './ProfileInspectOverlay';
 import MatchModal from './MatchModal';
+import FinishProfileSheet from './FinishProfileSheet';
+import { canConnect, stepsToConnect, describeSteps } from '@/lib/profileStrength';
 import DiscoverFilters, { DEFAULT_FILTERS, activeFilterCount } from './DiscoverFilters';
 import type { FilterState } from './DiscoverFilters';
 import type { DiscoverProfile } from '@/lib/types';
@@ -86,6 +88,11 @@ export default function DiscoverFeed() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const filtersRef = useRef(filters);
   const [dailySignal, setDailySignal] = useState<DailySignal | null>(null);
+  // Browsing is open to everyone with a photo; connecting needs the full
+  // profile. When it isn't there yet, Connect opens this sheet instead of
+  // failing, then finishes the connect once the details are saved.
+  const [finishFor, setFinishFor] = useState<DiscoverProfile | null>(null);
+  const [finishOpen, setFinishOpen] = useState(false);
 
   useEffect(() => { filtersRef.current = filters; }, [filters]);
 
@@ -145,9 +152,15 @@ export default function DiscoverFeed() {
     load(true);
   }
 
-  async function handleConnect(profile: DiscoverProfile) {
+  function openFinish(profile: DiscoverProfile | null) {
+    setFinishFor(profile);
+    setFinishOpen(true);
+  }
+
+  async function handleConnect(profile: DiscoverProfile, skipCheck = false) {
     const uid = getUid(profile);
     if (!uid) return;
+    if (!skipCheck && user && !canConnect(user)) { openFinish(profile); return; }
     try {
       const res = await apiPost<{ match?: boolean; connectionId?: string | null }>('/api/connect', { userId: uid });
       track('connect_request', { source: 'discover' });
@@ -160,6 +173,8 @@ export default function DiscoverFeed() {
       }
       handleSkip(profile, false); // connect already recorded in swipes table
     } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === 'PROFILE_INCOMPLETE' || code === 'TRUST_TOO_LOW') { openFinish(profile); return; }
       toast(e instanceof Error ? e.message : 'Failed to connect', 'error');
     }
   }
@@ -209,6 +224,14 @@ export default function DiscoverFeed() {
           </button>
         </div>
 
+
+        {/* Browsing mode: connecting still needs a couple of details */}
+        {user && !canConnect(user) && (user.photos?.length ?? 0) > 0 && (
+          <div className="ob-nudge" role="note">
+            <span className="ob-nudge-text"><strong>You’re browsing.</strong> To start connecting, {describeSteps(stepsToConnect(user))}.</span>
+            <button type="button" className="ob-btn ob-btn-secondary ob-btn-sm" onClick={() => openFinish(null)}>Finish</button>
+          </div>
+        )}
 
         {/* Daily signal — shown only when count > 0 */}
         {dailySignal && (
@@ -306,6 +329,17 @@ export default function DiscoverFeed() {
       <ProfileInspectOverlay
         profile={peeking}
         onClose={() => setPeeking(null)}
+      />
+
+      <FinishProfileSheet
+        open={finishOpen}
+        targetName={finishFor ? ((finishFor.user ?? finishFor) as { name?: string }).name ?? null : null}
+        onClose={() => setFinishOpen(false)}
+        onReady={() => {
+          setFinishOpen(false);
+          if (finishFor) handleConnect(finishFor, true);
+          else toast('You’re all set. Connect with anyone you like.', 'success');
+        }}
       />
 
       <MatchModal
