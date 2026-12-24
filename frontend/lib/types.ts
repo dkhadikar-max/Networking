@@ -82,6 +82,35 @@ export type Message = {
   connection_id: string;
 };
 
+// Contact sharing (server.js "CONTACT SHARING"). `shared` is present only on
+// the caller's own (outgoing) requests and only for granted fields; a granted
+// field whose value the sharer has since removed comes back as null.
+export type ContactField = 'phone' | 'email';
+
+export type ContactRequest = {
+  id: string;
+  connection_id: string;
+  direction: 'outgoing' | 'incoming';
+  want_phone: boolean;
+  want_email: boolean;
+  granted_phone: boolean;
+  granted_email: boolean;
+  status: 'pending' | 'approved' | 'declined' | 'auto_shared';
+  created_at: string;
+  responded_at: string | null;
+  shared?: { phone?: string | null; email?: string | null };
+};
+
+export type ContactSharingSettings = {
+  mode: 'ask' | 'auto';
+  auto_share_phone: boolean;
+  auto_share_email: boolean;
+  phone: string | null;
+  phone_verified: boolean;
+  contact_email: string | null;
+  login_email?: string | null;
+};
+
 export type LikedMeResponse = {
   premium_required?: boolean;
   count?: number;

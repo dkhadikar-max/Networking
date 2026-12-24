@@ -5,7 +5,8 @@ export const metadata: Metadata = {
   description: 'How Build Your Network collects, uses, and protects your personal data.',
 };
 
-const LAST_UPDATED = 'May 21, 2026';
+// Set to the date the Contact Sharing release goes live (section 10 promises 14 days' notice of material changes).
+const LAST_UPDATED = 'October 14, 2026';
 const CONTACT_EMAIL = 'privacy@buildyournetwork.online';
 
 export default function PrivacyPage() {
@@ -22,6 +23,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Account data:</strong> name, email address, hashed password, and the date you created your account.</li>
           <li><strong>Profile data:</strong> bio, headline, profession, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, and what you are working on.</li>
+          <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your matches asked for and what you chose to share.</li>
           <li><strong>Location data:</strong> approximate GPS coordinates (rounded to ~1 km) if you enable location-based discovery. We never collect precise real-time location.</li>
           <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
           <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral) — collected once during onboarding.</li>
@@ -42,6 +44,7 @@ export default function PrivacyPage() {
             {[
               ['Provide the platform and match you with other users', 'Contract (Art. 6.1.b)'],
               ['Verify your email address', 'Contract (Art. 6.1.b)'],
+              ['Share your phone number or contact email with a match who asks for it — only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
               ['Send transactional emails (OTP, receipts, deletion warnings)', 'Contract (Art. 6.1.b)'],
               ['Process payments and prevent fraud', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
               ['Analyse aggregate platform usage to improve the product', 'Legitimate interest (Art. 6.1.f)'],
@@ -78,6 +81,12 @@ export default function PrivacyPage() {
           <li><strong>Railway</strong> (hosting) — runs the application server.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>
+        <p><strong>Contact details shared with other users.</strong> Your phone number and contact email are never shown on your profile. A user you have matched with (an active, unexpired connection) can ask for them in your conversation. What happens next depends on your setting:</p>
+        <ul>
+          <li><strong>Ask to Share</strong> (the default): nothing is shared until you approve the request. You choose each detail separately and can decline.</li>
+          <li><strong>Auto-share</strong> (only if you turn it on): the details you enabled are shared automatically when a match asks. Anything you did not enable stays private until you approve it.</li>
+        </ul>
+        <p>Only the match you shared with can see a shared detail, inside that conversation, and only while the connection lasts and neither of you has blocked the other. If you change or remove a detail in your settings, every match sees the change. Removing it withdraws it from everyone you shared it with. Bear in mind that a match may already have copied or saved a detail you shared; we cannot take it back from them.</p>
       </Section>
 
       <Section title="6. Your rights">
@@ -85,7 +94,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Access:</strong> download all your data at <em>Settings → Export my data</em> or by emailing {CONTACT_EMAIL}.</li>
           <li><strong>Erasure:</strong> delete your account and all associated data at <em>Settings → Delete account</em>. Deletion is immediate and irreversible.</li>
-          <li><strong>Rectification:</strong> update your profile at any time from the Edit Profile screen.</li>
+          <li><strong>Rectification:</strong> update your profile at any time from the Edit Profile screen, and your phone number, contact email and sharing mode from <em>Profile → Contact Sharing</em>.</li>
           <li><strong>Portability:</strong> your data export is provided as a structured JSON file.</li>
           <li><strong>Withdraw consent:</strong> toggle analytics cookies off at any time.</li>
           <li><strong>Do Not Sell (CCPA):</strong> California residents may opt out of any sale of personal information at <em>Settings → Privacy → Do Not Sell My Data</em>. We do not currently sell personal data, but this setting is available as required by law.</li>
@@ -96,6 +105,7 @@ export default function PrivacyPage() {
 
       <Section title="7. Data retention">
         <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account and all associated data are permanently deleted.</p>
+        <p>Your phone number and contact email are kept until you remove them in Contact Sharing settings or delete your account. Records of contact requests (which details were asked for and shared, never the details themselves) are kept while the conversation exists. They are deleted if either of you blocks the other or deletes their account.</p>
         <p>After you request account deletion, all data is erased immediately. Payment records may be retained for up to 7 years to comply with financial regulations.</p>
       </Section>
 

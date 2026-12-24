@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import type { User } from '@/lib/types';
 import { formatIntent } from '@/lib/intent';
+import ContactSharingSettings from '@/components/profile/ContactSharingSettings';
 import {
   IconBack,
   IconVerified,
@@ -376,6 +377,9 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
             </div>
           </section>
         )}
+
+        {/* -- CONTACT SHARING — self only (see ContactSharingSettings). -- */}
+        {isSelf && <ContactSharingSettings />}
 
         {/* -- ACCOUNT — self only. There was previously no way to sign out
                on mobile at all (DesktopNav has it, BottomNav never did),

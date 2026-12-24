@@ -11,8 +11,11 @@ import Avatar from '@/components/ui/Avatar';
 import PriorityMessageModal from '@/components/ui/PriorityMessageModal';
 import { formatIntent } from '@/lib/intent';
 import { getReplySuggestions } from '@/lib/replySuggestions';
-import type { Connection, Message } from '@/lib/types';
+import type { Connection, ContactField, ContactRequest, Message } from '@/lib/types';
+import { ContactRequestCard, ContactRequestSheet } from '@/components/chat/ContactSharing';
 import {
+  IconPhone,
+  IconMail,
   IconBack,
   IconVerified,
   IconIntent,
@@ -90,15 +93,29 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showPriority, setShowPriority] = useState(false);
+  const [contactRequests, setContactRequests] = useState<ContactRequest[]>([]);
+  const [contactSheet, setContactSheet] = useState<ContactField | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const fetchMessages = useCallback(async () => {
+  // Both fetches stay silent on failure but report it (false) so the poll can back off.
+  const fetchMessages = useCallback(async (): Promise<boolean> => {
     try {
       const data = await apiGet<Message[]>(`/api/messages/${connectionId}`);
       setMessages(Array.isArray(data) ? data : []);
-    } catch { /* silent background poll */ }
+      return true;
+    } catch { return false; /* silent background poll */ }
+  }, [connectionId]);
+
+  // Contact requests ride the same poll as messages; a failure here never
+  // affects the conversation itself (e.g. an expired connection answers 400).
+  const fetchContactRequests = useCallback(async (): Promise<boolean> => {
+    try {
+      const data = await apiGet<ContactRequest[]>(`/api/contact-requests/${connectionId}`);
+      setContactRequests(Array.isArray(data) ? data : []);
+      return true;
+    } catch { return false; /* silent background poll */ }
   }, [connectionId]);
 
   useEffect(() => {
@@ -111,6 +128,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
         ]);
         setConnection(conn ?? null);
         setMessages(Array.isArray(msgs) ? msgs : []);
+        fetchContactRequests();
       } catch {
         toast('Failed to load conversation', 'error');
       } finally {
@@ -118,7 +136,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
       }
     }
     init();
-  }, [connectionId, toast]);
+  }, [connectionId, toast, fetchContactRequests]);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,8 +146,10 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
     async function tick() {
       if (cancelled) return;
       if (!document.hidden) {
-        try { await fetchMessages(); errors = 0; }
-        catch { errors = Math.min(errors + 1, 5); }
+        // Backoff follows the messages fetch only: the contact-requests endpoint can fail
+        // for reasons that leave the conversation fine (e.g. an expired connection answers 400).
+        const [messagesOk] = await Promise.all([fetchMessages(), fetchContactRequests()]);
+        errors = messagesOk ? 0 : Math.min(errors + 1, 5);
       }
       if (!cancelled) {
         const delay = document.hidden ? 30_000 : Math.min(4000 * 2 ** errors, 32_000);
@@ -151,11 +171,11 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
       if (pollRef.current) clearTimeout(pollRef.current as unknown as ReturnType<typeof setTimeout>);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [fetchMessages]);
+  }, [fetchMessages, fetchContactRequests]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+  }, [messages.length, contactRequests.length]);
 
   async function sendMessage(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -220,6 +240,19 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
     if (!user || !connection?.user) return [];
     return getReplySuggestions(messages, user, connection.user, connection.icebreakers ?? [], ICEBREAKER_TEMPLATES);
   }, [messages, user, connection]);
+
+  // Contact-request cards sit in the timeline at the time they were made:
+  // slot i = cards shown just before message i (slot messages.length = after the last one).
+  const contactSlots = useMemo(() => {
+    const slots = new Map<number, ContactRequest[]>();
+    for (const r of contactRequests) {
+      const t = new Date(r.created_at).getTime();
+      let i = groupedMessages.findIndex(m => new Date(m.created_at).getTime() > t);
+      if (i === -1) i = groupedMessages.length;
+      slots.set(i, [...(slots.get(i) ?? []), r]);
+    }
+    return slots;
+  }, [contactRequests, groupedMessages]);
 
   if (loading) {
     return (
@@ -313,8 +346,26 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
           </button>
         </div>
 
-        {/* Right Actions: Expiry & Priority Badge & Options */}
+        {/* Right Actions: Contact sharing, Expiry & Priority Badge & Options */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setContactSheet('phone')}
+            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-[#157A6E] hover:bg-slate-50 active:scale-90 transition-all cursor-pointer rounded-full"
+            title="Request phone number"
+            aria-label="Request phone number"
+          >
+            <IconPhone size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setContactSheet('email')}
+            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-[#157A6E] hover:bg-slate-50 active:scale-90 transition-all cursor-pointer rounded-full"
+            title="Request email address"
+            aria-label="Request email address"
+          >
+            <IconMail size={18} />
+          </button>
           <div className="flex flex-col items-end justify-center shrink-0">
             <button
               type="button"
@@ -343,6 +394,17 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
         targetId={other.id}
         targetName={other.name}
       />
+
+      {contactSheet && (
+        <ContactRequestSheet
+          key={contactSheet}
+          initial={contactSheet}
+          connectionId={connectionId}
+          otherName={other.name}
+          onClose={() => setContactSheet(null)}
+          onSent={fetchContactRequests}
+        />
+      )}
 
       {/* -- MESSAGE CANVAS (LinkedIn-style clean white canvas & inner column) -- */}
       <div className="flex-1 overflow-y-auto bg-white text-left no-scrollbar">
@@ -388,12 +450,15 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
 
           {/* Message Stream */}
           <div className="space-y-1.5">
-            {groupedMessages.map((msg) => {
+            {groupedMessages.map((msg, index) => {
               const { id, text: msgText, created_at, isMe, isLastInGroup } = msg;
 
               return (
+                <div key={id}>
+                {contactSlots.get(index)?.map(r => (
+                  <ContactRequestCard key={r.id} request={r} otherName={other.name} onChanged={fetchContactRequests} />
+                ))}
                 <div
-                  key={id}
                   className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
                   {/* Other party avatar beside last message of group */}
@@ -435,8 +500,12 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
                     </div>
                   </div>
                 </div>
+                </div>
               );
             })}
+            {contactSlots.get(groupedMessages.length)?.map(r => (
+              <ContactRequestCard key={r.id} request={r} otherName={other.name} onChanged={fetchContactRequests} />
+            ))}
           </div>
           <div ref={bottomRef} />
         </div>
