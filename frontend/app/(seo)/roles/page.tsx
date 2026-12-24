@@ -121,7 +121,7 @@ export default function RolesHubPage() {
         </section>
 
         <section className="rounded-2xl bg-[var(--primary)] p-8 text-center text-white space-y-4 max-w-3xl">
-          <h2 className="text-2xl font-bold">Join India's professional network</h2>
+          <h2 className="text-2xl font-bold">Join India&apos;s professional network</h2>
           <p className="text-teal-100 text-sm">Free to join. No app download needed. Works in your browser.</p>
           <a
             href={`${APP_URL}/signup`}

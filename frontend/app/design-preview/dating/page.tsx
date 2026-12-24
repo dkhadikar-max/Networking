@@ -30,7 +30,7 @@ function HingeStyle() {
 
       <div className="px-5 space-y-4 pb-24">
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/60">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">I'm looking for</p>
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">I&apos;m looking for</p>
           <p className="text-2xl font-medium font-serif text-[#157A6E] leading-tight">{MOCK_PROFILE.intent}</p>
         </div>
 
@@ -183,7 +183,7 @@ export default function DatingStylesShowcase() {
         {/* Style 1 */}
         <div className="flex flex-col items-center gap-6">
           <div className="text-center">
-            <h2 className="text-xl font-bold text-slate-800">The "Editorial" Style</h2>
+            <h2 className="text-xl font-bold text-slate-800">The &quot;Editorial&quot; Style</h2>
             <p className="text-sm text-slate-500 mt-1">Inspired by Hinge. Conversational, clean, structured.</p>
           </div>
           <HingeStyle />
@@ -192,7 +192,7 @@ export default function DatingStylesShowcase() {
         {/* Style 2 */}
         <div className="flex flex-col items-center gap-6">
           <div className="text-center">
-            <h2 className="text-xl font-bold text-slate-800">The "Vibrant Stack" Style</h2>
+            <h2 className="text-xl font-bold text-slate-800">The &quot;Vibrant Stack&quot; Style</h2>
             <p className="text-sm text-slate-500 mt-1">Inspired by Bumble. Bold, friendly, app-native.</p>
           </div>
           <BumbleStyle />
@@ -201,7 +201,7 @@ export default function DatingStylesShowcase() {
         {/* Style 3 */}
         <div className="flex flex-col items-center gap-6">
           <div className="text-center">
-            <h2 className="text-xl font-bold text-slate-800">The "Cinematic" Style</h2>
+            <h2 className="text-xl font-bold text-slate-800">The &quot;Cinematic&quot; Style</h2>
             <p className="text-sm text-slate-500 mt-1">Inspired by Raya. Ultra-premium, exclusive, minimal.</p>
           </div>
           <RayaStyle />

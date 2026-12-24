@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import CookieSettingsLink from '@/components/ui/CookieSettingsLink';
 
 interface Faq { q: string; a: string }
@@ -41,10 +42,10 @@ export default function SeoPage({ headline, subheadline, body, tags, faqs, cta, 
         borderBottom: '1px solid rgba(253,232,215,0.6)',
       }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <a href="/" style={{ fontWeight: 800, fontSize: 18, color: C.primary, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Link href="/" style={{ fontWeight: 800, fontSize: 18, color: C.primary, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <img src="/assets/logo.png" alt="Build Your Network" width={26} height={26} style={{ borderRadius: 6 }} />
             Build Your Network
-          </a>
+          </Link>
           <a href="/signup" style={{
             background: C.primary, color: '#fff', padding: '9px 18px',
             borderRadius: 8, fontWeight: 600, fontSize: 13, textDecoration: 'none',
@@ -59,7 +60,7 @@ export default function SeoPage({ headline, subheadline, body, tags, faqs, cta, 
 
         {/* Breadcrumb */}
         <p style={{ fontSize: 13, color: C.textMuted, marginBottom: 32 }}>
-          <a href="/" style={{ color: C.primary, textDecoration: 'none' }}>Home</a>
+          <Link href="/" style={{ color: C.primary, textDecoration: 'none' }}>Home</Link>
           {breadcrumb.map(b => (
             <span key={b.href}> › <a href={b.href} style={{ color: C.primary, textDecoration: 'none' }}>{b.label}</a></span>
           ))}

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { SAMPLE_USER } from './samples';
 import { formatIntent } from '@/lib/intent';
@@ -18,7 +18,10 @@ import ProfileView from '@/components/profile/ProfileView';
  * "View Full Profile" transitions to the unconstrained editorial document.
  */
 export default function DiscoverySummaryCard() {
-  const u = SAMPLE_USER as any;
+  const u: {
+    name?: string; photos?: string[]; headline?: string; location?: string; intent?: string;
+    working_on?: string; currently_exploring?: string; skills?: string[]; verified?: boolean; profile_score?: number;
+  } = SAMPLE_USER;
   const name: string        = u.name                ?? '';
   const photos: string[]    = u.photos              ?? [];
   const headline: string    = u.headline            ?? '';
@@ -35,11 +38,8 @@ export default function DiscoverySummaryCard() {
   const [imgErr, setImgErr]             = useState(false);
   const [connected, setConnected]       = useState(false);
   const [showFullProfile, setShowFullProfile] = useState(false);
-  const [mounted, setMounted]           = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // false on the server render, true once hydrated on the client (portal target is document.body).
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   const hasPhoto = photos.length > 0 && !imgErr;
 

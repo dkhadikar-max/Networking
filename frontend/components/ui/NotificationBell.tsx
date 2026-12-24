@@ -39,8 +39,8 @@ export default function NotificationBell() {
       }
     }
 
-    fetchCount().catch(() => {});
-    timer = setTimeout(tick, 30_000);
+    // First fetch goes through tick (a timer callback), then tick schedules the 30s cadence.
+    timer = setTimeout(tick, 0);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;

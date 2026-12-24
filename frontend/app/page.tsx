@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import LandingClient from '@/components/landing/LandingClient';
 import MobileNav from '@/components/landing/MobileNav';
 import FeedbackWidget from '@/components/landing/FeedbackWidget';
@@ -223,10 +224,10 @@ export default async function HomePage() {
       {/* Nav */}
       <nav>
         <div className="nav-inner">
-          <a href="/" className="logo">
+          <Link href="/" className="logo">
             <img src="/assets/logo.png" className="logo-img" alt="Build Your Network" width={28} height={28} fetchPriority="high" />
             Build Your Network
-          </a>
+          </Link>
           <MobileNav />
         </div>
       </nav>
