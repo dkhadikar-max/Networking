@@ -127,6 +127,10 @@ function pick(row, selectParam, cols, table) {
 const translator = http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {
+    // One connection per request. The server's fetch (undici) otherwise reuses keep-alive sockets, and on a
+    // slow or busy machine a reused socket can be closed under it (ECONNRESET), which the server correctly
+    // reports as a database fault - a harness artifact, not a result.
+    res.setHeader('Connection', 'close');
     const url = new URL(req.url, 'http://mock'); const table = url.pathname.replace(/^\/rest\/v1\//, '');
     const raw = Buffer.concat(chunks).toString('utf8'); let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
     const wantObject = (req.headers.accept || '').includes('vnd.pgrst.object+json'); const prefer = req.headers.prefer || '';
@@ -229,11 +233,24 @@ Module._load = function (request) {
   let out = ''; const child = spawn(process.execPath, ['-r', stub, SERVER_JS], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
   let exited = null; child.on('exit', c => { exited = c; });
-  await waitFor(() => /Server on port/.test(out) || exited !== null, 60000, 200);
+  await waitFor(() => /Server on port/.test(out) || exited !== null, 180000, 200); // slow machines: boot can take minutes
   const base = `http://127.0.0.1:${port}`;
+  // Test -> server calls: retry only when the request provably never reached the server (ECONNREFUSED), or
+  // for an idempotent GET that was reset. Never re-sends a write that may have been applied.
+  const retryFetch = async (method, url, init) => {
+    for (let attempt = 0; ; attempt++) {
+      try { return await fetch(url, init); }
+      catch (e) {
+        const code = e?.cause?.code;
+        const safe = code === 'ECONNREFUSED' || (method === 'GET' && code === 'ECONNRESET');
+        if (!safe || attempt >= 3) throw e;
+        await sleep(300 * (attempt + 1));
+      }
+    }
+  };
   const tok = id => jwt.sign({ id, email: `${id}@example.test`, name: 'T' }, JWT_SECRET, { expiresIn: '1h' });
   let ipN = 0;
-  const call = async (method, p, as, body) => { const r = await fetch(base + p, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(as ? { Authorization: `Bearer ${tok(as)}` } : {}), 'X-Forwarded-For': `10.4.${Math.floor(++ipN / 250)}.${ipN % 250 + 1}` }, body: body !== undefined ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch {} return { status: r.status, body: j }; };
+  const call = async (method, p, as, body) => { const r = await retryFetch(method, base + p, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(as ? { Authorization: `Bearer ${tok(as)}` } : {}), 'X-Forwarded-For': `10.4.${Math.floor(++ipN / 250)}.${ipN % 250 + 1}` }, body: body !== undefined ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch {} return { status: r.status, body: j }; };
 
   const complete = { bio: 'A complete biography text', location: 'Pune', intent: 'explore-network', interests: ['ai', 'design', 'music'], skills: ['react'], linkedin: 'https://linkedin.com/in/x' };
   const mk = async (name) => { const id = crypto.randomUUID(); await q(`INSERT INTO users (id,email,name,bio,location,intent,photos,interests,skills,linkedin,email_verified,onboarding_stage,banned,last_active) VALUES ($1,$2,$3,$4,$5,$6,'[]'::jsonb,$7::jsonb,$8::jsonb,$9,true,'complete',false,now())`,
@@ -252,7 +269,9 @@ Module._load = function (request) {
   const PHONE = '+91 98765-43210', PHONE_N = '+919876543210', MAIL = 'Bob.Contact@Example.org', MAIL_N = 'bob.contact@example.org';
 
   try {
-    check('server booted', /Server on port/.test(out) && exited === null, out.slice(-300));
+    const booted = /Server on port/.test(out) && exited === null;
+    check('server booted', booted, `exit=${exited} log tail: ${out.slice(-300)}`);
+    if (!booted) { console.log(`SERVER LOG (boot failed, exit=${exited}):\n${out.slice(-2000) || '(empty)'}`); throw new Error('server.js did not boot - nothing else can run'); }
     const A = await mk('Asker Ana'), B = await mk('Sharer Bob'), C = await mk('Outsider Cy');
     const AB = await connect(A, B);
     // Ana and Bob each have both the mobile app (Expo token) and a web push subscription
