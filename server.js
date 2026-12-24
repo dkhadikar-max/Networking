@@ -3580,10 +3580,20 @@ function trustSteps(u) {
 const INTENT_COMPAT = {
   'explore-network':    ['explore-network','exchange-ideas','build-relationships','collaborate'],
   'exchange-ideas':     ['exchange-ideas','explore-network','learn-mentorship','collaborate'],
-  'learn-mentorship':   ['exchange-ideas','explore-network','build-relationships'],
+  // Self-compatible (2026-12-02): mentors and mentees both pick "Mentorship", so two
+  // learn-mentorship users are exactly who should meet. It used to be missing here.
+  'learn-mentorship':   ['learn-mentorship','exchange-ideas','explore-network','build-relationships'],
   'build-relationships':['build-relationships','explore-network','exchange-ideas','collaborate'],
   'collaborate':        ['collaborate','exchange-ideas','build-relationships']
 };
+
+// Symmetric: two people are intent-compatible if EITHER side lists the other. The table
+// alone is one-directional, so e.g. a "Find Co-founder" user (collaborate) scored every
+// "Networking" user (explore-network) as incompatible while the reverse scored compatible.
+function intentsCompatible(aSlug, bSlug) {
+  if (!aSlug || !bSlug) return false;
+  return (INTENT_COMPAT[aSlug] || []).includes(bSlug) || (INTENT_COMPAT[bSlug] || []).includes(aSlug);
+}
 
 function haversine(lat1, lng1, lat2, lng2) {
   const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLng = (lng2-lng1)*Math.PI/180;
@@ -3611,7 +3621,7 @@ function matchScore(a, b) {
     // NetworkApp mobile app's extra options never matched an INTENT_COMPAT key, so it silently
     // scored as "not compatible" against everyone, including another user with the identical value.
     const aSlug = canonicalIntentSlug(a.intent), bSlug = canonicalIntentSlug(b.intent);
-    intent = (aSlug && (INTENT_COMPAT[aSlug]||[]).includes(bSlug)) ? 25 : 8;
+    intent = intentsCompatible(aSlug, bSlug) ? 25 : 8;
   }
   const aS = (a.skills||[]).map(s=>s.toLowerCase());
   const bS = (b.skills||[]).map(s=>s.toLowerCase());
@@ -6638,7 +6648,11 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
         works:      worksMap[u.id] || [],
         distance:   dist,
       });
-    }).filter(p => p.matchScore > 10);
+    });
+    // No relevance cut-off (2026-12-02). This used to drop everyone scoring 10 or less. With
+    // matchScore's +5 base that meant: either side has no goal (intent) set and the candidate
+    // wasn't active in the last 24h - e.g. older accounts, still real people in a network of a
+    // few hundred. Low scores now just rank last (the sort below); the best matches still lead.
 
     if (sort === 'recent')        profiles.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
     else if (sort === 'distance') profiles.sort((a,b) => (a.distance ?? 9999) - (b.distance ?? 9999));

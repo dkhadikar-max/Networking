@@ -292,6 +292,24 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     r = await putMe(editor, { intent: '' });
     check('an empty intent is still a no-op, not an error (unchanged)', r.status === 200, JSON.stringify(r.status));
 
+    console.log('\n--- 2026-12-02: compatibility is symmetric, mentorship matches mentorship, no relevance cut-off ---');
+    const coViewer   = await mkU('Co-founder seeker', 'collaborate');
+    const networker  = await mkU('Networker', 'explore-network');
+    const mentorA    = await mkU('Mentor A', 'learn-mentorship');
+    const mentorB    = await mkU('Mentor B', 'learn-mentorship');
+    // An older account: no goal set and not active in the last 24h -> matchScore 5 (base only).
+    const quietOld   = await mkU('Quiet older account', null);
+    await q(`UPDATE users SET last_active = now() - interval '3 days' WHERE id = $1`, [quietOld]);
+    r = await discover(coViewer);
+    check('co-founder seeker sees a "Networking" user as compatible (38; was 21 because the table only listed it one way)', byId(r.body, networker)?.matchScore === 38, JSON.stringify(byId(r.body, networker)?.matchScore));
+    check('co-founder vs mentorship is still incompatible (21, unchanged)', byId(r.body, mentorA)?.matchScore === 21, JSON.stringify(byId(r.body, mentorA)?.matchScore));
+    const quiet = byId(r.body, quietOld);
+    check('a low-scoring account (score 5) is shown instead of hidden', quiet?.matchScore === 5, JSON.stringify(quiet?.matchScore));
+    const list = ids(r.body);
+    check('...and ranked last, after every better match', list[list.length - 1] === quietOld, JSON.stringify(list.slice(-3)));
+    r = await discover(mentorA);
+    check('two "Mentorship" users are compatible (38; was 21)', byId(r.body, mentorB)?.matchScore === 38, JSON.stringify(byId(r.body, mentorB)?.matchScore));
+
   } finally {
     const gone = new Promise(res => { if (exited !== null) res(); else child.once('exit', res); }); child.kill(); await Promise.race([gone, sleep(5000)]);
     try { await pool.end(); } catch {}
