@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { apiPost, apiGet } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
+import { track } from '@/lib/analytics';
+import { parseUpgradeSource, type UpgradeSource } from '@/lib/upgrade';
 import type { User } from '@/lib/types';
 import {
   IconFeatureBoost,
@@ -50,17 +52,34 @@ function loadRazorpay(): Promise<boolean> {
 }
 
 const FEATURES = [
-  { icon: <IconFeatureBoost size={20} className="text-[#F4A259]" />, text: '200 connections/day', sub: 'vs 30 on free' },
-  { icon: <IconFeatureReveal size={20} className="text-[#157A6E]" />, text: 'See everyone who liked you', sub: 'full reveal, no blur' },
-  { icon: <IconFeaturePriority size={20} className="text-[#F4A259]" />, text: '20 priority messages/month', sub: 'skip the queue' },
-  { icon: <IconFeatureSpotlight size={20} className="text-[#157A6E]" />, text: 'Priority badge on your profile', sub: 'stand out in discovery' },
-  { icon: <IconFeatureRadius size={20} className="text-[#157A6E]" />, text: 'Exact location radius filter', sub: 'find people under 200 km' },
+  { icon: <IconFeatureReveal size={20} className="text-[#157A6E]" />, text: 'See everyone who liked you', sub: 'connect back and it’s an instant match' },
+  { icon: <IconFeaturePriority size={20} className="text-[#F4A259]" />, text: '20 priority messages a month', sub: 'reach Circle posters before you match (3 on free)' },
+  { icon: <IconFeatureRadius size={20} className="text-[#157A6E]" />, text: 'Search within 25, 50 or 100 km', sub: 'free searches within 200 km' },
+  { icon: <IconFeatureSpotlight size={20} className="text-[#157A6E]" />, text: 'Priority badge on your Discover card', sub: 'only Premium members have it' },
+  { icon: <IconFeatureBoost size={20} className="text-[#F4A259]" />, text: '200 connects a day', sub: '30 on free' },
 ];
 
+// The headline picks up from whatever the person was trying to do.
+const HERO: Record<UpgradeSource | 'default', { title: string; body: string }> = {
+  likes:          { title: 'See who liked you', body: 'They already want to connect. Connect back and you can start talking right away.' },
+  daily_limit:    { title: 'Keep connecting today', body: 'Go from 30 connects a day to 200, and see who already liked you.' },
+  priority_quota: { title: 'Send more priority messages', body: 'Go from 3 a month to 20.' },
+  radius:         { title: 'Find people near you', body: 'Search within 25, 50 or 100 km of your profile location.' },
+  profile:        { title: 'Get more from BYN', body: 'See who liked you, and send more priority messages.' },
+  default:        { title: 'Get more from BYN', body: 'See who liked you, and send more priority messages.' },
+};
+
 export default function UpgradePage() {
+  return <Suspense fallback={null}><UpgradeInner /></Suspense>;
+}
+
+function UpgradeInner() {
   const router  = useRouter();
   const { user, setUser } = useAuth();
   const toast   = useToast();
+  const from    = parseUpgradeSource(useSearchParams().get('from'));
+  const source  = from ?? 'direct';
+  const hero    = HERO[from ?? 'default'];
 
   const [config, setConfig]   = useState<Config | null>(null);
   const [plan, setPlan]       = useState<PlanKey>('quarterly');
@@ -74,6 +93,8 @@ export default function UpgradePage() {
   // code, even after their real entitlement expires.
   const isPremium = !!user?.premium;
 
+  useEffect(() => { if (!isPremium) track('upgrade_view', { source }); }, [isPremium, source]);
+
   useEffect(() => {
     apiGet<Config>('/api/payments/config').then(setConfig).catch(() => {});
   }, []);
@@ -84,6 +105,7 @@ export default function UpgradePage() {
       return;
     }
     setPaying(true);
+    track('checkout_start', { source, plan, currency });
     let payment_token = '';
     try {
       // Step 1: get short-lived payment-scoped token
@@ -127,10 +149,12 @@ export default function UpgradePage() {
             });
             const verified = await verRes.json() as { ok?: boolean; error?: string };
             if (verified.ok) {
+              track('premium_purchase', { source, plan, currency });
               if (user) setUser({ ...user, premium: true, is_premium: true });
               toast('Welcome to BYN Premium', 'success');
               router.replace('/profile');
             } else {
+              track('checkout_failed', { source, stage: 'verify' });
               toast(verified.error || 'Payment verification failed', 'error');
               setPaying(false);
             }
@@ -139,16 +163,23 @@ export default function UpgradePage() {
             setPaying(false);
           }
         },
-        modal: { ondismiss: () => setPaying(false) },
+        modal: { ondismiss: () => { track('checkout_dismissed', { source, plan, currency }); setPaying(false); } },
       });
       rzp.open();
     } catch (e) {
+      track('checkout_failed', { source, stage: 'order' });
       toast(e instanceof Error ? e.message : 'Payment failed', 'error');
       setPaying(false);
     }
   }
 
   const selectedPrice = config?.plans[plan][currency];
+  // Worked out from the live prices so the claim can't drift from them (it said
+  // "save 25%" while the real saving was 20% in INR and 32% in USD).
+  const monthlyAmt = config?.plans.monthly[currency].amount ?? 0;
+  const quarterAmt = config?.plans.quarterly[currency].amount ?? 0;
+  const savePct    = monthlyAmt ? Math.round((1 - quarterAmt / (monthlyAmt * 3)) * 100) : 0;
+  const perMonth   = `${currency === 'INR' ? '₹' : '$'}${Math.round(quarterAmt / 300)}`;
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 40 }}>
@@ -206,10 +237,10 @@ export default function UpgradePage() {
             {/* Hero */}
             <div style={{ textAlign: 'center', marginBottom: 24 }}>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', marginBottom: 8, letterSpacing: '-0.4px' }}>
-                Unlock Premium
+                {hero.title}
               </h2>
               <p style={{ fontSize: 14, color: 'var(--text-soft)', lineHeight: 1.55 }}>
-                Connect more, stand out more, and grow your network faster.
+                {hero.body}
               </p>
             </div>
 
@@ -264,7 +295,7 @@ export default function UpgradePage() {
                       transition: 'all 0.15s',
                     }}
                   >
-                    {p === 'quarterly' && (
+                    {p === 'quarterly' && savePct > 0 && (
                       <div style={{
                         position: 'absolute', top: -10, left: '50%', transform: 'translateX(-50%)',
                         background: 'linear-gradient(135deg, #F4A259, #EA580C)', color: 'white', fontSize: 10, fontWeight: 800,
@@ -272,7 +303,7 @@ export default function UpgradePage() {
                         boxShadow: '0 2px 8px rgba(244,162,89,0.4)',
                         display: 'flex', alignItems: 'center', gap: 4,
                       }}>
-                        <span>SAVE 25%</span>
+                        <span>SAVE {savePct}%</span>
                         <span style={{ opacity: 0.85, fontSize: 9 }}>· BEST VALUE</span>
                       </div>
                     )}
@@ -282,11 +313,8 @@ export default function UpgradePage() {
                     <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.5px' }}>
                       {price?.label ?? '—'}
                     </div>
-                    {p === 'quarterly' && currency === 'INR' && (
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>~₹200/mo · save 25%</div>
-                    )}
-                    {p === 'quarterly' && currency === 'USD' && (
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>~$13/mo · save 25%</div>
+                    {p === 'quarterly' && quarterAmt > 0 && (
+                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>about {perMonth} a month</div>
                     )}
                   </button>
                 );
@@ -310,7 +338,7 @@ export default function UpgradePage() {
             </button>
 
             <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 }}>
-              Secure payment via Razorpay · Cancel anytime · No hidden charges
+              One payment through Razorpay. It does not renew by itself.
             </p>
           </>
         )}

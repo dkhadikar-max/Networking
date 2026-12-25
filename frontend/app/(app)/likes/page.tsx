@@ -11,6 +11,7 @@ import Avatar from '@/components/ui/Avatar';
 import MatchModal from '@/components/discover/MatchModal';
 import FinishProfileSheet from '@/components/discover/FinishProfileSheet';
 import { canConnect } from '@/lib/profileStrength';
+import { goToUpgrade } from '@/lib/upgrade';
 import type { LikedMeResponse } from '@/lib/types';
 
 type MatchInfo = { connectionId: string | null; theirPhoto?: string | null; theirName: string };
@@ -73,6 +74,11 @@ export default function LikesPage() {
   }
 
   const profiles = data?.profiles ?? [];
+  // The API says premium_required whenever anyone ever liked you, even if none
+  // of them are still waiting. Never sell a reveal of zero people.
+  const showPaywall = !loading && !!data?.premium_required && (data.count ?? 0) > 0;
+
+  useEffect(() => { if (showPaywall) track('paywall_view', { source: 'likes' }); }, [showPaywall]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
@@ -96,7 +102,7 @@ export default function LikesPage() {
           </div>
         )}
 
-        {!loading && data?.premium_required && (
+        {showPaywall && data && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '48px 24px' }}>
             <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--accent-lt)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2">
@@ -107,27 +113,27 @@ export default function LikesPage() {
               {data.count ?? 0} {(data.count ?? 0) === 1 ? 'person' : 'people'} liked you
             </h2>
             <p style={{ fontSize: 14, color: 'var(--sub)', marginBottom: 24, maxWidth: 280, lineHeight: 1.55 }}>
-              Upgrade to Premium to see who&apos;s interested in connecting with you.
+              They already want to connect. See who they are, and connecting back is an instant match.
             </p>
             {(data.previews?.length ?? 0) > 0 && (
               <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 24 }}>
                 {data.previews!.slice(0, 3).map((p, i) => (
-                  <div key={i} style={{ width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', filter: 'blur(4px)' }}>
-                    <Avatar src={p.photos?.[0]} name={p.name ?? '?'} size={56} />
+                  <div key={i} style={{ width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', filter: 'blur(8px)' }}>
+                    <Avatar src={p.photo ?? undefined} name="?" size={56} />
                   </div>
                 ))}
               </div>
             )}
             <button
-              onClick={() => router.push('/upgrade')}
+              onClick={() => goToUpgrade(router, 'likes')}
               style={{ padding: '14px 32px', borderRadius: 'var(--r-md)', background: 'var(--gold)', color: '#fff', fontSize: 15, fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 20px rgba(244,162,89,.3)' }}
             >
-              Upgrade to Premium
+              See who liked you
             </button>
           </div>
         )}
 
-        {!loading && !data?.premium_required && profiles.length === 0 && (
+        {!loading && !showPaywall && profiles.length === 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '48px 24px' }}>
             <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--light)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2">
@@ -139,7 +145,7 @@ export default function LikesPage() {
           </div>
         )}
 
-        {!loading && !data?.premium_required && profiles.length > 0 && (
+        {!loading && !showPaywall && profiles.length > 0 && (
           <>
             {profiles.map(profile => (
               <div
