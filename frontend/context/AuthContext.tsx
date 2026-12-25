@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { apiGet, apiPost, clearToken } from '@/lib/api';
+import { clearWhyNowCache } from '@/lib/whyNow';
 import type { User } from '@/lib/types';
 
 type AuthCtx = {
@@ -74,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       clearToken();
+      clearWhyNowCache();
       setUser(null);
     }
     window.addEventListener('byn:unauthorized', onUnauthorized);
@@ -95,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function logout() {
     apiPost('/api/logout', {}).catch(() => {});
     clearToken();
+    clearWhyNowCache();
     setUser(null);
     window.location.href = '/login';
   }
