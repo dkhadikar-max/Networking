@@ -19,7 +19,7 @@ const faqs = [
   { q: 'How do I find a co-founder on BYN?', a: 'Set your intent to "Find Co-founder", add your skills and what you are building, and BYN surfaces founders with complementary backgrounds in your city or nationwide. Matching is mutual — both parties must show interest before messaging opens.' },
   { q: 'Can I network with investors on BYN?', a: 'Yes. Investors set their intent to "Investing" and discover founders seeking funding. Founders set their intent to "Looking for Investment" to surface in investor searches. No cold emails required.' },
   { q: 'How is BYN different from LinkedIn for founders?', a: 'LinkedIn is a resume network built for employers and recruiters. BYN is an action network — everyone states what they are actively looking for right now. You only connect with people who want the same thing, cutting through noise.' },
-  { q: 'Is BYN free for founders?', a: 'Yes. BYN is free — 30 daily swipes, direct messaging after matching, and location-based discovery. Premium (₹249/mo) unlocks 200 daily swipes and priority messages that reach anyone directly.' },
+  { q: 'Is BYN free for founders?', a: 'Yes. BYN is free — 30 daily swipes, direct messaging after matching, and location-based discovery. Premium (₹249/mo) gives you 200 daily swipes and priority messages that reach anyone directly.' },
 ];
 
 export default function NetworkingForFoundersPage() {

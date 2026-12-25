@@ -45,7 +45,7 @@ export default async function CityPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Connect with ${data.name}'s best professionals`}
-        subheadline={`Find co-founders, mentors, and collaborators in ${data.name}'s ${data.ecosystem} ecosystem — powered by intent-based matching.`}
+        subheadline={`Find co-founders, mentors, and collaborators in ${data.name}'s ${data.ecosystem} ecosystem, matched by what each person is looking for.`}
         body={`${data.excerpt} Build Your Network (BYN) is the fastest way to find the right people in ${data.name}. Unlike LinkedIn, BYN shows professionals actively looking to connect, collaborate, or co-found. Key hubs: ${data.hubs}.`}
         tags={data.ecosystem.split(', ')}
         faqs={faqs}

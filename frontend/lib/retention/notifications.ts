@@ -8,7 +8,7 @@ export function requestNotificationPermission(): Promise<NotificationPermission>
 
 export function sendBrowserNotification(rec: Recommendation) {
   if (typeof window === 'undefined' || Notification.permission !== 'granted') return;
-  const n = new Notification(`${rec.icon} ${rec.title}`, {
+  const n = new Notification(rec.title, {
     body: rec.description,
     icon: '/favicon.ico',
     tag: rec.id,

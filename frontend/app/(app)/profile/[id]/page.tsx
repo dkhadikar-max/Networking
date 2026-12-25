@@ -56,9 +56,6 @@ export default function OtherProfilePage() {
   if (!profile) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 text-slate-400">
-        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-xl mb-2 shadow-xs">
-          🔍
-        </div>
         <h3 className="font-bold text-sm text-slate-700 mb-1">Profile Not Found</h3>
         <p className="text-xs max-w-xs">This profile may have been removed or the link is no longer valid.</p>
         <button

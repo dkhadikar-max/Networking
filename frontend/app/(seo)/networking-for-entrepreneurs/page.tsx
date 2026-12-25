@@ -34,7 +34,7 @@ export default function NetworkingForEntrepreneursPage() {
       <SeoPage
         headline="The network built for entrepreneurs, not employees"
         subheadline="Find co-founders, mentors, and investors who are actively looking to connect — matched by your current goal, not your job title."
-        body="Most networking platforms treat entrepreneurs the same as anyone else. BYN was designed for builders. Whether you are raising your seed round, looking for a technical co-founder, seeking a mentor who has been through it, or building a partner ecosystem — BYN matches you with the right people based on what you both need right now. No cold outreach guessing games. Set your intent, get matched, start meaningful conversations."
+        body="Build Your Network is for people starting and running businesses. You might be raising a seed round, looking for a technical co-founder, looking for a mentor, or finding partners. BYN matches you with people based on what you each need right now. Set your intent, get matched and start a conversation."
         tags={['Co-founder matching', 'Mentor access', 'Investor network', 'Partnership discovery', 'Entrepreneur community']}
         faqs={faqs}
         cta="Join India's entrepreneur network — free"

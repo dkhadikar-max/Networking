@@ -34,7 +34,7 @@ export default function BusinessNetworkingAppPage() {
       <SeoPage
         headline="The business networking app that matches by intent"
         subheadline="Stop collecting connections. Start making them count. BYN matches professionals by what they're actively looking for — founder, investor, or collaborator."
-        body="Traditional business networking apps let you connect with anyone and then leave you to figure out why. Build Your Network works differently. Before any connection is made, both users have declared their current goals — and the app has confirmed they are complementary. Whether you are building a startup, expanding a business, or looking for your next big opportunity, BYN surfaces the exact professionals who are actively looking for what you bring. Networking with purpose."
+        body="Most business networking apps let you connect with anyone and leave you to work out why. On Build Your Network, both people have stated what they are looking for before a connection is made. If you are building a startup, growing a business or looking for a new opportunity, BYN shows you professionals who want what you offer."
         tags={['Intent-based networking', 'No spam connections', 'Verified professionals', 'City + nationwide', 'Startup-first']}
         faqs={faqs}
         cta="Start networking with intent — free"

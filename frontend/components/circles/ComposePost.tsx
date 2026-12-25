@@ -31,10 +31,10 @@ function wordCount(t: string) {
 }
 
 const STARTER_TEMPLATES = [
-  { label: '🚀 Build', starter: "Building ", tag: 'Building' as CircleTag },
-  { label: '🤝 Collab', starter: "Looking for a collaborator or co-founder to build ", tag: 'Collab' as CircleTag },
-  { label: '💡 Feedback', starter: "Seeking feedback from builders on ", tag: 'Seeking' as CircleTag },
-  { label: '📢 Hiring', starter: "Looking to hire a ", tag: 'Hiring' as CircleTag },
+  { label: 'Build', starter: "Building ", tag: 'Building' as CircleTag },
+  { label: 'Collab', starter: "Looking for a collaborator or co-founder to build ", tag: 'Collab' as CircleTag },
+  { label: 'Feedback', starter: "Seeking feedback from builders on ", tag: 'Seeking' as CircleTag },
+  { label: 'Hiring', starter: "Looking to hire a ", tag: 'Hiring' as CircleTag },
 ];
 
 export default function ComposePost({ onClose, onPosted, groupId, groupName }: Props) {
@@ -187,7 +187,7 @@ export default function ComposePost({ onClose, onPosted, groupId, groupName }: P
           {/* Word Count Indicator */}
           <div className="flex items-center justify-between text-xs pt-1">
             <span className="text-[11px] text-slate-400">
-              High-signal builder posts get 3x more collaboration requests
+              Say what you need and what you can offer.
             </span>
             <span
               className={`tabular-nums font-bold text-[11px] ${

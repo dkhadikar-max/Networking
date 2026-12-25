@@ -35,19 +35,19 @@ type Props = {
 // -- 1-Click Builder Icebreaker Suggestions ----------------------------------
 const ICEBREAKER_TEMPLATES = [
   {
-    label: '📅 15-min Intro Call',
+    label: '15-min intro call',
     text: 'Hey! Would you be open to a quick 15-minute intro call sometime this week?',
   },
   {
-    label: '🚀 Tech Stack Details',
+    label: 'Tech stack',
     text: 'I would love to learn more about the tech stack and architecture you are building with.',
   },
   {
-    label: '🤝 Co-Founder Fit',
+    label: 'Working together',
     text: 'I saw our skills and intents are aligned. Would love to explore collaboration possibilities!',
   },
   {
-    label: '📁 Prototype & Pitch',
+    label: 'Prototype or deck',
     text: 'Do you have a prototype link, GitHub repo, or deck you can share?',
   },
 ];
@@ -266,9 +266,6 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
   if (!connection || !connection.user) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 text-slate-400">
-        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-xl mb-2 shadow-xs">
-          🔒
-        </div>
         <h3 className="font-bold text-sm text-slate-700 mb-1">Conversation Not Found</h3>
         <p className="text-xs max-w-xs">This connection may have expired or been removed.</p>
         {onBack && (
@@ -420,7 +417,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
           {messages.length === 0 && (
             <div className="max-w-lg mx-auto py-6 text-center">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
-                💡 1-Click Builder Icebreakers
+                Ways to start the conversation
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {/* Prefer server-generated personalized icebreakers (deterministic

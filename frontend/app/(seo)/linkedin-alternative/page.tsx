@@ -6,7 +6,7 @@ import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
   title: 'LinkedIn Alternative for Professionals in India',
-  description: 'Tired of LinkedIn noise? Build Your Network matches professionals by intent — not algorithm. Meet people actively looking to collaborate, hire, or invest. Free.',
+  description: 'A LinkedIn alternative that matches professionals by what they are looking for. Meet people who want to collaborate, hire or invest. Free to join.',
   canonical: '/linkedin-alternative',
   keywords: [
     'linkedin alternative india', 'professional networking app india', 'better than linkedin',
@@ -19,7 +19,7 @@ const faqs = [
   { q: 'How is BYN different from LinkedIn?', a: 'BYN uses intent-based matching. Instead of broadcasting your resume, you set your current goal — co-founder search, hiring, fundraising, collaboration, or mentorship. You only appear to people who want what you offer, and vice versa. No recruiters, no spam, no passive scrolling.' },
   { q: 'Can I find jobs or hire through BYN?', a: 'Yes. Professionals set their intent to "Open to Opportunities" and surface in searches by founders and teams actively hiring. Similarly, founders and startups set their intent to "Hiring" and discover relevant candidates by skill, location, and interest.' },
   { q: 'Is BYN only for India?', a: 'BYN started in India and has its strongest community in Bangalore, Mumbai, Delhi, Hyderabad, and Pune. It is growing internationally — but if you are in India, BYN\'s local density makes it significantly more useful than LinkedIn for finding people near you who want to connect in person.' },
-  { q: 'Is BYN free to use?', a: 'Yes — 30 daily swipes, direct messaging after matching, and city-based discovery are all free. Premium (₹249/mo) unlocks 200 daily swipes and priority messages that bypass the match requirement.' },
+  { q: 'Is BYN free to use?', a: 'Yes — 30 daily swipes, direct messaging after matching, and city-based discovery are all free. Premium (₹249/mo) gives you 200 daily swipes and priority messages that bypass the match requirement.' },
 ];
 
 export default function LinkedinAlternativePage() {

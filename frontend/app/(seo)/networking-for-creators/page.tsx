@@ -19,7 +19,7 @@ const faqs = [
   { q: 'Can I find brand deal opportunities on BYN?', a: 'Yes. Brands and marketing professionals on BYN set their intent to "Partnerships" and discover creators by niche, location, and interest. If you are a creator, set your intent to "Brand Partnerships" to appear in those searches — no follower minimum required.' },
   { q: 'Is BYN useful for small creators?', a: 'Especially for emerging creators. BYN does not rank by follower count — it matches by intent and interest alignment. A 2,000-follower creator with the right niche can connect with a brand looking for authentic micro-influencers just as easily as a large creator.' },
   { q: 'Can I find creative collaborators on BYN?', a: 'Yes. Videographers, editors, photographers, writers, and other creatives use BYN to find project partners. Set your skills and what you are currently working on — BYN surfaces professionals who complement your stack and want to collaborate.' },
-  { q: 'Is BYN free for creators?', a: 'Yes — 30 daily swipes, mutual messaging, and city-based discovery are free. Premium (₹249/mo) unlocks 200 daily swipes and priority messages to reach anyone directly.' },
+  { q: 'Is BYN free for creators?', a: 'Yes — 30 daily swipes, mutual messaging, and city-based discovery are free. Premium (₹249/mo) gives you 200 daily swipes and priority messages to reach anyone directly.' },
 ];
 
 export default function NetworkingForCreatorsPage() {
@@ -34,7 +34,7 @@ export default function NetworkingForCreatorsPage() {
       <SeoPage
         headline="Where creators find real collaborators and brand partners"
         subheadline="Connect with brands, fellow creators, and collaborators who are actively looking to work with you — matched by niche and intent, not follower count."
-        body="Follower count is the wrong metric for collaboration. Build Your Network matches creators with brands, co-creators, and collaborators based on what you are actively building and what partners are actively seeking. No cold DMs. No gatekeeping by subscriber numbers. Set your creative intent, add your niche and skills, and meet professionals who want exactly what you bring to the table — whether you have 500 followers or 500,000."
+        body="Build Your Network matches creators with brands, co-creators and collaborators based on what you are working on and what they are looking for. Follower count is not part of the match. Set your creative intent, add your niche and skills, and meet people who want what you offer, whether you have 500 followers or 500,000."
         tags={['Brand partnerships', 'Creative collaboration', 'Micro-influencer discovery', 'Content creator network', 'Niche matching']}
         faqs={faqs}
         cta="Join BYN as a creator — free"

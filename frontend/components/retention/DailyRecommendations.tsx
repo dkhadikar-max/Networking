@@ -36,9 +36,8 @@ export default function DailyRecommendations({ recommendations, onDismiss }: Pro
   if (visible.length === 0) {
     return (
       <div className="text-center py-10 text-slate-400 bg-white rounded-2xl border border-slate-200">
-        <p className="text-3xl mb-2">🎉</p>
-        <p className="font-extrabold text-slate-800 text-base">You&apos;re all caught up!</p>
-        <p className="text-xs text-slate-500 mt-1">Check back tomorrow for fresh collaboration actions.</p>
+        <p className="font-extrabold text-slate-800 text-base">You&apos;re all caught up</p>
+        <p className="text-xs text-slate-500 mt-1">Nothing needs your attention right now. Check back tomorrow.</p>
       </div>
     );
   }
@@ -66,7 +65,6 @@ export default function DailyRecommendations({ recommendations, onDismiss }: Pro
               className={clsx('rounded-2xl border p-4 sm:p-5 transition-all', PRIORITY_COLORS[rec.priority])}
             >
               <div className="flex items-start gap-3.5">
-                <span className="text-2xl leading-none mt-0.5 shrink-0 select-none">{rec.icon}</span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <p className="font-extrabold text-sm text-slate-900 tracking-tight">{rec.title}</p>
