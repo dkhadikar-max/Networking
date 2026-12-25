@@ -131,10 +131,10 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
     <main className="w-full min-h-screen bg-white text-left font-sans relative" data-full-profile="true" style={{ colorScheme: 'light', backgroundColor: '#ffffff', color: '#0F172A' }}>
       <article className="w-full">
         {/* --- 1. FIXED TOP NAV ------------------------------------------------- */}
-        <header className="px-5 h-[56px] border-b border-slate-100 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-30 shrink-0">
-          <button 
+        <header className="px-5 h-[56px] border-b border-slate-100 grid grid-cols-[72px_1fr_72px] items-center bg-white/95 backdrop-blur-md sticky top-0 z-30 shrink-0">
+          <button
             onClick={onBack ? onBack : () => router.back()}
-            className="w-9 h-9 -ml-1 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-90 transition-all cursor-pointer rounded-full"
+            className="justify-self-start w-9 h-9 -ml-1 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-90 transition-all cursor-pointer rounded-full"
             aria-label="Back"
           >
             <IconBack size={22} />
@@ -147,7 +147,7 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
               at what it does). Standard back+title+spacer header instead —
               the screen title people actually expect here. Discover is
               still one tap away via the bottom nav regardless. */}
-          <h1 className="text-[15px] font-bold text-slate-900 truncate max-w-[60%]">
+          <h1 className="text-[15px] font-bold text-slate-900 truncate text-center">
             {isSelf ? 'Profile' : name}
           </h1>
           {/* Spacer matching the back button's footprint — keeps the title
@@ -156,7 +156,22 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
               inbox there is contextual to an actual conversation); Profile
               doesn't need its own separate entry point — see the
               2026-08-30 IA freeze. */}
-          <div className="w-9 h-9" aria-hidden="true" />
+          {/* Own profile: Edit lives here in the top bar (it used to be a fixed
+              bar pinned over the page). Equal 72px side columns keep the title
+              centered either way. */}
+          {isSelf && onEdit ? (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label="Edit profile"
+              className="justify-self-end -mr-1 h-9 px-3 flex items-center gap-1.5 rounded-full text-[13px] font-semibold text-[#157A6E] hover:bg-teal-50 active:scale-95 transition-all cursor-pointer"
+            >
+              <IconEdit size={15} strokeWidth={2.2} />
+              <span>Edit</span>
+            </button>
+          ) : (
+            <div className="w-9 h-9" aria-hidden="true" />
+          )}
         </header>
 
         {/* --- 2. REAL VERTICAL EDITORIAL PAGE (Tighter natural rhythm) --------------- */}
@@ -435,24 +450,11 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
 
       {/* -- 3. FLOATING ACTION CONTROLS --
              Self never sees Skip/Connect — those are Discovery's swipe
-             decision, not a self-management action. Own profile gets Edit
-             instead (previously `onEdit` was accepted but never rendered,
-             leaving no way to reach ProfileEdit from this view). Someone
-             else's profile keeps Skip/Connect as the final decision after
-             reading the full document — not duplicated swipe controls. -- */}
-      {isSelf ? (
-        onEdit && (
-          <div className="profile-action-bar fixed inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 py-3.5 z-40 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
-            <button
-              onClick={onEdit}
-              className="w-full py-3 bg-[#157A6E] hover:bg-[#0D6E63] active:scale-[0.97] text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <IconEdit size={16} strokeWidth={2.2} />
-              <span>Edit Profile</span>
-            </button>
-          </div>
-        )
-      ) : (
+             decision, not a self-management action — and no longer gets a
+             fixed bar either: Edit is a button in the top nav above.
+             Someone else's profile keeps Skip/Connect as the final decision
+             after reading the full document. -- */}
+      {!isSelf && (
         <div className="profile-action-bar fixed inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 py-3.5 flex items-center gap-3 z-40 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
           <button
             onClick={onBack ? onBack : () => router.back()}
