@@ -1,0 +1,127 @@
+// Rules and templates of the Why Now insight (why-now.js). Pure functions: no server, database or network.
+// Standalone script (repo convention); exit code 1 if any check failed.
+import * as W from './why-now.js';
+
+let pass = 0, fail = 0;
+function check(label, cond, detail) {
+  if (cond) { pass++; console.log(`  PASS  ${label}`); }
+  else { fail++; console.log(`  FAIL  ${label}  ${String(typeof detail === 'string' ? detail : JSON.stringify(detail) ?? '').slice(0, 400)}`); }
+}
+const NOW = Date.parse('2026-12-24T12:00:00Z');
+const FOLD = { 'find co-founder': 'collaborate', 'co-founder': 'collaborate', 'mentorship': 'learn-mentorship', 'learn from people': 'learn-mentorship',
+  'investing': 'explore-network', 'investment opportunities': 'explore-network', 'networking': 'explore-network', 'find opportunities': 'explore-network',
+  'hiring': 'build-relationships', 'community': 'build-relationships', 'find clients': 'build-relationships', 'freelance': 'build-relationships',
+  'build startup connections': 'build-relationships', 'find-cofounder': 'collaborate', 'find-mentor': 'learn-mentorship', 'find-investors': 'explore-network',
+  'hire': 'build-relationships', 'collaborate': 'collaborate', 'learn-mentorship': 'learn-mentorship', 'explore-network': 'explore-network',
+  'exchange-ideas': 'exchange-ideas', 'build-relationships': 'build-relationships' };
+const fold = v => (v ? FOLD[String(v).toLowerCase()] || null : null);
+const news = { text: 'Launched a driver app', source_url: 'https://tallyroute.example.com/news', date: '2026-12-12' };
+const arjun = { name: 'Arjun Mehta', company_name: 'Tallyroute', company_update: news, right_now: 'getting our onboarding ready for European customers',
+  can_help: { modes: ['decide'], topic: 'customer onboarding' } };
+const maya = { name: 'Maya Rao', working_on: 'a studio for onboarding design', can_help: { modes: ['advise'], topic: 'onboarding design' } };
+const build = (me, them, myGoal, theirGoal, extra = {}) => W.buildInsight({ me, them, myGoal: W.goalFor(myGoal), theirGoal: W.goalFor(theirGoal),
+  matchedAt: '2026-12-24T09:00:00Z', now: NOW, ...extra });
+
+console.log('\n--- every goal, both viewpoints, with and without data ---');
+const values = Object.keys(FOLD);
+const people = [{ name: 'A B' }, arjun, maya, { name: 'Z', working_on: 'x', interests: ['AI/ML'] }, { name: 'Y', interests: ['ai/ml'], company_name: 'Northbeam', company_update: { ...news, text: 'Looking for a sales lead' } }];
+let total = 0; const bad = [];
+for (const g1 of [null, ...values]) for (const g2 of [null, ...values]) for (const me of people) for (const them of people) {
+  if (me === them) continue; // nobody matches with themselves
+  const i = build(me, them, g1, g2); total++;
+  const s = i.reason.text;
+  const co = [g1, g2].some(g => W.goalFor(g)?.kind === 'cofounder');
+  const problems = [
+    !s && 'no reason', !i.intent.label && 'no intent', !i.opener && 'no way in',
+    !/\b(could|may)\b/.test(s) && 'reason without could/may',
+    /undefined|null|NaN|\[object|\.\.|“”/.test(JSON.stringify([s, i.opener, i.intent.label])) && 'broken text',
+    /\d\s?%|salary|layoff|laid off|for the first time/i.test(s + i.opener) && 'banned claim',
+    co && (i.reason.source || (them.company_name && s.includes(them.company_name))) && 'company fact in a co-founder reason',
+    /sales lead|hiring/i.test(s) && 'hiring in the reason',
+    i.reason.source && i.company && 'company line repeated under the reason',
+    i.company && i.company.lines.some(l => !l.source_url || !l.date) && 'company line without source or date',
+    them.right_now && s.includes(them.right_now) && 'reason repeats their own words shown below it',
+    Buffer.byteLength(JSON.stringify(i)) >= 5000 && 'over 5 KB',
+  ].filter(Boolean);
+  if (problems.length) bad.push({ g1, g2, me: me.name, them: them.name, problems, s });
+}
+check(`all ${total} combinations keep every rule`, bad.length === 0, bad.slice(0, 3));
+check('every stored goal value has a label', values.every(v => W.goalFor(v)?.label));
+check('goal labels don\'t assume which side of mentorship or investing someone is on',
+  /giving or getting/.test(W.goalFor('Mentorship').label) && /raising, or finding/.test(W.goalFor('Investing').label));
+
+console.log('\n--- which reason is used ---');
+let i = build(maya, arjun, 'Freelance', 'Hiring');
+check('fitting company news comes first, with its source', i.reason.text.startsWith('News from Tallyroute: Launched a driver app. ') && i.reason.source?.url === news.source_url && i.reason.source.date === '2026-12-12', i);
+check('...and isn\'t repeated as a company line', i.company === null, i);
+i = build(maya, arjun, 'Co-founder', 'Hiring');
+check('a co-founder viewer gets the need instead, and the news only as a company line', /You wrote “a studio for onboarding design”\. Arjun says they decide on customer onboarding, which could help\./.test(i.reason.text) && i.company?.lines[0].kind === 'recent', i);
+i = build(arjun, maya, 'Networking', 'Freelance');
+check('the other side sees a different reason', i.reason.text.includes('Maya says they can advise on onboarding design') && i.name === 'Maya', i);
+i = build(maya, { ...arjun, can_help: null }, 'Networking', 'Hiring');
+check('the viewer\'s own help is offered without repeating the quote below it', i.reason.text === 'You said you can advise on onboarding design. That could help with what Arjun is doing right now.', i);
+i = build({ name: 'A' }, arjun, 'Networking', 'Hiring');
+check('with no overlap, what they offer is still a reason, not a claimed need', i.reason.text === 'Arjun says they decide on customer onboarding. That could be a good place to start.', i);
+i = build({ name: 'A', working_on: 'Zed' }, { name: 'B', working_on: 'Wye.' }, 'Co-founder', 'find-cofounder');
+check('two co-founders: from what both wrote', i.reason.text.startsWith('You\'re working on “Zed” and B is working on “Wye”.'), i);
+i = build({ name: 'A' }, { name: 'B' }, 'Mentorship', 'Mentorship');
+check('shared goal', i.reason.text.startsWith('You\'re both here for mentorship.'), i);
+i = build({ name: 'A' }, { name: 'B' }, null, null);
+check('no data at all still gives a reason, an intent and a way in', i.reason.text && i.intent.label === 'Open to connecting' && i.opener && i.company === null, i);
+
+console.log('\n--- company lines ---');
+const hiring = { ...arjun, company_update: { ...news, text: 'Looking for a sales lead' } };
+i = build(maya, hiring, 'Freelance', 'Hiring');
+check('hiring is a company line and never the reason', i.company?.lines[0].kind === 'hiring' && !/sales lead/.test(i.reason.text), i);
+i = build(maya, arjun, 'Freelance', 'Hiring', { hidden: ['company'] });
+check('a line this viewer reported is gone everywhere', i.company === null && !i.reason.source && !JSON.stringify(i).includes('driver app'), i);
+const lines = u => W.companyLines({ company_name: 'Co', company_update: { ...news, ...u } }, NOW).length;
+check('no source -> omitted', lines({ source_url: '' }) === 0);
+check('no date -> omitted', lines({ date: '' }) === 0);
+check('impossible date -> omitted', lines({ date: '2026-02-31' }) === 0);
+check('over 90 days old -> omitted', lines({ date: '2026-09-01' }) === 0);
+check('javascript: source -> omitted', lines({ source_url: 'javascript:alert(1)' }) === 0);
+check('stored text that breaks a rule -> omitted', lines({ text: 'Layoffs of 40 people' }) === 0);
+check('no company name -> omitted', W.companyLines({ company_update: news }, NOW).length === 0);
+
+console.log('\n--- resolving the goal ---');
+const r = (slug, declared) => W.resolveGoal(slug, declared, fold)?.id;
+check('exact choice wins over the folded slug', r('explore-network', ['Investment Opportunities']) === 'invest');
+check('newest matching choice wins', r('build-relationships', ['Hiring', 'Find Clients']) === 'hiring');
+check('a choice older than the current slug is ignored', r('collaborate', ['Networking']) === 'collaborate');
+check('ambiguous old "collaborate" is treated as co-founder', W.goalFor('collaborate').kind === 'cofounder');
+check('nothing known -> null', W.resolveGoal(null, [], fold) === null);
+
+console.log('\n--- the seven-day window ---');
+const win = iso => W.insightWindow(iso, NOW);
+check('just inside seven days', win('2026-12-17T12:00:01Z').live === true);
+check('exactly seven days is over', win('2026-12-17T12:00:00Z').live === false);
+check('no match date -> not live', win(null).live === false);
+check('outcome is asked from two weeks', !win('2026-12-11T00:00:00Z').askOutcome && win('2026-12-10T12:00:00Z').askOutcome);
+check('...but not about old chats', !win('2026-10-01T00:00:00Z').askOutcome);
+
+console.log('\n--- profile fields ---');
+const v = (body, current = {}) => W.validateProfileFields(body, current, NOW);
+const upd = u => v({ company_name: 'Co', company_update: { ...news, ...u } });
+check('valid fields are accepted', !v({ right_now: ' hi  there ', company_name: 'Co', company_website: 'https://co.example.com', careers_url: '', company_update: news }).error);
+check('text is tidied and empties become null', v({ right_now: ' hi\n there ' }).updates.right_now === 'hi there' && v({ careers_url: '' }).updates.careers_url === null);
+check('"Right now I\'m" isn\'t stored twice', v({ right_now: 'Right now I’m hiring' }).updates.right_now === 'hiring' && v({ right_now: 'I\'m hiring' }).updates.right_now === 'hiring');
+check('140 characters fit, 141 don\'t', !v({ right_now: 'x'.repeat(140) }).error && !!v({ right_now: 'x'.repeat(141) }).error);
+check('non-text is refused', !!v({ right_now: 5 }).error && !!v({ company_update: 'x' }).error && !!v({ can_help: [] }).error);
+check('bad links are refused', ['ftp://x.com', 'javascript:alert(1)', 'http://localhost/x', 'http://127.0.0.1/', 'https://u:p@x.com', 'x.com'].every(u => v({ company_website: u }).error));
+check('help needs both a way and a topic', !!v({ can_help: { modes: ['advise'], topic: '' } }).error && !!v({ can_help: { modes: [], topic: 'x' } }).error);
+check('empty help clears it', v({ can_help: { modes: [], topic: '' } }).updates.can_help === null);
+check('unknown help mode is refused', !!v({ can_help: { modes: ['pay'], topic: 'x' } }).error);
+check('an update needs a source, a date and a company', !!upd({ source_url: '' }).error && !!upd({ date: '' }).error && !!v({ company_update: news }).error);
+check('future and old updates are refused', !!upd({ date: '2026-12-30' }).error && !!upd({ date: '2026-01-01' }).error);
+for (const t of ['Layoffs in Berlin', 'We laid off 10 people', 'Salary up to $90k', 'Paying ₹20 lakhs per year', 'Grew 40% this year', 'Grew 40 percent', 'Hiring our first role in Europe', 'Berlin is new for us'])
+  check(`refused: ${t}`, !!upd({ text: t }).error);
+for (const t of ['Raised $5m from Example Ventures', 'Opening in Germany and France', 'Launched a driver app', 'Team of 62', 'Our first product is live', 'Looking for a sales lead'])
+  check(`accepted: ${t}`, !upd({ text: t }).error, upd({ text: t }));
+const old = { ...news, date: '2026-01-01' };
+check('an untouched old update doesn\'t block other edits', !v({ right_now: 'x', company_update: old }, { company_name: 'Co', company_update: old }).error);
+check('clearing an update works', v({ company_update: { text: '', source_url: '', date: '2026-12-01' } }).updates.company_update === null);
+check('domain', W.domainOf('https://www.Tally.example.com/x') === 'tally.example.com' && W.domainOf('nope') === null);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

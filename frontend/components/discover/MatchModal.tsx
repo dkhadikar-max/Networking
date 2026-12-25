@@ -4,8 +4,13 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion, type Transition } from 'framer-motion';
 import Avatar from '@/components/ui/Avatar';
+import WhyNow from '@/components/why-now/WhyNow';
+import { countWhyNow, setPendingDraft, useWhyNow } from '@/lib/whyNow';
 
 type Props = {
+  /** The signed-in member, and whether Why Now is on. Without them the modal is as it always was. */
+  userId?: string;
+  whyNowEnabled?: boolean;
   open: boolean;
   onClose: () => void;
   connectionId: string | null;
@@ -15,8 +20,11 @@ type Props = {
   theirName: string;
 };
 
-export default function MatchModal({ open, onClose, connectionId, myPhoto, myName, theirPhoto, theirName }: Props) {
+export default function MatchModal({ open, onClose, connectionId, myPhoto, myName, theirPhoto, theirName, userId, whyNowEnabled }: Props) {
   const router = useRouter();
+  // Loads after the match is on screen; until then, and if it fails, the usual buttons are shown.
+  const { insight, report } = useWhyNow({ connectionId, userId, enabled: open && !!whyNowEnabled });
+  const openChat = () => { onClose(); if (connectionId) router.push(`/chat/${connectionId}`); };
   // CSS's blanket prefers-reduced-motion rule (globals.css) doesn't reach
   // framer-motion's own animation engine — this does. When true, every
   // transition below collapses to instant (no spring, no stagger delay);
@@ -59,7 +67,7 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
             aria-modal="true"
             aria-label={`You and ${theirName} matched`}
             tabIndex={-1}
-            className="relative z-10 w-full max-w-[360px] sm:max-w-[380px] bg-white rounded-3xl p-6 sm:p-8 text-center shadow-2xl border border-slate-100 match-modal"
+            className="relative z-10 w-full max-w-[360px] sm:max-w-[380px] max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-3xl p-6 sm:p-8 text-center shadow-2xl border border-slate-100 match-modal"
             initial={{ opacity: 0, scale: 0.9, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 8 }}
@@ -115,12 +123,18 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
               animate={{ opacity: 1, y: 0 }}
               transition={t({ delay: 0.56, duration: 0.25 })}
             >
-              <button
-                className="profile-action-btn profile-action-primary"
-                onClick={() => { onClose(); if (connectionId) router.push(`/chat/${connectionId}`); }}
-              >
-                Send a message →
-              </button>
+              {insight && connectionId ? (
+                <WhyNow
+                  insight={insight}
+                  onStart={draft => { countWhyNow('start_with_this'); setPendingDraft(connectionId, draft); openChat(); }}
+                  onWriteOwn={openChat}
+                  onReport={report}
+                />
+              ) : (
+                <button className="profile-action-btn profile-action-primary" onClick={openChat}>
+                  Send a message →
+                </button>
+              )}
               <button className="match-dismiss" onClick={onClose}>Keep exploring</button>
             </motion.div>
           </motion.div>

@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import dns from 'dns';
+import * as whyNow from './why-now.js';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -93,6 +94,9 @@ const uuidv4 = () => crypto.randomUUID();
 // webpush above when their env vars aren't set.
 const SLACK_SIGNUP_WEBHOOK_URL   = process.env.SLACK_SIGNUP_WEBHOOK_URL   || null;
 const SLACK_FEEDBACK_WEBHOOK_URL = process.env.SLACK_FEEDBACK_WEBHOOK_URL || null;
+
+// Why Now (the seven-day match insight). Off unless set to exactly "true"; needs migrations/029_why_now.sql.
+const WHY_NOW_ENABLED = process.env.WHY_NOW_ENABLED === 'true';
 
 // ── FIXED: multer fallback returns correct object shape with .single(), .array(), etc. ──
 const multer = multerPkg || (() => {
@@ -3442,6 +3446,8 @@ function clean(u) {
   delete r.magic_link_hour_window_start;
   delete r.magic_link_day_count;
   delete r.magic_link_day_window_start;
+  // Tells the member's own client whether to show the Why Now fields and ask for insights.
+  if (WHY_NOW_ENABLED) r.why_now_enabled = true;
   return r;
 }
 
@@ -5921,6 +5927,7 @@ app.delete('/api/me', auth, async (req, res) => {
     // for the published period -> eligible for controlled expiry afterwards. The expiry job is a
     // defined follow-up (docs/payments-refund-chargeback-retention-spec-2026-10-08.md), not built yet;
     // migrations/026 makes the payments->users FK ON DELETE RESTRICT so nothing can erase them by accident.
+    if (!(await clearWhyNowData(id))) return res.status(500).json({ error: 'Failed to delete account' });
     const { error: selfDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (selfDelErr) { console.error('Self-delete error:', selfDelErr); return res.status(500).json({ error: 'Failed to delete account' }); }
     authCacheInvalidate(id); // deleted_at just changed
@@ -5949,6 +5956,7 @@ app.get('/api/me/export', auth, async (req, res) => {
       { data: intents },
       { data: acquisition },
       { data: works },
+      { data: insightReports },
     ] = await Promise.all([
       supabase.from('messages').select('id,text,created_at,connection_id').eq('sender_id', id).order('created_at'),
       exportConnIds.length > 0
@@ -5957,6 +5965,8 @@ app.get('/api/me/export', auth, async (req, res) => {
       supabase.from('user_intents').select('intent,created_at').eq('user_id', id),
       supabase.from('user_acquisition').select('source,referral,created_at').eq('user_id', id).maybeSingle(),
       supabase.from('works').select('title,description,url,created_at').eq('user_id', id),
+      // Reports this user made. Reports about them are not included: they would reveal who reported them.
+      supabase.from('insight_reports').select('line_kind,reason,company_domain,created_at').eq('reporter_id', id),
     ]);
 
     const payload = {
@@ -5978,6 +5988,12 @@ app.get('/api/me/export', auth, async (req, res) => {
         linkedin: user.linkedin,
         instagram: user.instagram,
         website: user.website,
+        right_now: user.right_now,
+        can_help: user.can_help,
+        company_name: user.company_name,
+        company_website: user.company_website,
+        careers_url: user.careers_url,
+        company_update: user.company_update,
         premium: isPremiumActive(user), // report actual current entitlement, not the raw stored flag
         created_at: user.created_at,
         consent_given_at: user.consent_given_at,
@@ -5990,6 +6006,7 @@ app.get('/api/me/export', auth, async (req, res) => {
       messages_sent: sentMsgs || [],
       messages_received: receivedMsgs || [],
       works: works || [],
+      insight_reports: insightReports || [],
     };
 
     res.setHeader('Content-Type', 'application/json');
@@ -6126,8 +6143,23 @@ app.put('/api/me', auth, async (req, res) => {
         delete req.body.name;
       }
     }
+    // headline and profession (the web editor's "Current role"). The editor always offered both, but
+    // neither was in the allowed list below, so edits were dropped while the client said "Profile saved".
+    // Same limits as onboarding, which writes the same two columns.
+    for (const [field, max, label] of [['headline', 80, 'Headline'], ['profession', 100, 'Current role']]) {
+      if (req.body[field] === undefined) continue;
+      if (req.body[field] === null) { delete req.body[field]; continue; }
+      if (typeof req.body[field] !== 'string') return res.status(400).json({ error: `${label} must be text` });
+      req.body[field] = req.body[field].trim();
+      // A longer value that is already stored may be re-submitted unchanged while editing something else.
+      if (req.body[field].length > max && req.body[field] !== user[field]) {
+        return res.status(400).json({ error: `${label} must be ${max} characters or fewer` });
+      }
+    }
+
     // intent: one of the platform's own values (see canonicalProfileIntent). A blank or null
     // intent is a no-op, not an error: the web editor sends '' for an account with no intent yet.
+    const pickedIntent = typeof req.body.intent === 'string' ? req.body.intent.trim().toLowerCase() : '';
     if (req.body.intent !== undefined) {
       if (req.body.intent === null) delete req.body.intent;
       else if (typeof req.body.intent !== 'string') return res.status(400).json({ error: 'Invalid intent' });
@@ -6143,9 +6175,29 @@ app.put('/api/me', auth, async (req, res) => {
     if (req.body.lng != null) req.body.lng = Math.round(parseFloat(req.body.lng) * 100) / 100;
 
     const allowed = ['name','bio','instagram','linkedin','website','location','lat','lng','remote',
-      'skills','interests','currently_exploring','working_on','interested_in','intent'];
+      'skills','interests','currently_exploring','working_on','interested_in','intent','headline','profession'];
     const updates = {};
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+
+    if (WHY_NOW_ENABLED) {
+      const checked = whyNow.validateProfileFields(req.body, user, Date.now());
+      if (checked.error) return res.status(400).json({ error: checked.error });
+      Object.assign(updates, checked.updates);
+
+      // users.intent keeps only the folded slug, so also record the exact goal when one was picked (a label
+      // such as "Investing", not the slug an untouched form sends back). Nothing is removed: the newest
+      // choice that matches the slug wins (whyNow.resolveGoal).
+      const goalLabel = [...PROFILE_INTENT_EXTRAS, ...VALID_INTENTS].find(x => x.toLowerCase() === pickedIntent);
+      if (goalLabel) {
+        const { error: goalErr } = await supabase.from('user_intents').upsert(
+          { id: uuidv4(), user_id: user.id, intent: goalLabel, created_at: new Date().toISOString() },
+          { onConflict: 'user_id,intent' });
+        if (goalErr) {
+          console.error('Update me failed (goal):', goalErr.message);
+          return res.status(500).json({ error: 'Failed to save your changes — please try again' });
+        }
+      }
+    }
 
     // Merge for score calculation
     const merged = { ...user, ...updates };
@@ -7222,6 +7274,125 @@ app.get('/api/connections/:connId', auth, async (req, res) => {
   }
 });
 
+// ── WHY NOW: the seven-day match insight (why-now.js, migrations/029_why_now.sql) ──
+// Nothing runs when a match is made. The insight is put together here, when one of the two members opens
+// the match, and is never stored. Only daily totals are kept (insight_daily_totals): no user ids, so none
+// of this may be logged per user either.
+const whyNowLimiter = rateLimit({ windowMs: 60*1000, max: 60, message: { error: 'Slow down' } });
+const WHY_NOW_USER_FIELDS = 'id, name, banned, deleted_at, intent, interests, working_on, currently_exploring, interested_in, '
+  + 'right_now, can_help, company_name, company_website, company_update';
+// "That table, column or function isn't there" - migration 029 has not been applied.
+const isMissingSchema = e => ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883'].includes(e?.code);
+
+function countWhyNow(metric) {
+  supabase.rpc('why_now_count', { p_metric: metric })
+    .then(({ error }) => { if (error) console.error('[WhyNow] count failed:', error.message); }, e => console.error('[WhyNow] count failed:', e.message));
+}
+
+// Checks that the viewer may see this match's insight and builds it.
+// -> { status, error } when refused, { expired, askOutcome } outside the window, else { insight, them }.
+async function loadInsight(connId, viewerId) {
+  const { data: conn, error: connErr } = await supabase.from('connections')
+    .select('id, user1, user2, created_at').eq('id', connId).maybeSingle();
+  if (connErr) throw connErr;
+  if (!conn || (conn.user1 !== viewerId && conn.user2 !== viewerId)) return { status: 403, error: 'Access denied' };
+  const otherId = conn.user1 === viewerId ? conn.user2 : conn.user1;
+
+  const [blocked, usersRes, intentsRes, reportsRes] = await Promise.all([
+    isBlockedEitherWay(viewerId, otherId),
+    supabase.from('users').select(WHY_NOW_USER_FIELDS).in('id', [viewerId, otherId]),
+    supabase.from('user_intents').select('user_id, intent, created_at').in('user_id', [viewerId, otherId])
+      .order('created_at', { ascending: false }).order('intent', { ascending: true }),
+    supabase.from('insight_reports').select('line_kind').eq('reporter_id', viewerId).eq('about_id', otherId),
+  ]);
+  for (const r of [usersRes, intentsRes, reportsRes]) if (r.error) throw r.error;
+  const me = usersRes.data.find(u => u.id === viewerId), them = usersRes.data.find(u => u.id === otherId);
+  if (blocked || !me || !isLiveTarget(them)) return { status: 403, error: 'Access denied' };
+
+  const now = Date.now();
+  const { live, askOutcome } = whyNow.insightWindow(conn.created_at, now);
+  if (!live) return { expired: true, askOutcome };
+  const goalOf = u => whyNow.resolveGoal(u.intent, intentsRes.data.filter(i => i.user_id === u.id).map(i => i.intent), canonicalIntentSlug);
+  return { them, insight: whyNow.buildInsight({ me, them, myGoal: goalOf(me), theirGoal: goalOf(them), matchedAt: conn.created_at, now,
+    hidden: reportsRes.data.map(r => r.line_kind) }) };
+}
+
+app.get('/api/connections/:connId/insight', whyNowLimiter, auth, async (req, res) => {
+  try {
+    if (!WHY_NOW_ENABLED) return res.status(404).json({ error: 'Not found' });
+    const r = await loadInsight(req.params.connId, req.user.id);
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (r.expired) return res.json({ insight: null, ask_outcome: r.askOutcome });
+    // `seen=1`: this device has already shown it once, so opening it again isn't another showing.
+    if (req.query.seen !== '1') countWhyNow('insight_shown');
+    res.json({ insight: r.insight, ask_outcome: false });
+  } catch(e) {
+    console.error('Insight error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// "This isn't right". Answers with the insight as it now reads for this member, without the reported line.
+app.post('/api/connections/:connId/insight/report', whyNowLimiter, auth, async (req, res) => {
+  try {
+    if (!WHY_NOW_ENABLED) return res.status(404).json({ error: 'Not found' });
+    const { kind, reason } = req.body || {};
+    if (!whyNow.REPORT_KINDS.includes(kind) || !whyNow.REPORT_REASONS.includes(reason)) {
+      return res.status(400).json({ error: 'Choose what isn\'t right' });
+    }
+    const before = await loadInsight(req.params.connId, req.user.id);
+    if (before.error) return res.status(before.status).json({ error: before.error });
+    if (before.expired) return res.status(400).json({ error: 'This insight has expired' });
+    const { error: insErr } = await supabase.from('insight_reports').insert({
+      reporter_id: req.user.id, about_id: before.them.id, line_kind: kind, reason,
+      company_domain: kind === 'company' ? whyNow.domainOf(before.them.company_website) : null,
+    });
+    // 23505: already reported. The member's wish is the same, so answer as if it were the first time.
+    if (insErr && insErr.code !== '23505') throw insErr;
+    if (!insErr) countWhyNow('line_reported');
+    const after = await loadInsight(req.params.connId, req.user.id);
+    res.json({ ok: true, insight: after.insight || null });
+  } catch(e) {
+    console.error('Insight report error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Adds one to a daily total. The member is authenticated but not recorded.
+app.post('/api/why-now/count', whyNowLimiter, auth, (req, res) => {
+  if (!WHY_NOW_ENABLED) return res.status(404).json({ error: 'Not found' });
+  const metric = req.body?.metric;
+  if (!whyNow.CLIENT_METRICS.includes(metric)) return res.status(400).json({ error: 'Unknown metric' });
+  countWhyNow(metric);
+  res.json({ ok: true });
+});
+
+// Part of all three account-deletion paths, and run whatever the flag says, so data collected while it was on
+// is still erased after it is turned off. Kept out of anonymizeUser() because these columns only exist once
+// migration 029 is applied, and an unknown column there would make every account deletion fail.
+// Returns false (after logging) if anything may be left behind; the caller must then stop.
+async function clearWhyNowData(id) {
+  const [{ error: userErr }, { error: reportErr }] = await Promise.all([
+    supabase.from('users').update({ right_now: null, can_help: null, company_name: null, company_website: null,
+      careers_url: null, company_update: null }).eq('id', id),
+    supabase.from('insight_reports').delete().or(`reporter_id.eq.${id},about_id.eq.${id}`),
+  ]);
+  const failed = [userErr, reportErr].filter(e => e && !isMissingSchema(e));
+  failed.forEach(e => console.error(`[account deletion] Why Now cleanup FAILED for ${id}:`, e.message));
+  return failed.length === 0;
+}
+
+// The one daily job (see why_now_daily in the migration). Also runs with the flag off, so reports still expire.
+async function runWhyNowDaily() {
+  try {
+    const { error } = await supabase.rpc('why_now_daily');
+    if (error && !isMissingSchema(error)) console.error('[WhyNow] daily job failed:', error.message);
+  } catch (e) {
+    console.error('[WhyNow] daily job failed:', e.message);
+  }
+}
+
 // ── GET MESSAGES ──
 app.get('/api/messages/:connId', auth, async (req, res) => {
   try {
@@ -8014,6 +8185,7 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     await supabase.from('user_acquisition').delete().eq('user_id', id);
     await supabase.from('push_subscriptions').delete().eq('user_id', id);
     // payments: retained, see the note in DELETE /api/me.
+    if (!(await clearWhyNowData(id))) return res.status(500).json({ error: 'Failed to delete user' });
     const { error: adminDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (adminDelErr) { console.error('Admin delete error:', adminDelErr); return res.status(500).json({ error: 'Failed to delete user' }); }
     authCacheInvalidate(id); // deleted_at just changed
@@ -10998,6 +11170,7 @@ app.listen(PORT, () => {
         await supabase.from('user_acquisition').delete().eq('user_id', id);
         await supabase.from('push_subscriptions').delete().eq('user_id', id);
         // payments: retained, see the note in DELETE /api/me.
+        if (!(await clearWhyNowData(id))) continue; // logged there; the account stays due and is retried next cycle
         const { error: anonymizeErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
         if (anonymizeErr) {
           console.error(`[Retention] FAILED to anonymize ${id} (its related data was already removed):`, anonymizeErr.message);
@@ -11017,6 +11190,11 @@ app.listen(PORT, () => {
   }
   runRetentionCycle();
   setInterval(runRetentionCycle, 24 * 60 * 60 * 1000);
+
+  // Why Now clean-up: old reports and the daily match totals. Separate from the cycle above, which returns
+  // early when one of its own queries fails.
+  runWhyNowDaily();
+  setInterval(runWhyNowDaily, 24 * 60 * 60 * 1000);
 
   // Conversation nudge: run daily
   sendConversationNudges();

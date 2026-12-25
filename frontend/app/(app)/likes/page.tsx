@@ -198,6 +198,8 @@ export default function LikesPage() {
         open={!!matchInfo}
         onClose={() => setMatchInfo(null)}
         connectionId={matchInfo?.connectionId ?? null}
+        userId={user?.id}
+        whyNowEnabled={user?.why_now_enabled}
         myPhoto={user?.photos?.[0]}
         myName={user?.name ?? 'You'}
         theirPhoto={matchInfo?.theirPhoto}

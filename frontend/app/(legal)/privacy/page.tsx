@@ -22,6 +22,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Account data:</strong> name, email address, hashed password, and the date you created your account.</li>
           <li><strong>Profile data:</strong> bio, headline, profession, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, and what you are working on.</li>
+          <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these in <em>Edit Profile</em>.</li>
           <li><strong>Location data:</strong> approximate GPS coordinates (rounded to ~1 km) if you enable location-based discovery. We never collect precise real-time location.</li>
           <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
           <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral) — collected once during onboarding.</li>
@@ -78,6 +79,7 @@ export default function PrivacyPage() {
           <li><strong>Railway</strong> (hosting) — runs the application server.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>
+        <p><strong>Why Now.</strong> For seven days after you match with someone, each of you sees a short insight about the other. It can use the goal you chose, what you wrote about yourself, interests you share, and your company{'’'}s name and update. Only the two of you can open it. It is put together when one of you opens the match and is not stored on our servers. A copy is kept on the viewer{'’'}s device until it expires or they sign out. We count how often insights are used as daily totals, without recording who used them.</p>
       </Section>
 
       <Section title="6. Your rights">
@@ -96,6 +98,7 @@ export default function PrivacyPage() {
 
       <Section title="7. Data retention">
         <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account and all associated data are permanently deleted.</p>
+        <p>If you report part of a Why Now insight, we keep the report (who made it, who it is about, and what was wrong) for 30 days, then delete it. It is also deleted if either account is deleted.</p>
         <p>After you request account deletion, all data is erased immediately. Payment records may be retained for up to 7 years to comply with financial regulations.</p>
       </Section>
 

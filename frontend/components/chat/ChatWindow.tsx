@@ -11,6 +11,8 @@ import Avatar from '@/components/ui/Avatar';
 import PriorityMessageModal from '@/components/ui/PriorityMessageModal';
 import { formatIntent } from '@/lib/intent';
 import { getReplySuggestions } from '@/lib/replySuggestions';
+import { countWhyNow, takePendingDraft, useWhyNow } from '@/lib/whyNow';
+import { OutcomePrompt, WhyNowBar } from '@/components/why-now/WhyNow';
 import type { Connection, Message } from '@/lib/types';
 import {
   IconBack,
@@ -80,6 +82,13 @@ function formatTime(iso: string) {
   }
 }
 
+// Time left to reply before an unanswered match expires; null once both have replied.
+function timeLeft(hours: number | null | undefined): string | null {
+  if (hours == null) return null;
+  if (hours <= 0) return 'Expired';
+  return hours >= 48 ? `${Math.floor(hours / 24)}d left` : `${hours}h left`;
+}
+
 export default function ChatWindow({ connectionId, onBack, isSplitView }: Props) {
   const { user } = useAuth();
   const toast = useToast();
@@ -93,6 +102,12 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
   const bottomRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // null: the member hasn't touched it, so it is open until the conversation starts, then one line.
+  const [whyNowOpen, setWhyNowOpen] = useState<boolean | null>(null);
+  const loadedThis = !loading && connection?.connection?.id === connectionId;
+  const whyNow = useWhyNow({
+    connectionId, userId: user?.id, enabled: loadedThis && !!user?.why_now_enabled, matchedAt: connection?.connection?.created_at,
+  });
 
   const fetchMessages = useCallback(async () => {
     try {
@@ -111,6 +126,10 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
         ]);
         setConnection(conn ?? null);
         setMessages(Array.isArray(msgs) ? msgs : []);
+        setWhyNowOpen(null);
+        // "Start with this" on the match screen: an editable draft, never sent for them.
+        const draft = takePendingDraft(connectionId);
+        if (draft) { setText(draft); setWhyNowOpen(false); }
       } catch {
         toast('Failed to load conversation', 'error');
       } finally {
@@ -326,9 +345,11 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
               <IconPriority size={11} />
               <span>Priority</span>
             </button>
-            <span className="text-[9px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
-              18h left
-            </span>
+            {timeLeft(connection.hoursLeft) && (
+              <span className="text-[9px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
+                {timeLeft(connection.hoursLeft)}
+              </span>
+            )}
           </div>
           <button type="button" aria-label="More options" className="p-1 text-slate-400 hover:text-slate-600 active:scale-90 transition-all cursor-pointer">
             <IconMore size={18} />
@@ -344,6 +365,18 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
         targetName={other.name}
       />
 
+      {whyNow.insight && (
+        <WhyNowBar
+          insight={whyNow.insight}
+          open={whyNowOpen ?? messages.length === 0}
+          onToggle={() => setWhyNowOpen(o => !(o ?? messages.length === 0))}
+          onStart={draft => { countWhyNow('start_with_this'); setWhyNowOpen(false); applyIcebreaker(draft); }}
+          onWriteOwn={() => { setWhyNowOpen(false); textareaRef.current?.focus(); }}
+          onReport={whyNow.report}
+        />
+      )}
+      {whyNow.askOutcome && <OutcomePrompt onAnswer={whyNow.answerOutcome} />}
+
       {/* -- MESSAGE CANVAS (LinkedIn-style clean white canvas & inner column) -- */}
       <div className="flex-1 overflow-y-auto bg-white text-left no-scrollbar">
         <div className="w-full max-w-3xl mx-auto px-4 sm:px-5 py-3">
@@ -355,7 +388,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
           </div>
 
           {/* Empty State / 1-Click Icebreaker Chips */}
-          {messages.length === 0 && (
+          {messages.length === 0 && whyNow.settled && !whyNow.insight && (
             <div className="max-w-lg mx-auto py-6 text-center">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
                 💡 1-Click Builder Icebreakers
