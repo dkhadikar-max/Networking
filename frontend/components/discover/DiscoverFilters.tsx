@@ -7,6 +7,7 @@ export type FilterState = {
   sort: 'relevance' | 'recent';
   intents: string[];   // up to 3; empty = no filter
   location: 'nearby' | 'remote' | 'worldwide';
+  radius?: number;     // km, Premium only; unset = the free 200 km default
 };
 
 export const DEFAULT_FILTERS: FilterState = {
@@ -22,6 +23,8 @@ type Props = {
   current: FilterState;
   onApply: (f: FilterState) => void;
   onClose: () => void;
+  isPremium: boolean;
+  onUpgrade: () => void;
 };
 
 function chip(label: string, active: boolean, onClick: () => void) {
@@ -49,12 +52,14 @@ export function activeFilterCount(f: FilterState): number {
   if (f.sort !== 'relevance') n++;
   if (f.intents.length > 0) n += f.intents.length;
   if (f.location !== 'nearby') n++;
+  else if (f.radius) n++;
   return n;
 }
 
 const MAX_INTENTS = 3;
+const RADII = [25, 50, 100];
 
-export default function DiscoverFilters({ open, current, onApply, onClose }: Props) {
+export default function DiscoverFilters({ open, current, onApply, onClose, isPremium, onUpgrade }: Props) {
   const [draft, setDraft] = useState<FilterState>(current);
   const reduceMotion = useReducedMotion();
   const t = (normal: Transition): Transition => (reduceMotion ? { duration: 0 } : normal);
@@ -147,6 +152,18 @@ export default function DiscoverFilters({ open, current, onApply, onClose }: Pro
             {chip('Remote', draft.location === 'remote', () => setDraft(d => ({ ...d, location: 'remote' })))}
             {chip('Worldwide', draft.location === 'worldwide', () => setDraft(d => ({ ...d, location: 'worldwide' })))}
           </div>
+          {draft.location === 'nearby' && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+                Distance from your profile location{!isPremium && ' (under 200 km is Premium)'}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {RADII.map(km => chip(`${km} km`, draft.radius === km,
+                  () => (isPremium ? setDraft(d => ({ ...d, radius: km })) : onUpgrade())))}
+                {chip('200 km', !draft.radius, () => setDraft(d => ({ ...d, radius: undefined })))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Apply */}

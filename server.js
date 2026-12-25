@@ -814,7 +814,7 @@ function generateCityPage(slug, city, BASE) {
     },
     {
       q: `Is Build Your Network free in ${city.name}?`,
-      a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your mobile browser. Premium plans unlock unlimited daily connections and priority visibility.`
+      a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your mobile browser. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.`
     }
   ];
 
@@ -1065,7 +1065,7 @@ function generateGlobalCityPage(slug, city, BASE) {
     { q: `Are there mentors, investors, and collaborators in ${city.name} on Build Your Network?`, a: `Yes. Investors set their intent to 'Angel Investing', mentors to 'Open to Advising', freelancers to 'Available for Projects'. Filter by intent in ${city.name} to see exactly who is open and to what — no guessing, no cold messages.` },
     { q: `What professional ecosystem exists in ${city.name}?`, a: `${city.name}'s professional ecosystem is strong in ${city.ecosystem}. Key institutions include ${city.hubs}. ${city.excerpt}` },
     { q: `How does Build Your Network work in ${city.name}?`, a: `Professionals in ${city.name} create a free profile, declare their intent — co-founder search, freelance, career change, mentoring, investing — and enable GPS-based discovery. BYN surfaces people within their chosen radius who have declared matching intent. Both parties see each other's goals before the first message.` },
-    { q: `Is Build Your Network free in ${city.name}?`, a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your browser. Premium plans unlock unlimited daily connections and priority visibility.` },
+    { q: `Is Build Your Network free in ${city.name}?`, a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your browser. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
   ];
 
   const faqJsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
@@ -1277,7 +1277,7 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
       faqs: [
         { q: `How do I find startup founders in ${cn}?`, a: `Join Build Your Network free, enable location discovery, and set your radius to cover ${cn}. BYN shows you founders in ${cn} who are actively building and open to connections — filtered by intent, industry, and skills. No cold outreach needed.` },
         { q: `What are startup founders in ${cn} building?`, a: `${cn} founders are predominantly building in ${city.ecosystem}. ${city.excerpt} On Build Your Network, each founder lists their current project, skills, and intent — giving you full context before the first conversation.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock unlimited connections and priority visibility.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
         { q: `How is BYN different from LinkedIn for finding founders in ${cn}?`, a: `LinkedIn shows you job titles and work history. BYN shows you what founders in ${cn} are actively building and what they need right now. Intent-based discovery means you connect with people who are looking for exactly what you offer.` },
         { q: `Can I find co-founders in ${cn} through Build Your Network?`, a: `Yes. Set your intent to "Looking for Co-founder" and BYN will surface founders in ${cn} with complementary skills who are also open to co-founding. Filter by technical vs business background, industry, and distance.` },
         { q: `Are there networking events for founders in ${cn}?`, a: `Build Your Network is always-on discovery — unlike event platforms, you can find and message founders in ${cn} any time, not just at scheduled meetups. Key startup hubs in ${cn} include ${city.hubs}.` },
@@ -1306,7 +1306,7 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
         { q: `Are there angel investors in ${cn} on Build Your Network?`, a: `Yes. Investors in ${cn} use BYN to discover early-stage founders. They set their intent to "Angel Investing" — so when you filter by investor intent in ${cn}, you see exactly who is actively looking at new deals.` },
         { q: `What startup hubs and accelerators are in ${cn}?`, a: `Key startup infrastructure in ${cn} includes ${city.hubs}. ${city.excerpt}` },
         { q: `How is Build Your Network different from other startup communities in ${cn}?`, a: `Most startup communities are event-based or passive directories. BYN is active — every member declares their current intent, so you know who is open to co-founding, who is mentoring, and who is investing, right now.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock unlimited daily connections and priority visibility for faster introductions.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you for faster introductions.` },
       ],
       breadLabel: city.hubLabel, breadPath: city.hubPage,
       ctaH: `Join ${cn}'s Startup Community`, ctaP: 'Free. No app download needed.',
@@ -1332,7 +1332,7 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
         { q: `Is it safe to connect with co-founders on Build Your Network?`, a: `Yes. Every BYN member has a verified profile with their intent, current project, and background visible before you connect. You can review their profile, see their skills and what they're building, and message them directly — all before any commitment.` },
         { q: `How long does it take to find a co-founder in ${cn} on BYN?`, a: `Most founders on BYN receive their first relevant co-founder match within 48 hours of setting up a complete profile. Response rates are higher than LinkedIn DMs because both parties have declared matching intent before the connection request.` },
         { q: `Are there technical co-founders available in ${cn}?`, a: `Yes. ${cn} has a strong talent base across ${city.ecosystem}, and BYN has profiles from engineers, product managers, designers, and domain experts in the city. Filter by skill (engineering, product, design, finance, marketing) to find the right complement for your startup.` },
-        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders. Free accounts include profile creation, co-founder matching, and direct messaging. Premium plans unlock unlimited daily connections and priority discovery.` },
+        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders. Free accounts include profile creation, co-founder matching, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
       ],
       breadLabel: 'Find Co-founders', breadPath: 'find-cofounders',
       ctaH: `Find Your Co-Founder in ${cn}`, ctaP: 'Free. Works in your browser — no download needed.',
@@ -1358,7 +1358,7 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
         { q: `How do I meet angel investors through startup networking in ${cn}?`, a: `On Build Your Network, investors in ${cn} set their intent to "Angel Investing". Filter by investor intent in your city radius and you'll see exactly which investors in ${cn} are actively looking at new investments — and you can message them directly.` },
         { q: `Is Build Your Network better than LinkedIn for startup networking in ${cn}?`, a: `For startup-specific networking, yes. LinkedIn shows past jobs; BYN shows current intent. Every member in ${cn} on BYN has declared what they need right now — co-founder, mentor, investor, or collaborator — making connections significantly more likely to convert.` },
         { q: `How do I find mentors for my startup in ${cn}?`, a: `On BYN, mentors in ${cn} set their intent to "Open to Advising". Filter by mentor intent and your city to see exactly who is available. ${cn} has experienced operators across ${city.ecosystem} — many of whom actively mentor early-stage founders via BYN.` },
-        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans unlock unlimited connections and priority visibility.` },
+        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
       ],
       breadLabel: 'Networking for Founders', breadPath: 'networking-for-founders',
       ctaH: `Start Networking in ${cn}`, ctaP: 'Free. No install required.',
@@ -1471,13 +1471,13 @@ function generateHubPage(region, cities, BASE) {
     { q: 'How do I find a co-founder in the United States?', a: 'Join Build Your Network free, set your intent to "Looking for Co-founder", and enable location discovery. BYN surfaces founders across US cities with complementary skills who are actively seeking co-founders. Filter by city, distance, skills, and industry to find your match.' },
     { q: 'Is Build Your Network available across the United States?', a: 'Yes. Build Your Network is available in all US cities. The platform uses GPS-based discovery — so whether you are in San Francisco, New York, Austin, Boston, or any other city, you can discover founders, mentors, and investors within your chosen radius.' },
     { q: 'How is BYN different from LinkedIn for US startup networking?', a: 'LinkedIn shows professional history. BYN shows current intent — what each founder is building and what they need right now. This intent-based discovery dramatically increases the quality and conversion rate of networking connections for US founders.' },
-    { q: 'Is Build Your Network free for US founders?', a: 'Yes. Build Your Network is free for founders across the United States — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock unlimited connections and priority visibility.' },
+    { q: 'Is Build Your Network free for US founders?', a: 'Yes. Build Your Network is free for founders across the United States — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.' },
   ] : [
     { q: 'What is the best networking platform for startup founders in Europe?', a: 'Build Your Network (BYN) is a free intent-based networking platform for startup founders across Europe. Unlike LinkedIn, BYN is built specifically for founder discovery — every member declares their current intent (co-founder search, angel investing, mentoring) so every connection is purposeful. Available across London, Berlin, Amsterdam, Stockholm, Paris, Dublin, Barcelona, Helsinki, and Zurich.' },
     { q: 'How do I find a co-founder in Europe?', a: 'Join Build Your Network free, set your intent to "Looking for Co-founder", and enable location discovery. BYN surfaces founders across European cities with complementary skills who are actively seeking co-founders. Filter by city, distance, skills, and industry.' },
     { q: 'Is Build Your Network available across Europe?', a: 'Yes. Build Your Network is available in all major European startup cities. The platform uses GPS-based discovery — so whether you are in London, Berlin, Paris, Amsterdam, Stockholm, or Dublin, you can discover founders, mentors, and investors within your chosen radius.' },
     { q: 'How is BYN different from LinkedIn for European startup networking?', a: 'LinkedIn shows professional history. BYN shows current intent — what each founder is building and what they need right now. This intent-based approach dramatically increases the quality and conversion rate of networking connections for European founders.' },
-    { q: 'Is Build Your Network free for European founders?', a: 'Yes. Build Your Network is free for founders across Europe — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock unlimited connections and priority visibility.' },
+    { q: 'Is Build Your Network free for European founders?', a: 'Yes. Build Your Network is free for founders across Europe — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.' },
   ];
 
   const faqJsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
@@ -1789,7 +1789,7 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
       faqs: [
         { q: `How do I find startup founders in ${cn}?`, a: `Join Build Your Network free, enable location discovery, and set your radius to cover ${cn}. BYN shows you founders in ${cn} who are actively building and open to connections — filtered by intent, industry, and skills. No cold outreach needed.` },
         { q: `What are startup founders in ${cn} building?`, a: `${cn} founders are predominantly building in ${city.ecosystem}. ${city.excerpt} On Build Your Network, each founder lists their current project, skills, and intent — giving you full context before the first conversation.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock unlimited connections and priority visibility.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
         { q: `How is BYN different from LinkedIn for finding founders in ${cn}?`, a: `LinkedIn shows you job titles and work history. BYN shows you what founders in ${cn} are actively building and what they need right now. Intent-based discovery means you connect with people who are looking for exactly what you offer.` },
         { q: `Can I find co-founders in ${cn} through Build Your Network?`, a: `Yes. Set your intent to "Looking for Co-founder" and BYN will surface founders in ${cn} with complementary skills who are also open to co-founding. Filter by technical vs business background, industry, and distance.` },
         { q: `Are there networking events for founders in ${cn}?`, a: `Build Your Network is always-on discovery — unlike event platforms, you can find and message founders in ${cn} any time, not just at scheduled meetups. Key startup hubs in ${cn} include ${city.hubs}.` },
@@ -1818,7 +1818,7 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { q: `Are there angel investors in ${cn} on Build Your Network?`, a: `Yes. Investors in ${cn} use BYN to discover early-stage founders. They set their intent to "Angel Investing" or "Looking to Invest" — so when you filter by investor intent in ${cn}, you see exactly who is actively looking at new deals.` },
         { q: `What startup hubs and accelerators are in ${cn}?`, a: `Key startup infrastructure in ${cn} includes ${city.hubs}. ${city.excerpt}` },
         { q: `How is Build Your Network different from other startup communities in ${cn}?`, a: `Most startup communities are event-based or passive directories. BYN is active — every member declares their current intent, so you know who is open to co-founding, who is mentoring, and who is investing, right now. No guessing, no cold DMs.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock unlimited daily connections and priority visibility for faster introductions.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you for faster introductions.` },
       ],
       breadLabel: 'Startup Community India', breadPath: 'startup-community-india',
       ctaH: `Join ${cn}'s Startup Community`, ctaP: 'Free. No app download needed.',
@@ -1844,7 +1844,7 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { q: `Is it safe to connect with co-founders on Build Your Network?`, a: `Yes. Every BYN member has a verified profile with their intent, current project, and background visible before you connect. You can review their profile, see their skills and what they're building, and message them directly — all before any commitment.` },
         { q: `How long does it take to find a co-founder in ${cn} on BYN?`, a: `Most founders on BYN receive their first relevant co-founder match within 48 hours of setting up a complete profile. Response rates are higher than LinkedIn DMs because both parties have declared matching intent before the connection request.` },
         { q: `Are there technical co-founders available in ${cn}?`, a: `Yes. ${cn} has a strong talent base across ${city.ecosystem}, and BYN has profiles from engineers, product managers, designers, and domain experts in the city. Filter by skill (engineering, product, design, finance, marketing) to find the right complement for your startup.` },
-        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders in India. Free accounts include profile creation, co-founder matching, and direct messaging. Premium plans (₹249/month) unlock unlimited daily connections and priority discovery.` },
+        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders in India. Free accounts include profile creation, co-founder matching, and direct messaging. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
       ],
       breadLabel: 'Find Co-founders', breadPath: 'find-cofounders',
       ctaH: `Find Your Co-Founder in ${cn}`, ctaP: 'Free. Works in your browser — no download needed.',
@@ -1870,7 +1870,7 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { q: `How do I meet angel investors through startup networking in ${cn}?`, a: `On Build Your Network, investors in ${cn} set their intent to "Angel Investing" or "Open to Deals". Filter by investor intent in your city radius and you'll see exactly which investors in ${cn} are actively looking at new investments — and you can message them directly.` },
         { q: `Is Build Your Network better than LinkedIn for startup networking in ${cn}?`, a: `For startup-specific networking, yes. LinkedIn shows past jobs; BYN shows current intent. Every member in ${cn} on BYN has declared what they need right now — co-founder, mentor, investor, or collaborator — making connections significantly more likely to convert.` },
         { q: `How do I find mentors for my startup in ${cn}?`, a: `On BYN, mentors in ${cn} set their intent to "Open to Advising". Filter by mentor intent and your city to see exactly who is available. ${cn} has experienced operators across ${city.ecosystem} — many of whom actively mentor early-stage founders via BYN.` },
-        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans (₹249/month) unlock unlimited connections and priority visibility.` },
+        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
       ],
       breadLabel: 'Networking for Founders', breadPath: 'networking-for-founders',
       ctaH: `Start Networking in ${cn}`, ctaP: 'Free. No install required.',
@@ -1896,7 +1896,7 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { q: `Is Build Your Network better than LinkedIn for professional networking in ${cn}?`, a: `For intent-based networking, yes. LinkedIn shows past jobs; BYN shows current goals. Every member in ${cn} on BYN has declared what they need right now — making connections far more likely to be relevant and reciprocal.` },
         { q: `Can freelancers use Build Your Network in ${cn}?`, a: `Yes. Freelancers and consultants in ${cn} use BYN to find clients, collaborators, and referral partners. Set your intent to "Available for Projects" and your skills — BYN surfaces people in ${cn} who are looking for exactly what you offer.` },
         { q: `How do I find a mentor in ${cn}?`, a: `On BYN, mentors in ${cn} set their intent to "Open to Advising". Filter by mentor intent to see exactly who is available in ${cn} and open to new mentoring relationships.` },
-        { q: `Is Build Your Network free for professional networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start building your professional network in ${cn} at no cost. Premium plans (₹249/month) unlock unlimited connections and priority visibility.` },
+        { q: `Is Build Your Network free for professional networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start building your professional network in ${cn} at no cost. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
       ],
       breadLabel: 'Networking for Professionals', breadPath: 'professional-networking',
       ctaH: `Build Your Network in ${cn}`, ctaP: 'Free. No install required.',
@@ -8524,6 +8524,33 @@ app.get('/api/priority-messages', auth, async (req, res) => {
 });
 
 // ── WHO LIKED YOU ──
+// Free members may see a blur of who liked them, never the photo. The blur has to be in the pixels we
+// send: a CSS blur is one click to remove, and a Cloudinary blur URL still carries the original's path.
+// So the server fetches a 16px blurred copy and returns the bytes. Anything it cannot blur becomes null
+// (the client shows "?"), never the original URL.
+const BLUR_CACHE_MAX = 500;
+const BLUR_MAX_BYTES = 10 * 1024;
+const blurCache = new Map(); // photo URL -> data URI
+async function blurredPreview(photoUrl) {
+  const prefix = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+  if (!USE_CLOUDINARY || typeof photoUrl !== 'string' || !photoUrl.startsWith(prefix)) return null;
+  if (blurCache.has(photoUrl)) return blurCache.get(photoUrl);
+  try {
+    const r = await fetch(`${prefix}c_fill,h_16,w_16/e_blur:100/f_jpg,q_50/${photoUrl.slice(prefix.length)}`,
+      { redirect: 'error', signal: AbortSignal.timeout(3000) });
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/jpeg')) throw new Error(`status ${r.status}`);
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (bytes.length > BLUR_MAX_BYTES) throw new Error('not a thumbnail');
+    const uri = `data:image/jpeg;base64,${bytes.toString('base64')}`;
+    if (blurCache.size >= BLUR_CACHE_MAX) blurCache.delete(blurCache.keys().next().value);
+    blurCache.set(photoUrl, uri);
+    return uri;
+  } catch (e) {
+    console.warn('[liked-me] blurred preview unavailable:', e.message);
+    return null;
+  }
+}
+
 app.get('/api/liked-me', auth, async (req, res) => {
   try {
     // 1. Everyone who swiped RIGHT on me
@@ -8565,7 +8592,7 @@ app.get('/api/liked-me', auth, async (req, res) => {
 
     // 4. Check premium status — already on req.userData from auth middleware
     if (!req.userData?.premium) {
-      // Free users: return count + first photo only — NO id or identifying info.
+      // Free users: return count + a blurred thumbnail only — NO id, photo URL or identifying info.
       // Returning the id would let free users call GET /api/profiles/:id to bypass premium.
       const previewData = filteredIds.length > 0
         ? await supabase.from('users').select('photos').in('id', filteredIds.slice(0, 6))
@@ -8573,9 +8600,9 @@ app.get('/api/liked-me', auth, async (req, res) => {
       return res.json({
         premium_required: true,
         count,
-        previews: (previewData.data || []).map(u => ({
-          photo: (u.photos || [])[0] || null,   // single photo, no id
-        })),
+        previews: await Promise.all((previewData.data || []).map(async u => ({
+          photo: await blurredPreview((u.photos || [])[0]),
+        }))),
       });
     }
 
@@ -9463,6 +9490,20 @@ app.get('/api/admin/agents', adminAuth, (req, res) => {
   });
 });
 
+// Revenue snapshot — the exact aggregate numbers the growth agent reasons over, plus the
+// rule-based diagnosis. Read-only and needs no ANTHROPIC_API_KEY.
+app.get('/api/admin/growth/snapshot', adminAuth, async (req, res) => {
+  try {
+    const { collectGrowthSnapshot, diagnose, listWaitingMembers } = await import('./agents/growth-metrics.js');
+    // `waiting` has names and emails for the founder to write to; the agent only ever gets `snapshot`.
+    const [snapshot, waiting] = await Promise.all([collectGrowthSnapshot(supabase), listWaitingMembers(supabase)]);
+    res.json({ snapshot, diagnosis: diagnose(snapshot), waiting });
+  } catch (e) {
+    console.error('Growth snapshot error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Create a queued task
 app.post('/api/admin/agents/task', adminAuth, async (req, res) => {
   if (!requireAgents(res)) return;
@@ -9817,12 +9858,19 @@ app.post('/api/payments/create-order', auth, async (req, res) => {
     const cur = (currency === 'USD') ? 'USD' : 'INR';
     const planDetails = PLANS[plan][cur];
 
-    // Prevent duplicate orders: cancel any 'created' (unpaid) order for this user+plan
-    const { data: existingOrder } = await supabase.from('payments')
-      .select('id').eq('user_id', req.user.id).eq('plan', plan).eq('status', 'created')
+    // Reuse a recent unpaid order for the same purchase instead of minting a duplicate. This used to
+    // answer 409 "wait 15 minutes", which locked out anyone who closed the Razorpay window and came
+    // straight back. A Razorpay order stays payable until it is paid and can be paid only once, so
+    // handing the same one back is safe. Currency and amount must match: the order was priced with them.
+    const { data: openOrders } = await supabase.from('payments')
+      .select('id, amount, currency').eq('user_id', req.user.id).eq('plan', plan).eq('status', 'created')
+      .eq('currency', cur).eq('amount', planDetails.amount)
       .gte('created_at', new Date(Date.now() - 15 * 60 * 1000).toISOString()) // within 15 min
-      .maybeSingle();
-    if (existingOrder) return res.status(409).json({ error: 'A pending order already exists. Please complete or wait 15 minutes before creating a new one.', order_id: existingOrder.id });
+      .order('created_at', { ascending: false }).limit(1);
+    if (openOrders?.length) {
+      const open = openOrders[0];
+      return res.json({ order_id: open.id, amount: open.amount, currency: open.currency, plan, label: planDetails.label });
+    }
 
     const receipt = `byn_${req.user.id}_${Date.now()}`.slice(0, 40);
     const order = await razorpay.orders.create({

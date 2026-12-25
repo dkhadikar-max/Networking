@@ -209,6 +209,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
             <textarea id="run-msg" rows="4" placeholder="What do you want this agent to do?" style="width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;resize:vertical;font-family:inherit"></textarea>
           </div>
           <button class="btn-rf" id="run-btn" onclick="doRunDirect()" style="width:100%;padding:10px">Run Agent</button>
+          <button class="btn-rf" id="snap-btn" onclick="doGrowthSnapshot()" style="width:100%;padding:10px;margin-top:8px">Show revenue snapshot (no AI)</button>
           <div id="run-result" style="margin-top:14px;display:none;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;font-size:13px;white-space:pre-wrap;max-height:320px;overflow-y:auto;line-height:1.6"></div>
         </div>
         <div class="al" style="padding:20px">
@@ -815,6 +816,17 @@ async function doRunDirect(){
     out.textContent='Error: '+e.message;out.style.display='block';out.style.color='var(--red)';
     toast(e.message,'err');
   }finally{btn.disabled=false;btn.textContent='Run Agent'}
+}
+
+async function doGrowthSnapshot(){
+  const btn=document.getElementById('snap-btn'),out=document.getElementById('run-result');
+  btn.disabled=true;
+  try{
+    const d=await apiCall('GET','/api/admin/growth/snapshot');
+    out.textContent=`Bottleneck: ${d.diagnosis.bottleneck}\n${d.diagnosis.why}\nNext move: ${d.diagnosis.move}\n\nWrite to these members first (${d.waiting.length}):\n${d.waiting.map(w=>`${w.name||'No name'} <${w.email}>, ${w.location||'no city'}, ${w.likes_waiting} waiting, last active ${(w.last_active||'never').slice(0,10)}`).join('\n')||'nobody'}\n\n${JSON.stringify(d.snapshot,null,2)}`;
+    out.style.color='var(--text)';
+  }catch(e){out.textContent='Error: '+e.message;out.style.color='var(--red)'}
+  finally{out.style.display='block';btn.disabled=false}
 }
 
 async function doCreateTask(){
