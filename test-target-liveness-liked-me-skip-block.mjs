@@ -217,7 +217,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     check('premium: count matches what is actually shown (2, not 5)', r.body?.count === 2, JSON.stringify(r.body?.count));
     r = await call('GET', '/api/liked-me', freeViewer);
     check('free: premium_required, and the count is 2 - people who can never be shown are not counted', r.status === 200 && r.body?.premium_required === true && r.body?.count === 2, JSON.stringify(r.body));
-    check('free: exactly two previews, and still no id leaked', Array.isArray(r.body?.previews) && r.body.previews.length === 2 && r.body.previews.every(p => !('id' in p) && p.photo), JSON.stringify(r.body?.previews));
+    check('free: exactly two previews, no id and no original photo URL leaked', Array.isArray(r.body?.previews) && r.body.previews.length === 2 && r.body.previews.every(p => !('id' in p) && p.photo === null),JSON.stringify(r.body?.previews));
 
     // ================= skip =================
     console.log('\n=== POST /api/skip ===');
