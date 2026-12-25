@@ -1,10 +1,10 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element */
 import { useState } from 'react';
 import { apiPut, apiUpload, apiDelete } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
 import Button from '@/components/ui/Button';
+import { FramedPhoto } from '@/components/ui/PhotoFrame';
 import type { User } from '@/lib/types';
 import { IconVerified, IconLocation } from '@/components/ui/BynIcons';
 
@@ -203,13 +203,13 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
             {photos.map((url, i) => (
-              <div key={url} style={{ position: 'relative', aspectRatio: '1', borderRadius: 'var(--r-sm)', overflow: 'hidden', background: 'var(--sur2)' }}>
+              <div key={url} style={{ position: 'relative', aspectRatio: '3 / 4', borderRadius: 16, overflow: 'hidden', background: 'var(--sur2)' }}>
                 {!imgErrors[url] ? (
-                  <img
+                  <FramedPhoto
                     src={url}
                     alt={`Photo ${i + 1}`}
+                    width={500}
                     onError={() => setImgErrors(prev => ({ ...prev, [url]: true }))}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                   />
                 ) : (
                   <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #D8FAF2, #FFF4E7)', color: 'var(--primary)', fontSize: 11, fontWeight: 700 }}>
@@ -270,7 +270,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
             ))}
             {photos.length < 6 && (
               <label style={{
-                aspectRatio: '1', borderRadius: 'var(--r-sm)', border: '1.5px dashed var(--border2)',
+                aspectRatio: '3 / 4', borderRadius: 16, border: '1.5px dashed var(--border2)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 4,
                 cursor: uploading ? 'not-allowed' : 'pointer', color: uploading ? 'var(--dim)' : 'var(--sub)',
               }}>

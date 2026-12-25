@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState } from 'react';
@@ -6,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { goToUpgrade } from '@/lib/upgrade';
 import type { User } from '@/lib/types';
+import PhotoFrame from '@/components/ui/PhotoFrame';
 import { formatIntent } from '@/lib/intent';
 import ContactSharingSettings from '@/components/profile/ContactSharingSettings';
 import {
@@ -27,17 +27,6 @@ function safeHref(url?: string | null): string | undefined {
     const { protocol } = new URL(url);
     return protocol === 'http:' || protocol === 'https:' ? url : undefined;
   } catch { return undefined; }
-}
-
-function getUncroppedImageUrl(url?: string | null): string | undefined {
-  if (!url) return undefined;
-  if (url.includes('res.cloudinary.com')) {
-    return url.replace(/\/image\/upload\/.*?\/(v\d+\/)/, '/image/upload/q_auto,f_auto/$1');
-  }
-  if (url.includes('images.unsplash.com')) {
-    return url.replace(/&fit=crop/g, '&fit=max');
-  }
-  return url;
 }
 
 type Props = {
@@ -96,32 +85,7 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
     },
   ].filter((l): l is typeof l & { href: string } => !!l.href);
 
-  const [photoIdx, setPhotoIdx] = useState(0);
-  const [lightboxError, setLightboxError] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  // Per-image focal Y (0–100 %) derived from the loaded image's natural
-  // aspect ratio. Portraits keep the head near the top of the crop;
-  // landscape environmental shots recentre lower where the subject
-  // typically sits. A future data-model change can override this per photo.
-  const [heroFocalY, setHeroFocalY] = useState<number>(35);
-  const photoFocalOverride = (user as User & { photo_focal_y?: number[] }).photo_focal_y?.[photoIdx];
-  const heroObjectPosition = `center ${photoFocalOverride ?? heroFocalY}%`;
-
-  function handleHeroImgLoad(e: React.SyntheticEvent<HTMLImageElement>) {
-    const img = e.currentTarget;
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    if (!w || !h) return;
-    const ratio = w / h;
-    // Portrait (< 0.9): head sits in the top third → anchor high
-    // Square-ish (0.9–1.15): slight top bias so foreheads survive
-    // Landscape (> 1.15): subject usually mid-to-lower → anchor low
-    const y = ratio < 0.9 ? 22 : ratio < 1.15 ? 32 : 60;
-    setHeroFocalY(y);
-  }
-
-  const initials = name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
-
   async function triggerConnect() {
     if (connecting || !onConnect) return;
     setConnecting(true);
@@ -178,80 +142,32 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
         {/* --- 2. REAL VERTICAL EDITORIAL PAGE (Tighter natural rhythm) --------------- */}
         <div className="w-full" style={{ paddingBottom: '96px' }}>
         
-        {/* --- A. FULL-BLEED HERO PHOTO (420px tall) --- */}
-        <section className="relative w-full overflow-hidden shrink-0" style={{ height: '420px', backgroundColor: '#F1F5F9' }}>
-          {photos[photoIdx] && !lightboxError ? (
-            <img
-              src={getUncroppedImageUrl(photos[photoIdx])}
-              alt={name}
-              onLoad={handleHeroImgLoad}
-              onError={() => setLightboxError(true)}
-              className="w-full h-full object-cover select-none"
-              style={{ objectPosition: heroObjectPosition }}
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-100">
-              <span className="text-6xl font-extrabold text-slate-400">{initials}</span>
-            </div>
-          )}
-
-          {/* Tap Navigation for Story Photos — real buttons, not bare divs;
-              see SwipeCard.tsx for why. */}
-          {photos.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={e => { e.stopPropagation(); setPhotoIdx(i => Math.max(0, i - 1)); }}
-                aria-label={`Previous photo (${photoIdx + 1} of ${photos.length})`}
-                disabled={photoIdx === 0}
-                className="absolute left-0 top-0 w-1/2 h-full z-10 cursor-pointer border-0 bg-transparent p-0 m-0 disabled:cursor-default"
-              />
-              <button
-                type="button"
-                onClick={e => { e.stopPropagation(); setPhotoIdx(i => Math.min(photos.length - 1, i + 1)); }}
-                aria-label={`Next photo (${photoIdx + 1} of ${photos.length})`}
-                disabled={photoIdx === photos.length - 1}
-                className="absolute right-0 top-0 w-1/2 h-full z-10 cursor-pointer border-0 bg-transparent p-0 m-0 disabled:cursor-default"
-              />
-            </>
-          )}
-
-          {/* Story Progress Bars */}
-          {photos.length > 1 && (
-            <div className="absolute top-4 inset-x-5 flex gap-1.5 z-20">
-              {photos.map((_, i) => (
-                <div
-                  key={i}
-                  className="flex-1 h-1 rounded-sm transition-all bg-white shadow-xs"
-                  style={{ opacity: i === photoIdx ? 1 : 0.4 }}
-                />
-              ))}
-            </div>
-          )}
+        {/* --- A. PHOTO CARD — same card and framing as Discover --- */}
+        <section className="px-3 pt-3">
+          <div
+            className="relative w-full mx-auto rounded-[28px] overflow-hidden shadow-[0_16px_40px_-12px_rgba(15,23,42,0.25)]"
+            style={{ maxWidth: 480, aspectRatio: photos.length > 0 ? '3 / 4' : '4 / 3' }}
+          >
+            <PhotoFrame photos={photos} name={name}>
+              <h1 className="text-[28px] font-extrabold flex items-center gap-2 tracking-tight" style={{ lineHeight: 1.15 }}>
+                <span>{name}</span>
+                {verified && <IconVerified size={20} className="shrink-0" />}
+              </h1>
+              {headline && (
+                <p className="text-[15px] font-semibold text-white/95 mt-1" style={{ lineHeight: 1.35 }}>{headline}</p>
+              )}
+              {location && (
+                <p className="text-[13px] text-white/85 flex items-center gap-1.5 mt-1 font-medium">
+                  <IconLocation size={14} className="shrink-0" />
+                  <span>{location}</span>
+                </p>
+              )}
+            </PhotoFrame>
+          </div>
         </section>
 
-        {/* -- B. IDENTITY & INTENT (Hero -> identity 16px, Identity -> BUILDING 36px) -- */}
-        <section style={{ padding: '16px 20px 0 20px', marginBottom: '36px' }}>
-          <div>
-            <h1 className="text-[28px] font-extrabold text-slate-900 flex items-center gap-2 tracking-tight" style={{ lineHeight: 1.15 }}>
-              <span>{name}</span>
-              {verified && (
-                <IconVerified size={20} className="text-[#157A6E] shrink-0" />
-              )}
-            </h1>
-            {headline && (
-              <p className="text-[15px] font-semibold text-slate-700 mt-2" style={{ lineHeight: 1.35 }}>
-                {headline}
-              </p>
-            )}
-            {location && (
-              <p className="text-[13px] text-slate-400 flex items-center gap-1.5 mt-2 font-medium">
-                <IconLocation size={14} className="text-slate-400 shrink-0" />
-                <span>{location}</span>
-              </p>
-            )}
-          </div>
-
+        {/* -- B. TRUST & INTENT -- */}
+        <section style={{ padding: '4px 20px 0 20px', marginBottom: '36px' }}>
           {/* Badges: Trust Score + Intent (Subtle rectangular geometry) */}
           {(trust_score != null || intentText) && (
             <div className="flex flex-wrap items-center gap-2 pt-3.5">

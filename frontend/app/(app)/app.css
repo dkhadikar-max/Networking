@@ -168,6 +168,27 @@
   height: 100%;
   max-height: calc(100dvh - 120px);
 }
+/* Discover deck: portrait cards stacked in the same spot, so the next person
+   is already there when the top card leaves. */
+.swipe-deck {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 480px;
+}
+.swipe-card-shell {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+  box-shadow: 0 16px 40px -12px rgba(15,23,42,0.22), 0 0 0 1px rgba(226,232,240,0.85);
+}
+.swipe-card-shell .no-scrollbar { scrollbar-width: none; }
+.swipe-card-shell .no-scrollbar::-webkit-scrollbar { display: none; }
 .card-intent-banner {
   background: linear-gradient(135deg, var(--primary), var(--primary-2));
   color: white;
