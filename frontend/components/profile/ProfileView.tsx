@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { goToUpgrade } from '@/lib/upgrade';
 import type { User } from '@/lib/types';
 import { formatIntent } from '@/lib/intent';
 import ContactSharingSettings from '@/components/profile/ContactSharingSettings';
@@ -407,6 +408,13 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
               ACCOUNT
             </h2>
             <div className="flex flex-col">
+              <button
+                type="button"
+                onClick={() => goToUpgrade(router, 'profile')}
+                className="py-2.5 text-[14px] text-left text-[#157A6E] font-semibold hover:text-[#0D6E63] active:opacity-60 transition-colors cursor-pointer"
+              >
+                {user.premium ? 'Your Premium' : 'Get Premium'}
+              </button>
               <a
                 href="/terms"
                 target="_blank"
