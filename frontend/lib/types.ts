@@ -38,6 +38,10 @@ export type User = {
   review_summary?: { count: number; avg_rating: number; top_tags: { tag: string; count: number }[] };
   mutual_count?: number;
   is_connected?: boolean;
+  // What they connected. Not an identity check: never show it as "verified".
+  connected_accounts?: ('linkedin' | 'github' | 'work_email')[];
+  // Only when they chose to show it.
+  work_email_domain?: string | null;
 };
 
 export type DiscoverProfile = {
