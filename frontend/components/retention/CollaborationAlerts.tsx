@@ -14,7 +14,7 @@ export default function CollaborationAlerts({ staleConnections }: Props) {
   if (staleConnections.length === 0) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-2xs">
-        <p className="text-xs font-semibold text-slate-500">All connections are active and engaged 🎉</p>
+        <p className="text-xs font-semibold text-slate-500">You have spoken with all your connections recently.</p>
       </div>
     );
   }

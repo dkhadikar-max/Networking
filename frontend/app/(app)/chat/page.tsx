@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import ConversationList from '@/components/chat/ConversationList';
 import ChatWindow from '@/components/chat/ChatWindow';
 import PriorityMessageModal from '@/components/ui/PriorityMessageModal';
+import { IconPriority } from '@/components/ui/BynIcons';
 import type { Connection } from '@/lib/types';
 
 export default function ChatListPage() {
@@ -82,7 +83,7 @@ export default function ChatListPage() {
             title="Priority messages"
             aria-label="Priority messages"
           >
-            ⚡
+            <IconPriority size={18} />
           </button>
         </div>
 
@@ -113,9 +114,6 @@ export default function ChatListPage() {
           />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-slate-50/50 text-slate-400">
-            <div className="w-16 h-16 rounded-3xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-3xl mb-3">
-              💬
-            </div>
             <h3 className="font-extrabold text-base text-slate-800 mb-1">Select a Conversation</h3>
             <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
               Choose a builder from the inbox on the left to start collaborating.

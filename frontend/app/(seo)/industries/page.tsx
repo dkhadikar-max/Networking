@@ -106,15 +106,15 @@ export default function IndustriesHubPage() {
           <h2 className="text-xl font-bold text-[var(--text)]">Why industry-specific networking matters</h2>
           <ul className="space-y-3">
             {[
-              { icon: '🎯', text: 'Shared context — people in your industry understand your problems without explanation' },
-              { icon: '🤝', text: 'Complementary skills — a SaaS PM needs a SaaS engineer, not a generic developer' },
-              { icon: '💡', text: 'Faster validation — industry peers give better feedback than generalist networks' },
-              { icon: '🔗', text: 'Warm introductions — sector connections lead to co-investors, advisors, and early customers' },
-              { icon: '🆓', text: 'Free to join — BYN is free to use with 30 daily connection requests' },
-            ].map(item => (
-              <li key={item.icon} className="flex items-start gap-3">
-                <span className="text-xl shrink-0">{item.icon}</span>
-                <span className="text-[var(--sub)] text-sm">{item.text}</span>
+              'People in your industry already understand your problems.',
+              'A SaaS product manager usually needs a SaaS engineer, not a general developer.',
+              'Peers in your sector can give more specific feedback.',
+              'Connections in your sector can lead to co-investors, advisors and early customers.',
+              'Free to join, with 30 daily connection requests.',
+            ].map(text => (
+              <li key={text} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" aria-hidden="true" />
+                <span className="text-[var(--sub)] text-sm">{text}</span>
               </li>
             ))}
           </ul>

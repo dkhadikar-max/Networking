@@ -19,7 +19,7 @@ const faqs = [
   { q: 'What kind of startups are on BYN?', a: 'BYN has founders across stages — idea stage to Series A — and across sectors including SaaS, fintech, edtech, D2C, climate, healthcare, and deep tech. Founders, engineers, designers, operators, and investors all use BYN as their professional action network.' },
   { q: 'Is BYN an Indian startup itself?', a: 'Yes. Build Your Network was built in India for the Indian startup ecosystem. We understand the specific dynamics of Indian fundraising, co-founder culture, and city-based communities — and the product reflects that.' },
   { q: 'How do I find co-founders in India through BYN?', a: 'Set your intent to "Find Co-founder", add your background and what you are building, and BYN surfaces founders with complementary skills in your city or nationwide. Matching is mutual — both parties express interest before messaging opens — so you never cold-pitch someone who is not interested.' },
-  { q: 'Is BYN free for startup community members?', a: 'Yes. Core features — 30 daily connections, mutual messaging, and city-based discovery — are free. Premium (₹249/mo) unlocks 200 daily connections and priority messages for faster outreach across the community.' },
+  { q: 'Is BYN free for startup community members?', a: 'Yes. Core features — 30 daily connections, mutual messaging, and city-based discovery — are free. Premium (₹249/mo) gives you 200 daily connections and priority messages for faster outreach across the community.' },
 ];
 
 export default function StartupCommunityIndiaPage() {

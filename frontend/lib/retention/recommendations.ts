@@ -3,7 +3,6 @@ import { RetentionSignal, SignalType } from './signals';
 export interface Recommendation {
   id: string;
   type: SignalType;
-  icon: string;
   title: string;
   description: string;
   cta: string;
@@ -13,59 +12,51 @@ export interface Recommendation {
 
 const TEMPLATES: Record<SignalType, Omit<Recommendation, 'id' | 'type' | 'priority'>> = {
   add_photo: {
-    icon: '📸',
-    title: 'Complete your builder card with a photo',
-    description: 'Profiles with clear photos receive 4.2× higher match response rates in Discovery.',
+    title: 'Add a profile photo',
+    description: 'You need a photo to start discovering people.',
     cta: 'Add Photo',
     href: '/profile',
   },
   pending_likes: {
-    icon: '🎯',
-    title: 'Builders want to connect with you',
-    description: 'High-relevance founders and engineers reviewed your profile. Check mutual intents and connect.',
-    cta: 'Review Builders',
+    title: 'People want to connect with you',
+    description: 'Some people reviewed your profile and want to connect. Check their intent and connect back.',
+    cta: 'See Who',
     href: '/likes',
   },
   complete_profile: {
-    icon: '🚀',
-    title: 'Unlock verified builder discovery',
-    description: 'A completed profile boosts your relevance score and unlocks high-signal founder matching.',
+    title: 'Finish your profile',
+    description: 'Set your networking goal and finish your profile to start discovering people.',
     cta: 'Complete Profile',
     href: '/onboarding',
   },
   missing_bio: {
-    icon: '✍️',
-    title: 'Highlight what you are building',
-    description: 'Share your startup mission or technical stack. A focused bio elevates connection quality immediately.',
+    title: 'Say what you are building',
+    description: 'Add a short bio about your project or the skills you work with.',
     cta: 'Update Bio',
     href: '/profile',
   },
   add_interests: {
-    icon: '🏷️',
-    title: 'Tag 3+ domain interests & skills',
-    description: 'Specific technical tags (e.g. AI/ML, React, WebGL) optimize your automated match algorithm.',
+    title: 'Add at least 3 interests or skills',
+    description: 'Specific tags, such as AI/ML or React, help BYN find people who fit what you want.',
     cta: 'Add Tags',
     href: '/profile',
   },
   stale_connection: {
-    icon: '💬',
-    title: 'Keep collaboration momentum alive',
-    description: 'A connection hasn’t heard from you this week. Drop a quick 1-click icebreaker to reconnect.',
+    title: 'You have a quiet connection',
+    description: 'A connection hasn’t heard from you this week. Send a quick message to pick the conversation back up.',
     cta: 'Send Message',
     href: '/chat',
   },
   no_connections: {
-    icon: '🤝',
-    title: 'Discover your next co-founder or collaborator',
-    description: 'Start exploring active builders who match your specific intent and technical background.',
+    title: 'Find your first connection',
+    description: 'Browse people who match what you are looking for.',
     cta: 'Start Discovering',
     href: '/discover',
   },
   resume_discovery: {
-    icon: '⚡',
-    title: 'Fresh builder profiles waiting today',
-    description: 'New verified founders and operators joined your network. Pick up discovery where you left off.',
-    cta: 'Explore Builders',
+    title: 'New profiles to look at',
+    description: 'New people have joined since your last visit. Pick up discovery where you left off.',
+    cta: 'Explore',
     href: '/discover',
   },
 };
@@ -82,9 +73,8 @@ export function buildRecommendations(signals: RetentionSignal[]): Recommendation
         id: `stale-${meta.connId}`,
         type: signal.type,
         priority: signal.priority,
-        icon: '💬',
         title: `Reconnect with ${meta.name}`,
-        description: `You haven't spoken in ${meta.daysSince} days. Drop a quick note to keep project momentum active.`,
+        description: `You haven't spoken in ${meta.daysSince} days. Send a quick note to pick things back up.`,
         cta: 'Send Quick Note',
         href: `/chat/${meta.connId}`,
       });
@@ -100,7 +90,7 @@ export function buildRecommendations(signals: RetentionSignal[]): Recommendation
         type: signal.type,
         priority: signal.priority,
         ...tmpl,
-        title: `🎯 ${count} ${count === 1 ? 'Builder wants' : 'Builders want'} to connect with you`,
+        title: `${count} ${count === 1 ? 'person wants' : 'people want'} to connect with you`,
       });
       seen.add(signal.type);
       continue;

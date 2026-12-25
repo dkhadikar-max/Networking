@@ -46,7 +46,7 @@ export default async function IndustryPage({ params }: Props) {
       <SeoPage
         headline={`Connect with ${data.name} founders and professionals`}
         subheadline={`Build Your Network connects ${data.description} across India. Find co-founders, collaborators, and investors — matched by intent, not just keywords.`}
-        body={`The ${data.name} space in India is growing fast. Build Your Network (BYN) is the only professional networking platform built specifically for intent-based matching — you see people who are actively looking for what you offer. Whether you are building in ${data.name}, investing in it, or looking for a co-founder with complementary skills, BYN surfaces the right connections without the noise of generic networks.`}
+        body={`Build Your Network (BYN) shows you people in ${data.name} who have said what they are looking for, so you can find those who want what you offer. You can be building in ${data.name}, investing in it, or looking for a co-founder with complementary skills.`}
         tags={data.tags}
         faqs={faqs}
         cta={`Join the ${data.name} community on BYN`}

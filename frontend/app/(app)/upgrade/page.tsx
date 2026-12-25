@@ -151,7 +151,7 @@ function UpgradeInner() {
             if (verified.ok) {
               track('premium_purchase', { source, plan, currency });
               if (user) setUser({ ...user, premium: true, is_premium: true });
-              toast('Welcome to BYN Premium! 🎉', 'success');
+              toast('Welcome to BYN Premium', 'success');
               router.replace('/profile');
             } else {
               track('checkout_failed', { source, stage: 'verify' });
@@ -206,7 +206,6 @@ function UpgradeInner() {
         {isPremium ? (
           /* -- Already premium -- */
           <div style={{ textAlign: 'center', padding: '40px 24px' }}>
-            <div style={{ fontSize: 52, marginBottom: 16 }}>⭐</div>
             <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', marginBottom: 8, letterSpacing: '-0.3px' }}>
               You&apos;re Premium
             </h2>
@@ -237,7 +236,6 @@ function UpgradeInner() {
           <>
             {/* Hero */}
             <div style={{ textAlign: 'center', marginBottom: 24 }}>
-              <div style={{ fontSize: 44, marginBottom: 10 }}>⭐</div>
               <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', marginBottom: 8, letterSpacing: '-0.4px' }}>
                 {hero.title}
               </h2>

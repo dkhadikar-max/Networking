@@ -124,21 +124,20 @@ export default function SeoPage({ headline, subheadline, body, tags, faqs, cta, 
             Why Build Your Network?
           </h2>
           <p style={{ fontSize: 16, color: C.textSec, marginBottom: 32 }}>
-            Purpose-built for founders, operators, and creators in India.
+            Built for founders, operators and creators in India.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 16 }}>
             {[
-              { icon: '🎯', title: 'Intent-based matching', desc: 'Connect only with people actively seeking what you offer — both sides declare goals upfront.' },
-              { icon: '📍', title: 'GPS discovery', desc: 'Find co-founders, mentors, and investors within 10 km, 50 km, or 200 km of your city.' },
-              { icon: '🤝', title: 'Context-first connections', desc: 'No cold messages. Both parties see each other\'s intent before the first connection request.' },
-              { icon: '🆓', title: 'Free to join', desc: '30 daily connections, direct messaging, and discovery — no subscription required.' },
-              { icon: '⚡', title: 'No install needed', desc: 'Works in your mobile browser. No app download, no setup. Start networking in seconds.' },
+              { title: 'Matching by intent', desc: 'Both sides say what they are looking for, so you see people who want what you offer.' },
+              { title: 'Location search', desc: 'Find co-founders, mentors and investors within 10 km, 50 km or 200 km of your city.' },
+              { title: 'Intent shown up front', desc: 'You see why someone is here before you send a connection request.' },
+              { title: 'Free to join', desc: '30 daily connections, direct messaging and discovery, with no subscription.' },
+              { title: 'No install', desc: 'Works in your mobile browser. No app download.' },
             ].map(item => (
-              <div key={item.icon} style={{
+              <div key={item.title} style={{
                 background: C.card, border: `1px solid ${C.bgSecondary}`,
                 borderRadius: 16, padding: 22,
               }}>
-                <div style={{ fontSize: 26, marginBottom: 10 }}>{item.icon}</div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>{item.title}</h3>
                 <p style={{ fontSize: 13, color: C.textSec, lineHeight: 1.55 }}>{item.desc}</p>
               </div>

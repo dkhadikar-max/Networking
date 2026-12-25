@@ -18,8 +18,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Build Your Network — High-Signal Networking for Builders",
-  description: "Join ambitious founders, operators, creators, and investors building real professional relationships. Your next opportunity is one relationship away.",
+  title: "Build Your Network — Professional Networking by Intent",
+  description: "Meet founders, operators, creators and investors who say what they are looking for. Free to join, in your browser.",
   metadataBase: new URL("https://buildyournetwork.online"),
   icons: {
     icon: [
@@ -29,8 +29,8 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "Build Your Network — Relationship-Driven Professional Network",
-    description: "Your next opportunity is probably one relationship away. Join founders, operators, and creators building real professional relationships on BYN.",
+    title: "Build Your Network — Professional Networking by Intent",
+    description: "Meet founders, operators, creators and investors who say what they are looking for. Free to join, in your browser.",
     url: "https://buildyournetwork.online",
     siteName: "Build Your Network",
     type: "website",
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Build Your Network",
-    description: "Your next opportunity is probably one relationship away.",
+    description: "Meet people by what they are looking for. Free to join.",
   },
   keywords: ["professional networking", "founder network", "startup community", "networking app", "build your network"],
 };
