@@ -7,7 +7,7 @@ import { apiGet, apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import SwipeCard from './SwipeCard';
+import SwipeCard, { getUncroppedImageUrl } from './SwipeCard';
 import SwipeCardSkeleton from './SwipeCardSkeleton';
 import ContextPanel from './ContextPanel';
 import ProfileInspectOverlay from './ProfileInspectOverlay';
@@ -188,6 +188,17 @@ export default function DiscoverFeed() {
     setProfiles(next);
     if (next.length <= 3 && !exhausted && !loading) load(false);
   }
+
+  // Warm the browser cache with the next two cards' first photo, using the
+  // exact URL SwipeCard will request, so the next card appears with its photo
+  // instead of a blank hero while the image downloads.
+  useEffect(() => {
+    for (const p of profiles.slice(1, 3)) {
+      const u = (p.user ?? p) as { photos?: string[] };
+      const src = getUncroppedImageUrl(u.photos?.[0]);
+      if (src) new window.Image().src = src;
+    }
+  }, [profiles]);
 
   const router = useRouter();
   const current = profiles[0] ?? null;
