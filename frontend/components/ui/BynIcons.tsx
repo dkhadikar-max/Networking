@@ -123,6 +123,18 @@ export function IconPriority({ size = 16, className, style }: IconProps) {
   );
 }
 
+// A priority *message*: a speech bubble with a star inside. IconPriority (the
+// bolt) stays for the Premium "Priority" badge on Discover cards, which is a
+// status mark, not a message.
+export function IconPriorityMessage({ size = 18, className, strokeWidth = 1.75, style }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth={strokeWidth} className={className} style={style}>
+      <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5z" />
+      <polygon points="12,6.7 12.94,9.21 15.61,9.33 13.52,10.99 14.23,13.57 12,12.1 9.77,13.57 10.48,10.99 8.39,9.33 11.06,9.21" fill="currentColor" strokeWidth={0.8} />
+    </svg>
+  );
+}
+
 export function IconTrust({ size = 16, className, strokeWidth = 1.75, style }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth={strokeWidth} className={className} style={style}>
