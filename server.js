@@ -8010,6 +8010,33 @@ app.get('/api/priority-messages', auth, async (req, res) => {
 });
 
 // ── WHO LIKED YOU ──
+// Free members may see a blur of who liked them, never the photo. The blur has to be in the pixels we
+// send: a CSS blur is one click to remove, and a Cloudinary blur URL still carries the original's path.
+// So the server fetches a 16px blurred copy and returns the bytes. Anything it cannot blur becomes null
+// (the client shows "?"), never the original URL.
+const BLUR_CACHE_MAX = 500;
+const BLUR_MAX_BYTES = 10 * 1024;
+const blurCache = new Map(); // photo URL -> data URI
+async function blurredPreview(photoUrl) {
+  const prefix = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`;
+  if (!USE_CLOUDINARY || typeof photoUrl !== 'string' || !photoUrl.startsWith(prefix)) return null;
+  if (blurCache.has(photoUrl)) return blurCache.get(photoUrl);
+  try {
+    const r = await fetch(`${prefix}c_fill,h_16,w_16/e_blur:100/f_jpg,q_50/${photoUrl.slice(prefix.length)}`,
+      { redirect: 'error', signal: AbortSignal.timeout(3000) });
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/jpeg')) throw new Error(`status ${r.status}`);
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (bytes.length > BLUR_MAX_BYTES) throw new Error('not a thumbnail');
+    const uri = `data:image/jpeg;base64,${bytes.toString('base64')}`;
+    if (blurCache.size >= BLUR_CACHE_MAX) blurCache.delete(blurCache.keys().next().value);
+    blurCache.set(photoUrl, uri);
+    return uri;
+  } catch (e) {
+    console.warn('[liked-me] blurred preview unavailable:', e.message);
+    return null;
+  }
+}
+
 app.get('/api/liked-me', auth, async (req, res) => {
   try {
     // 1. Everyone who swiped RIGHT on me
@@ -8051,7 +8078,7 @@ app.get('/api/liked-me', auth, async (req, res) => {
 
     // 4. Check premium status — already on req.userData from auth middleware
     if (!req.userData?.premium) {
-      // Free users: return count + first photo only — NO id or identifying info.
+      // Free users: return count + a blurred thumbnail only — NO id, photo URL or identifying info.
       // Returning the id would let free users call GET /api/profiles/:id to bypass premium.
       const previewData = filteredIds.length > 0
         ? await supabase.from('users').select('photos').in('id', filteredIds.slice(0, 6))
@@ -8059,9 +8086,9 @@ app.get('/api/liked-me', auth, async (req, res) => {
       return res.json({
         premium_required: true,
         count,
-        previews: (previewData.data || []).map(u => ({
-          photo: (u.photos || [])[0] || null,   // single photo, no id
-        })),
+        previews: await Promise.all((previewData.data || []).map(async u => ({
+          photo: await blurredPreview((u.photos || [])[0]),
+        }))),
       });
     }
 

@@ -201,7 +201,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
 
     let r = await call('GET', '/api/liked-me', free);
     check('free user with 700 likers: 200 (not 500), premium_required, count = live likers only', r.status === 200 && r.body?.premium_required === true && r.body?.count === liveRows.length, JSON.stringify([r.status, r.body?.count, liveRows.length]));
-    check('...exactly six previews, still no id leaked', Array.isArray(r.body?.previews) && r.body.previews.length === 6 && r.body.previews.every(p => !('id' in p) && p.photo), JSON.stringify(r.body?.previews?.length));
+    check('...exactly six previews, no id and no original photo URL leaked', Array.isArray(r.body?.previews) && r.body.previews.length === 6 && r.body.previews.every(p => !('id' in p) && p.photo === null),JSON.stringify(r.body?.previews?.length));
     r = await call('GET', '/api/liked-me', prem);
     const ids = new Set((r.body?.profiles || []).map(p => p.id));
     check('premium user with 700 likers: 200, every live liker listed exactly once', r.status === 200 && r.body?.count === liveRows.length && ids.size === liveRows.length && liveRows.every(id => ids.has(id)), JSON.stringify([r.status, r.body?.count, ids.size, liveRows.length]));
