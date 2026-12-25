@@ -241,8 +241,8 @@ export default async function HomePage() {
                 removed intentionally — implementation reassurance and a live user
                 count aren't the hero's primary value proposition. The hero sells
                 the networking outcome; let it breathe. */}
-            <h1 className="animate delay-1">Meet people by <span>intent</span>, not by resume.</h1>
-            <p className="subtitle animate delay-2">Find who&apos;s actively looking for what you offer — and the people you&apos;re looking for. Build Your Network matches on declared intent, not job titles.</p>
+            <h1 className="animate delay-1">Meet people by <span>intent</span>.</h1>
+            <p className="subtitle animate delay-2">Say what you&apos;re looking for and what you can offer. Build Your Network shows you people whose goals fit yours.</p>
             <div className="cta-group animate delay-3">
               <a href="/signup" className="btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="18" y2="12" /><polyline points="12.5 6 18 12 12.5 18" /></svg>Start networking free</a>
               <a href="#screens" className="btn-secondary">See how it works<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg></a>
@@ -258,14 +258,14 @@ export default async function HomePage() {
       {/* -- WHY BYN -- */}
       <section id="why">
         <div className="section-inner">
-          <p className="section-label animate">Why This Is Different</p>
-          <h2 className="section-title animate delay-1">Context before connection.</h2>
-          <p className="section-desc animate delay-2">Most networks show you who people are. BYN shows you what they want — so every conversation starts with a real reason.</p>
+          <p className="section-label animate">Why BYN</p>
+          <h2 className="section-title animate delay-1">Know why someone is here before you message them.</h2>
+          <p className="section-desc animate delay-2">Every profile says what the person wants right now, so your first message has something to talk about.</p>
           <div className="why-grid">
             {[
-              { icon: <><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.2" y2="16.2" /></>, title: 'Intent-based discovery', body: 'You see people who declared the same kind of thing you’re looking for — not people who just share a connection or a title.' },
-              { icon: <><path d="M12 3l7 3v6c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V6l7-3z" /><polyline points="9 12 11 14 15 9.5" /></>, title: 'Transparent trust', body: 'Every profile carries a visible completeness and trust signal — no guesswork before you reach out.' },
-              { icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".5" fill="currentColor" /></>, title: 'Relevance over volume', body: 'One relevant conversation beats a hundred random contacts. BYN optimizes for that, not for connection counts.' },
+              { icon: <><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.2" y2="16.2" /></>, title: 'Intent-based discovery', body: 'You see people who said they want what you offer, or who offer what you want.' },
+              { icon: <><path d="M12 3l7 3v6c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V6l7-3z" /><polyline points="9 12 11 14 15 9.5" /></>, title: 'Transparent trust', body: 'Each profile shows how complete it is and its trust score, so you can check before you reach out.' },
+              { icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".5" fill="currentColor" /></>, title: 'Relevance over volume', body: 'BYN is built around a few relevant conversations, not a large number of contacts.' },
             ].map(c => (
               <div key={c.title} className="why-card animate">
                 <div className="why-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{c.icon}</svg></div>
@@ -276,12 +276,12 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* -- DISCOVERY / INTENT — intent as the visual language, not marketing copy -- */}
+      {/* -- DISCOVERY / INTENT -- */}
       <section style={{ background: 'var(--bg-subtle)' }}>
         <div className="section-inner">
           <p className="section-label animate">How Profiles Work</p>
-          <h2 className="section-title animate delay-1">Every profile answers three questions.</h2>
-          <p className="section-desc animate delay-2">Not a biography — a clear, scannable statement of intent.</p>
+          <h2 className="section-title animate delay-1">What a profile shows first</h2>
+          <p className="section-desc animate delay-2">What the person is looking for, what they offer, and what they are building.</p>
           <div className="intent-lang-row animate delay-2">
             <div className="intent-lang-card"><span className="intent-lang-label">Looking for</span><div className="intent-lang-value">Co-founder</div></div>
             <div className="intent-lang-card"><span className="intent-lang-label">Offering</span><div className="intent-lang-value">Growth expertise</div></div>
@@ -293,9 +293,9 @@ export default async function HomePage() {
       {/* -- REAL PRODUCT SCREENS -- */}
       <section id="screens">
         <div className="section-inner section-center">
-          <p className="section-label animate">The Actual Product</p>
-          <h2 className="section-title animate delay-1">This is what networking looks like on BYN.</h2>
-          <p className="section-desc animate delay-2">Real screens from the real app — profile, match, and conversation.</p>
+          <p className="section-label animate">The Product</p>
+          <h2 className="section-title animate delay-1">What BYN looks like</h2>
+          <p className="section-desc animate delay-2">Screens from the app: a profile, a connection, and a conversation.</p>
           <div className="screens-grid">
             <div className="screen-slot animate">
               <ProfilePreview />
@@ -316,8 +316,8 @@ export default async function HomePage() {
       {/* -- TRUST / PRIVACY — only claims that map to real, shipped mechanisms -- */}
       <section className="trust-section" id="trust">
         <div className="section-inner">
-          <p className="section-label animate">Your Network. Your Control.</p>
-          <h2 className="section-title animate delay-1">Trust, shown — not just claimed.</h2>
+          <p className="section-label animate">Privacy and Safety</p>
+          <h2 className="section-title animate delay-1">How BYN handles trust</h2>
           <div className="trust-grid">
             {[
               { title: 'Profile visibility controls', body: 'You control what’s shown and to whom.', icon: <><path d="M1.5 12S6 5 12 5s10.5 7 10.5 7-4.5 7-10.5 7S1.5 12 1.5 12z" /><circle cx="12" cy="12" r="3" /></> },
@@ -325,7 +325,7 @@ export default async function HomePage() {
               { title: 'Protected contact info', body: 'Your email is never shared with other users.', icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" /><line x1="1.5" y1="1.5" x2="22.5" y2="22.5" /></> },
               { title: 'Report & block', body: 'Report or block anyone, anytime, in one tap.', icon: <><path d="M5 21V4" /><path d="M5 4h13l-2.5 4.5L18 13H5" /></> },
               { title: 'No data selling', body: 'Your profile data is never sold or shared.', icon: <><path d="M12.5 2.5 2.5 12.5l8.6 8.6a2 2 0 0 0 2.83 0l7.07-7.07a2 2 0 0 0 0-2.83l-8.5-8.7z" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /><line x1="2" y1="2" x2="22" y2="22" /></> },
-              { title: 'No ads', body: 'Zero advertising. Your attention isn’t the product.', icon: <><path d="M3 10.5v3a1 1 0 0 0 1 1h2.5l5 3.5v-12l-5 3.5H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><line x1="1.5" y1="1.5" x2="22.5" y2="22.5" /></> },
+              { title: 'No ads', body: 'BYN does not show advertising.', icon: <><path d="M3 10.5v3a1 1 0 0 0 1 1h2.5l5 3.5v-12l-5 3.5H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><line x1="1.5" y1="1.5" x2="22.5" y2="22.5" /></> },
             ].map(t => (
               <div key={t.title} className="trust-check animate">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{t.icon}</svg>
@@ -380,10 +380,10 @@ export default async function HomePage() {
           <h2 className="section-title animate delay-1">What is Build Your Network?</h2>
           <div style={{ maxWidth: 720 }}>
             <p className="animate delay-2" style={{ fontSize: 16, color: 'var(--text-soft)', lineHeight: 1.75, marginBottom: 16 }}>
-              <strong style={{ color: 'var(--text)' }}>Build Your Network (BYN)</strong> is a free, intent-based professional networking platform. Every user declares what they&apos;re actively looking for — a co-founder, a mentor, an investor, or a collaborator — so discovery starts from shared purpose, not job titles or follower counts.
+              <strong style={{ color: 'var(--text)' }}>Build Your Network (BYN)</strong> is a free professional networking platform. Every user says what they are looking for, such as a co-founder, a mentor, an investor or a collaborator, so you start from what each person wants.
             </p>
             <p className="animate delay-3" style={{ fontSize: 15, color: 'var(--text-soft)', lineHeight: 1.75, marginBottom: 20 }}>
-              BYN uses GPS-based location matching — discover people within 10&nbsp;km for in-person collaboration, or search nationwide and worldwide for remote connections. It runs entirely in your browser, free, in every major Indian city and beyond.
+              BYN uses your location to show people within 10&nbsp;km if you want to meet in person, or you can search across India and worldwide for remote connections. It runs in your browser and is free.
             </p>
             <div className="seo-links animate delay-3">
               {[{ href: '/networking-for-founders', label: 'For Founders' }, { href: '/linkedin-alternative', label: 'BYN vs LinkedIn' }, { href: '/networking-for-entrepreneurs', label: 'For Entrepreneurs' }, { href: '/networking-for-creators', label: 'For Creators' }, { href: '/networking-for-freelancers', label: 'For Freelancers' }, { href: '/startup-community-india', label: 'Startup Community India' }, { href: '/business-networking-app', label: 'Business Networking App' }, { href: '/networking-for-investors', label: 'For Investors' }].map(l => (
@@ -398,15 +398,15 @@ export default async function HomePage() {
       <section id="faq" style={{ background: 'var(--card)' }}>
         <div className="section-inner">
           <h2 className="animate section-center" style={{ marginBottom: 8, fontSize: 'clamp(26px,3.2vw,38px)', fontWeight: 800, letterSpacing: '-1px' }}>Frequently asked questions</h2>
-          <p className="animate delay-1 section-center" style={{ color: 'var(--text-soft)', marginBottom: 44 }}>Everything you need to know about Build Your Network</p>
+          <p className="animate delay-1 section-center" style={{ color: 'var(--text-soft)', marginBottom: 44 }}>Common questions about Build Your Network</p>
           <div style={{ maxWidth: 700, margin: '0 auto' }}>
             {[
-              { q: 'What is Build Your Network?', a: 'Build Your Network (BYN) is a free professional networking platform for founders, entrepreneurs, and creators. It connects you with co-founders, mentors, investors, and collaborators based on your declared intent — not job titles or work history. BYN uses GPS-based location matching and runs entirely in your browser — no install required.' },
-              { q: 'How is Build Your Network different from LinkedIn?', a: 'LinkedIn is built for job-seekers and recruiters. Build Your Network is built for people who want co-founders, mentors, advisors, and investors — matched by intent and skills. On BYN, every person you see has declared what they are actively looking for, making first messages contextual and response rates far higher.' },
-              { q: 'How do I find a co-founder on Build Your Network?', a: 'Create a free profile, set your intent to "Looking for Co-founder", add your skills and what you’re building, and enable location discovery. BYN surfaces people with complementary skills within your chosen radius, or search Remote/Worldwide for technical co-founders anywhere.' },
+              { q: 'What is Build Your Network?', a: 'Build Your Network (BYN) is a free professional networking platform for founders, entrepreneurs, and creators. It connects you with co-founders, mentors, investors and collaborators based on what you say you are looking for. BYN uses your location to find people nearby and runs in your browser, with no install.' },
+              { q: 'How is Build Your Network different from LinkedIn?', a: 'LinkedIn is mainly used for jobs and recruiting. Build Your Network is for people who want co-founders, mentors, advisors and investors. On BYN, every person you see has said what they are looking for, so your first message has something to build on.' },
+              { q: 'How do I find a co-founder on Build Your Network?', a: 'Create a free profile, set your intent to "Looking for Co-founder", add your skills and what you’re building, and enable location discovery. BYN shows people with complementary skills within your chosen radius, or you can search Remote or Worldwide for co-founders anywhere.' },
               { q: 'Is Build Your Network free?', a: 'Yes — BYN is free with daily connection requests included. No credit card. Premium unlocks unlimited connections, priority discovery, tighter location filters, and profile boosting.' },
               { q: 'Is my data safe on Build Your Network?', a: 'Your email is never shared with other users. Exact GPS coordinates are only used to compute distance — never exposed to other profiles. BYN has no ads and does not sell user data.' },
-              { q: 'Who uses Build Your Network?', a: 'Startup founders, solo entrepreneurs, freelancers, creators, product managers, designers, developers, angel investors, and mentors — anyone who wants connections based on intent and goals rather than résumé keywords.' },
+              { q: 'Who uses Build Your Network?', a: 'Startup founders, solo entrepreneurs, freelancers, creators, product managers, designers, developers, angel investors and mentors.' },
             ].map((f, i) => (
               <details key={i} className="faq-item animate">
                 <summary>{f.q}</summary>
@@ -420,8 +420,8 @@ export default async function HomePage() {
       {/* Final CTA */}
       <section className="final-cta">
         <div className="section-inner">
-          <h2 className="animate">Your network defines your trajectory.</h2>
-          <p className="animate delay-1">Stop collecting contacts. Start building connections that matter.</p>
+          <h2 className="animate">Join Build Your Network</h2>
+          <p className="animate delay-1">It is free and runs in your browser.</p>
           <div className="animate delay-2">
             <a href="/signup" className="btn-primary" style={{ fontSize: 16, padding: '17px 36px' }}>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="18" y2="12" /><polyline points="12.5 6 18 12 12.5 18" /></svg>

@@ -197,7 +197,7 @@ export default function PriorityMessageModal({ open, onClose, mode, targetId, ta
                 fontFamily: 'inherit', transition: 'opacity 0.15s',
               }}
             >
-              {sending ? 'Sending…' : remaining === 0 ? 'Monthly quota reached' : '⚡ Send Priority Message'}
+              {sending ? 'Sending…' : remaining === 0 ? 'Monthly quota reached' : 'Send Priority Message'}
             </button>
           </div>
         )}

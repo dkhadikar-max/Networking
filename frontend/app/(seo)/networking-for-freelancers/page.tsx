@@ -19,7 +19,7 @@ const faqs = [
   { q: 'Is BYN only for tech freelancers?', a: 'No. BYN has designers, writers, marketers, videographers, photographers, consultants, and domain experts alongside engineers and developers. Set your skills accurately and you will match with clients looking for exactly your background.' },
   { q: 'How is BYN different from Upwork or Freelancer.com?', a: 'Upwork and Freelancer are marketplace platforms with fees, bidding wars, and algorithm-ranked profiles. BYN is a professional network — you connect directly with founders and teams, build relationships, and work without platform commissions or gig fees.' },
   { q: 'Can I find long-term clients through BYN?', a: 'Yes. Many freelancers use BYN specifically to find anchor clients — startups that need ongoing design, development, or marketing support. Because you are connecting with founders directly, conversations about retainers and longer engagements happen naturally.' },
-  { q: 'Is BYN free for freelancers?', a: 'Yes — 30 daily connections, mutual messaging, and location-based discovery are free. Premium (₹249/mo) unlocks 200 daily connections and priority messages so you can reach clients directly without waiting for a match.' },
+  { q: 'Is BYN free for freelancers?', a: 'Yes — 30 daily connections, mutual messaging, and location-based discovery are free. Premium (₹249/mo) gives you 200 daily connections and priority messages so you can reach clients directly without waiting for a match.' },
 ];
 
 export default function NetworkingForFreelancersPage() {
