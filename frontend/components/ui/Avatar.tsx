@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 import clsx from 'clsx';
 
@@ -18,9 +18,9 @@ type Props = {
 };
 
 export default function Avatar({ src, name, size = 40, className, online }: Props) {
-  const [imgError, setImgError] = useState(false);
-  useEffect(() => { setImgError(false); }, [src]);
-  const showImage = src && !imgError;
+  // Remember WHICH src failed rather than resetting a flag in an effect when src changes.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = src && failedSrc !== src;
 
   return (
     <div className={clsx('relative shrink-0 select-none', className)} style={{ width: size, height: size }}>
@@ -35,7 +35,7 @@ export default function Avatar({ src, name, size = 40, className, online }: Prop
             width={size}
             height={size}
             className="w-full h-full object-cover"
-            onError={() => setImgError(true)}
+            onError={() => setFailedSrc(src)}
             unoptimized
           />
         ) : (

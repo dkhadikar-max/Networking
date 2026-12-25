@@ -19,7 +19,7 @@ const faqs = [
   { q: 'What stage of startups can I find on BYN?', a: 'BYN has founders across stages — from pre-product idea stage to Series A. Most activity is concentrated at pre-seed and seed stage where founder networks matter most. You can filter by city, industry, and specific skills to refine the pipeline you see.' },
   { q: 'Is BYN useful for angel investors?', a: 'Particularly useful. Angel investors use BYN to surface deal flow from local ecosystems (Bangalore, Mumbai, Delhi, Hyderabad) where geography still matters for early stage investing. Intent matching means you only see founders actively raising — not passive profiles.' },
   { q: 'Can investors use BYN to build co-investor networks?', a: 'Yes. Many investors use BYN to connect with other angels and early-stage funds for syndication, co-investment, and deal sharing. Set your intent to "Networking" alongside "Investing" to surface both founders and fellow investors simultaneously.' },
-  { q: 'Is BYN free for investors?', a: 'Yes — basic discovery, mutual messaging, and city-based search are free. Premium (₹249/mo) unlocks 200 daily swipes and priority messages to reach founders directly without waiting for a mutual match.' },
+  { q: 'Is BYN free for investors?', a: 'Yes — basic discovery, mutual messaging, and city-based search are free. Premium (₹249/mo) gives you 200 daily swipes and priority messages to reach founders directly without waiting for a mutual match.' },
 ];
 
 export default function NetworkingForInvestorsPage() {

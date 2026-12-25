@@ -5,6 +5,10 @@ import fs from 'fs';
 import crypto from 'crypto';
 import dns from 'dns';
 import * as whyNow from './why-now.js';
+import { cleanEachIsolated, runCleanupNonFatal } from './contact-sweep.js';
+import { FLOW_TTL_S, authorizeUrl, createFlow, fetchIdentity, readFlow } from './linkedin-auth.js';
+import { fetchGithubIdentity, githubAuthorizeUrl } from './github-auth.js';
+import { isPersonalDomain, parseWorkEmail } from './work-email.js';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -4307,6 +4311,12 @@ async function adminAuth(req, res, next) {
   }
 }
 
+// While the joining rule is on (JOIN_PROOF_ON, see CONNECTED ACCOUNTS), an account that hasn't finished onboarding
+// can't browse people or post in Circles either. Without this, filling the profile through PUT /api/me would be a
+// way in that never asks for a connected account.
+const NOT_JOINED = { error: 'Finish setting up your profile first', code: 'ONBOARDING_INCOMPLETE' };
+const notJoinedYet = user => JOIN_PROOF_ON && user.onboarding_stage !== 'complete';
+
 // FIXED: Uses req.userData to avoid duplicate DB queries
 async function profileGuard(req, res, next) {
   try {
@@ -4322,6 +4332,7 @@ async function profileGuard(req, res, next) {
       req.userData = u;
       return profileGuard(req, res, next);
     }
+    if (notJoinedYet(user)) return res.status(403).json(NOT_JOINED);
     if (!isProfileComplete(user)) {
       // A photo is part of "complete": say so, so the client can ask for the right thing.
       const noPhoto = (user.photos || []).length < 1;
@@ -4471,6 +4482,7 @@ async function discoverGuard(req, res, next) {
       req.userData = u;
       return discoverGuard(req, res, next);
     }
+    if (notJoinedYet(user)) return res.status(403).json(NOT_JOINED);
     const score = calcTrust(user);
     if (score < 10) {
       return res.status(403).json({
@@ -5300,6 +5312,61 @@ async function verifyGoogleIdToken(idToken) {
   }
 }
 
+// Creates the account for an email address that Google or LinkedIn has just confirmed. The caller has already
+// checked that the person is 18+ and accepted the Terms. Returns { user }, or { error: 'RETRY' } when the
+// email was taken a moment ago, or { error: 'UNAVAILABLE' }.
+async function createVerifiedAccount({ email, rawName, refCode, tag }) {
+  let name = sanitize(String(rawName || ''));
+  if (!name || !hasDisplayableChar(name)) name = sanitize(email.split('@')[0]) || 'Member';
+  const id = uuidv4();
+  const nowIso = new Date().toISOString();
+  const newUser = {
+    id, email,
+    // Random, never-disclosed hash (NOT NULL column). The account signs in
+    // with Google or LinkedIn; "Forgot password" can set a real password later.
+    password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
+    name: name.slice(0, 120),
+    bio: '', photos: [], instagram: '', linkedin: '', website: '',
+    location: '', lat: null, lng: null, remote: false,
+    skills: [], interests: [],
+    currently_exploring: '', working_on: '', interested_in: '',
+    intent: 'explore-network', role: ADMIN_EMAILS.includes(email) ? 'admin' : 'user', premium: false,
+    trust_score: 0, profile_score: 0, is_profile_complete: false,
+    verification: { status: 'none', confidence: 0 },
+    banned: false, created_at: nowIso,
+    consent_given_at: nowIso, consent_version: 'v1.0',
+    do_not_sell: false, email_verified: true,
+    // true = no forced "set a password" step; the outside sign-in is the sign-in.
+    password_set: true,
+  };
+  newUser.trust_score   = calcTrust(newUser);
+  newUser.profile_score = calcProfileScore(newUser);
+  newUser.is_profile_complete = isProfileComplete(newUser);
+  const { data: inserted, error: insertErr } = await supabase.from('users').insert(newUser).select().single();
+  if (insertErr) {
+    if (insertErr.code === '23505') return { error: 'RETRY' };
+    console.error(`[${tag}] insert failed:`, insertErr.message);
+    return { error: 'UNAVAILABLE' };
+  }
+  const cleanCode = String(refCode || '').replace(/[^a-f0-9]/gi, '').slice(0, 8);
+  if (cleanCode.length >= 6) {
+    try {
+      const { data: referrer } = await supabase.from('users')
+        .select('id').ilike('id', `${cleanCode}%`).limit(1).maybeSingle();
+      if (referrer && referrer.id !== id) {
+        await supabase.from('users').update({ referred_by: referrer.id }).eq('id', id);
+        await supabase.from('user_acquisition').upsert(
+          { user_id: id, source: 'Friend/Referral', referral: referrer.id },
+          { onConflict: 'user_id' }
+        );
+        // Account is verified at creation, so this is the verification moment.
+        maybeGrantReferralReward(referrer.id).catch(e => console.error(`[ReferralReward] ${tag} signup hook failed:`, e.message));
+      }
+    } catch (_) {}
+  }
+  return { user: inserted };
+}
+
 app.get('/api/auth/google/config', (req, res) => {
   res.json({ clientId: GOOGLE_CLIENT_ID || null });
 });
@@ -5350,61 +5417,11 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
     } else {
       // Same consent gate as the magic-link signup: this creates an account.
       if (!age_confirmed) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
-      const fallbackName = email.split('@')[0];
-      let name = sanitize(String(claims.name || claims.given_name || ''));
-      if (!name || !hasDisplayableChar(name)) name = sanitize(fallbackName) || 'Member';
-      const id = uuidv4();
-      const nowIso = new Date().toISOString();
-      const newUser = {
-        id, email,
-        // Random, never-disclosed hash (NOT NULL column). The account signs in
-        // with Google; "Forgot password" can set a real password later.
-        password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
-        name: name.slice(0, 120),
-        bio: '', photos: [], instagram: '', linkedin: '', website: '',
-        location: '', lat: null, lng: null, remote: false,
-        skills: [], interests: [],
-        currently_exploring: '', working_on: '', interested_in: '',
-        intent: 'explore-network', role: ADMIN_EMAILS.includes(email) ? 'admin' : 'user', premium: false,
-        trust_score: 0, profile_score: 0, is_profile_complete: false,
-        verification: { status: 'none', confidence: 0 },
-        banned: false, created_at: nowIso,
-        consent_given_at: nowIso, consent_version: 'v1.0',
-        do_not_sell: false, email_verified: true,
-        // true = no forced "set a password" step; Google is the sign-in.
-        password_set: true,
-      };
-      newUser.trust_score   = calcTrust(newUser);
-      newUser.profile_score = calcProfileScore(newUser);
-      newUser.is_profile_complete = isProfileComplete(newUser);
-      const { data: inserted, error: insertErr } = await supabase.from('users').insert(newUser).select().single();
-      if (insertErr) {
-        if (insertErr.code === '23505') {
-          return res.status(409).json({ error: 'Please try again', code: 'RETRY' });
-        }
-        console.error('[google] insert failed:', insertErr.message);
-        return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
-      }
-      user = inserted;
+      const made = await createVerifiedAccount({ email, rawName: claims.name || claims.given_name, refCode: ref_code, tag: 'google' });
+      if (made.error === 'RETRY') return res.status(409).json({ error: 'Please try again', code: 'RETRY' });
+      if (made.error) return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+      user = made.user;
       isNew = true;
-      if (ref_code) {
-        const cleanCode = String(ref_code).replace(/[^a-f0-9]/gi, '').slice(0, 8);
-        if (cleanCode.length >= 6) {
-          try {
-            const { data: referrer } = await supabase.from('users')
-              .select('id').ilike('id', `${cleanCode}%`).limit(1).maybeSingle();
-            if (referrer && referrer.id !== id) {
-              await supabase.from('users').update({ referred_by: referrer.id }).eq('id', id);
-              await supabase.from('user_acquisition').upsert(
-                { user_id: id, source: 'Friend/Referral', referral: referrer.id },
-                { onConflict: 'user_id' }
-              );
-              // Account is verified at creation, so this is the verification moment.
-              maybeGrantReferralReward(referrer.id).catch(e => console.error('[ReferralReward] google signup hook failed:', e.message));
-            }
-          } catch (_) {}
-        }
-      }
     }
 
     const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
@@ -5416,6 +5433,494 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+// ── CONNECTED ACCOUNTS: LinkedIn (also a way to sign in), GitHub and a work email ──
+// Protocols: linkedin-auth.js, github-auth.js. Which addresses count: work-email.js.
+// Storage: migrations/030_connected_accounts.sql.
+//
+//   POST   /api/auth/linkedin/start | /api/auth/github/start        begins a trip; answers with the address to go to
+//   GET    /api/auth/linkedin/callback | /api/auth/github/callback  the browser comes back here; always a redirect
+//   POST   /api/work-email/start, /api/work-email/confirm           a code sent to the address, then typed in
+//   PUT    /api/work-email/visibility                               let others see the part after the @, or not
+//   GET    /api/connected-accounts                                  this member's own connections
+//   DELETE /api/connected-accounts/:provider                        disconnect
+//
+// Each kind has its own switch and is also off while its credentials are missing. Disconnecting, data export and
+// account deletion keep working while they are off.
+//
+// THE JOINING RULE (JOIN_PROOF_REQUIRED=true): a new member connects one of the three to finish onboarding, and
+// keeps at least one (users.joined_with_proof), so the same account can't be used to join again and again.
+// Members who had already joined are not affected.
+//
+// A connection shows control of that account or address, not who someone is: LinkedIn says its sign-in "does not
+// verify user identities". It must never set `verification` or be shown as "verified".
+const LINKEDIN_CLIENT_ID     = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+const LINKEDIN_CLIENT_SECRET = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
+const LINKEDIN_ON = process.env.LINKEDIN_ENABLED === 'true' && !!LINKEDIN_CLIENT_ID && !!LINKEDIN_CLIENT_SECRET;
+const GITHUB_CLIENT_ID     = String(process.env.GITHUB_CLIENT_ID || '').trim();
+const GITHUB_CLIENT_SECRET = String(process.env.GITHUB_CLIENT_SECRET || '').trim();
+const GITHUB_ON = process.env.GITHUB_ENABLED === 'true' && !!GITHUB_CLIENT_ID && !!GITHUB_CLIENT_SECRET;
+const WORK_EMAIL_ON = process.env.WORK_EMAIL_ENABLED === 'true' && !!ResendClient;
+const CONNECT_ON = { linkedin: LINKEDIN_ON, github: GITHUB_ON, work_email: WORK_EMAIL_ON };
+const ANY_CONNECT_ON = LINKEDIN_ON || GITHUB_ON || WORK_EMAIL_ON;
+// With nothing to connect the rule would shut everybody out, so it needs at least one of the three.
+const JOIN_PROOF_ON = process.env.JOIN_PROOF_REQUIRED === 'true' && ANY_CONNECT_ON;
+if (process.env.JOIN_PROOF_REQUIRED === 'true') {
+  const off = Object.keys(CONNECT_ON).filter(k => !CONNECT_ON[k]);
+  if (off.length) console.warn(`[connected] JOIN_PROOF_REQUIRED is set but these are switched off or not configured: ${off.join(', ')}${JOIN_PROOF_ON ? '' : '. The rule is NOT applied.'}`);
+}
+// Must match, character for character, the redirect address registered in the LinkedIn app.
+const LINKEDIN_SITE = (process.env.BASE_URL || 'https://buildyournetwork.online').replace(/\/+$/, '');
+const LINKEDIN_REDIRECT_URI = `${LINKEDIN_SITE}/api/auth/linkedin/callback`;
+const LINKEDIN_COOKIE = 'byn_linkedin_flow';
+const LINKEDIN_COOKIE_OPTS = { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/auth/linkedin' };
+// Likewise registered in the GitHub OAuth app.
+const GITHUB_REDIRECT_URI = `${LINKEDIN_SITE}/api/auth/github/callback`;
+const GITHUB_COOKIE = 'byn_github_flow';
+const GITHUB_COOKIE_OPTS = { ...LINKEDIN_COOKIE_OPTS, path: '/api/auth/github' };
+const GITHUB_MIN_AGE_MS = 30 * 24 * 60 * 60 * 1000; // makes a throw-away account harder to use
+const linkedinLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, message: { error: 'Too many attempts, please wait 15 minutes' } });
+// Where a trip to connect started, and so where it ends. Never taken from the request as a path.
+const connectPage = from => (from === 'onboarding' ? '/onboarding' : '/profile');
+
+app.get('/api/auth/linkedin/config', (_req, res) => res.json({ enabled: LINKEDIN_ON }));
+
+// Connecting needs a signed-in member; signing in does not.
+const authIfConnecting = (req, res, next) => (req.body?.mode === 'connect' ? auth(req, res, next) : next());
+
+app.post('/api/auth/linkedin/start', linkedinLimiter, authIfConnecting, (req, res) => {
+  if (!LINKEDIN_ON) return res.status(503).json({ error: 'LinkedIn is not available right now', code: 'LINKEDIN_OFF' });
+  const { mode, next, ref_code, age_confirmed, from } = req.body || {};
+  if (!['login', 'signup', 'connect'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
+  if (mode === 'signup' && age_confirmed !== true) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
+  const { state, cookie } = createFlow(JWT_SECRET, {
+    mode,
+    uid: mode === 'connect' ? req.user.id : undefined,
+    page: mode === 'connect' ? connectPage(from) : undefined,
+    age: mode === 'signup' ? true : undefined,
+    next: safeNextPath(next) || undefined,
+    ref: mode === 'signup' && typeof ref_code === 'string' ? ref_code.slice(0, 40) : undefined,
+  });
+  res.cookie(LINKEDIN_COOKIE, cookie, { ...LINKEDIN_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
+  res.json({ url: authorizeUrl({ clientId: LINKEDIN_CLIENT_ID, redirectUri: LINKEDIN_REDIRECT_URI, state }) });
+});
+
+const connectionRow = (userId, provider, identity) => ({
+  user_id: userId, provider, provider_user_id: identity.sub,
+  name: identity.name ?? null, email: identity.email ?? null, picture_url: identity.picture ?? null,
+  connected_at: new Date().toISOString(),
+});
+
+// Who this outside account belongs to: { userId } (null when nobody), or { error } when the lookup failed.
+// A row left behind by a deleted account (its cleanup is retried hourly) does not count and is removed here.
+async function connectionOwner(provider, sub) {
+  const { data: row, error } = await supabase.from('connected_accounts')
+    .select('user_id').eq('provider', provider).eq('provider_user_id', sub).maybeSingle();
+  if (error) return { error };
+  if (!row) return { userId: null };
+  const { data: owner, error: ownerErr } = await supabase.from('users').select('id, deleted_at').eq('id', row.user_id).maybeSingle();
+  if (ownerErr) return { error: ownerErr };
+  if (owner && !owner.deleted_at) return { userId: owner.id };
+  const { error: delErr } = await supabase.from('connected_accounts').delete().eq('user_id', row.user_id).eq('provider', provider);
+  return delErr ? { error: delErr } : { userId: null };
+}
+
+// Saves the connection. Returns null on success or the message code for the page.
+// Insert only: the database's unique rules decide a race, so nobody's connection is ever overwritten.
+async function saveConnection(userId, provider, identity) {
+  const { error } = await supabase.from('connected_accounts').insert(connectionRow(userId, provider, identity));
+  if (error) {
+    if (error.code === '23505') return 'in_use';
+    console.error(`[${provider}] saving the connection failed:`, error.message);
+    return 'unavailable';
+  }
+  // Race guard, as for contact sharing: an account deleted while this was in flight must keep nothing.
+  if (!(await contactWriteStillLive([userId]))) { await deleteConnectedAccounts(userId); return 'account'; }
+  return null;
+}
+
+// Connects an outside account the member has just shown they control. Null on success, else the message code.
+async function connectAccount(userId, provider, identity) {
+  const { data: user, error } = await supabase.from('users').select('id, banned, deleted_at').eq('id', userId).maybeSingle();
+  if (error) return 'unavailable';
+  if (!user || user.deleted_at || user.banned) return 'account';
+
+  const owner = await connectionOwner(provider, identity.sub);
+  if (owner.error) return 'unavailable';
+  if (owner.userId && owner.userId !== user.id) return 'in_use';
+  if (owner.userId === user.id) return null; // already connected
+  const { data: mine, error: mineErr } = await supabase.from('connected_accounts')
+    .select('provider_user_id').eq('user_id', user.id).eq('provider', provider).maybeSingle();
+  if (mineErr) return 'unavailable';
+  if (mine) return 'other_account'; // disconnect the current one first
+  return saveConnection(user.id, provider, identity);
+}
+
+// The member who started a trip must still be the one signed in when it ends.
+function sameMember(flow, sessionToken) {
+  try { return !!flow.uid && jwt.verify(String(sessionToken || ''), JWT_SECRET).id === flow.uid; } catch { return false; }
+}
+
+// Whether this member has connected anything: { yes } or { error }.
+async function hasConnection(userId) {
+  const { data, error } = await supabase.from('connected_accounts').select('provider').eq('user_id', userId).limit(1);
+  if (error) console.error('[connected] lookup failed:', error.message);
+  return error ? { error } : { yes: data.length > 0 };
+}
+
+// Finds or creates the account. Returns { user, isNew } or { code }.
+async function linkedinSignIn(flow, identity) {
+  const owner = await connectionOwner('linkedin', identity.sub);
+  if (owner.error) { console.error('[linkedin] connection lookup failed:', owner.error.message); return { code: 'unavailable' }; }
+
+  const emailOk = !!identity.email && EMAIL_REGEX.test(identity.email);
+  const lookup = owner.userId ? ['id', owner.userId] : (emailOk ? ['email', identity.email] : null);
+  if (!lookup) return { code: 'no_email' };
+  // Without LinkedIn's word that the email is theirs, it proves nothing: neither sign in nor create.
+  if (!owner.userId && !identity.emailVerified) return { code: 'email_unverified' };
+
+  const { data: user, error } = await supabase.from('users').select('*').eq(...lookup).maybeSingle();
+  if (error) { console.error('[linkedin] user lookup failed:', error.message); return { code: 'unavailable' }; }
+
+  if (!user) {
+    // An administrator account is never created or entered on the strength of LinkedIn's email alone.
+    if (ADMIN_EMAILS.includes(identity.email)) return { code: 'connect_first' };
+    if (flow.mode !== 'signup' || !flow.age) return { code: 'no_account' };
+    const made = await createVerifiedAccount({ email: identity.email, rawName: identity.name, refCode: flow.ref, tag: 'linkedin' });
+    if (made.error) return { code: made.error === 'RETRY' ? 'failed' : 'unavailable' };
+    // Not fatal: the account exists and is theirs; the next LinkedIn sign-in matches the email and tries again.
+    await saveConnection(made.user.id, 'linkedin', identity);
+    return { user: made.user, isNew: true };
+  }
+
+  if (user.deleted_at || user.banned) return { code: 'account' };
+  const updates = { failed_login_attempts: 0, lockout_until: null };
+  if (!owner.userId) {
+    if (user.role === 'admin' || ADMIN_EMAILS.includes(user.email)) return { code: 'connect_first' };
+    const { data: mine, error: mineErr } = await supabase.from('connected_accounts')
+      .select('provider_user_id').eq('user_id', user.id).eq('provider', 'linkedin').maybeSingle();
+    if (mineErr) return { code: 'unavailable' };
+    if (mine) return { code: 'other_account' };
+    if (!user.email_verified) {
+      // Whoever opened this account never proved they own the email. LinkedIn just did that for this person,
+      // so shut out any password or session set up before now. Whole seconds: a session's own issue time has
+      // no finer resolution, and the one created below must stay valid.
+      updates.email_verified = true;
+      updates.password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+      updates.password_changed_at = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+    }
+    const code = await saveConnection(user.id, 'linkedin', identity);
+    if (code) return { code };
+  }
+  const { error: updErr } = await supabase.from('users').update(updates).eq('id', user.id);
+  if (updErr) {
+    console.error('[linkedin] login update failed:', updErr.message);
+    if (updates.password) { await deleteConnectedAccounts(user.id); return { code: 'unavailable' }; }
+  }
+  authCacheInvalidate(user.id);
+  if (updates.email_verified && user.referred_by) {
+    maybeGrantReferralReward(user.referred_by).catch(e => console.error('[ReferralReward] linkedin hook failed:', e.message));
+  }
+  return { user: { ...user, ...updates }, isNew: false };
+}
+
+app.get('/api/auth/linkedin/callback', linkedinLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const flow = readFlow(JWT_SECRET, req.cookies?.[LINKEDIN_COOKIE], req.query.state);
+  res.clearCookie(LINKEDIN_COOKIE, LINKEDIN_COOKIE_OPTS); // one use
+  // Redirects are built only from fixed paths, fixed codes and a `next` already checked by safeNextPath.
+  const go = (page, params = {}) => {
+    const q = new URLSearchParams(Object.entries({ ...params, next: flow?.next }).filter(([, v]) => v));
+    res.redirect(303, `${LINKEDIN_SITE}${page}${q.size ? `?${q}` : ''}`);
+  };
+  const back = code => {
+    if (flow?.mode === 'connect') return go(flow.page, { linkedin: code });
+    if (code === 'no_account') return go('/signup', { linkedin: code });
+    // `ref`: a referred person who cancels must still be credited to their referrer if they join after all.
+    return go(flow?.mode === 'signup' ? '/signup' : '/login', { linkedin: code, ref: flow?.ref });
+  };
+  try {
+    if (!LINKEDIN_ON) return back('unavailable');
+    if (!flow) return back('expired');
+    if (req.query.error) return back(/cancel|denied/i.test(String(req.query.error)) ? 'cancelled' : 'failed');
+    const code = req.query.code;
+    if (typeof code !== 'string' || !code || code.length > 4096) return back('failed');
+
+    let identity;
+    try {
+      identity = await fetchIdentity({ code, clientId: LINKEDIN_CLIENT_ID, clientSecret: LINKEDIN_CLIENT_SECRET, redirectUri: LINKEDIN_REDIRECT_URI });
+    } catch (e) {
+      console.error('[linkedin] could not reach LinkedIn:', e.message);
+      return back('unavailable');
+    }
+    if (!identity) return back('failed');
+
+    if (flow.mode === 'connect') {
+      if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
+      return back((await connectAccount(flow.uid, 'linkedin', identity)) || 'connected');
+    }
+
+    const { user, code: problem } = await linkedinSignIn(flow, identity);
+    if (!user) return back(problem);
+    const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+    res.cookie('byn_token', token, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
+    if (user.onboarding_stage !== 'complete') return go('/onboarding');
+    return res.redirect(303, LINKEDIN_SITE + (flow.next || '/discover'));
+  } catch (e) {
+    console.error('LinkedIn callback error:', e);
+    return back('failed');
+  }
+});
+
+// ── GitHub: connect only, never a way to sign in ──
+app.post('/api/auth/github/start', linkedinLimiter, auth, (req, res) => {
+  if (!GITHUB_ON) return res.status(503).json({ error: 'GitHub is not available right now', code: 'GITHUB_OFF' });
+  const { next, from } = req.body || {};
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const { state, cookie } = createFlow(JWT_SECRET, { uid: req.user.id, page: connectPage(from), next: safeNextPath(next) || undefined, verifier }, 'github');
+  res.cookie(GITHUB_COOKIE, cookie, { ...GITHUB_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
+  res.json({ url: githubAuthorizeUrl({ clientId: GITHUB_CLIENT_ID, redirectUri: GITHUB_REDIRECT_URI, state, verifier }) });
+});
+
+app.get('/api/auth/github/callback', linkedinLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const flow = readFlow(JWT_SECRET, req.cookies?.[GITHUB_COOKIE], req.query.state, 'github');
+  res.clearCookie(GITHUB_COOKIE, GITHUB_COOKIE_OPTS); // one use
+  const back = code => {
+    const q = new URLSearchParams({ github: code, ...(flow?.next ? { next: flow.next } : {}) });
+    res.redirect(303, `${LINKEDIN_SITE}${flow?.page || '/profile'}?${q}`);
+  };
+  try {
+    if (!GITHUB_ON) return back('unavailable');
+    if (!flow) return back('expired');
+    if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
+    if (req.query.error) return back(req.query.error === 'access_denied' ? 'cancelled' : 'failed');
+    const code = req.query.code;
+    if (typeof code !== 'string' || !code || code.length > 4096) return back('failed');
+
+    let identity;
+    try {
+      identity = await fetchGithubIdentity({ code, clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, redirectUri: GITHUB_REDIRECT_URI, verifier: flow.verifier });
+    } catch (e) {
+      console.error('[github] could not reach GitHub:', e.message);
+      return back('unavailable');
+    }
+    if (!identity) return back('failed');
+    // Written so that a missing or unreadable date counts as too new.
+    if (!(Date.now() - identity.createdAt >= GITHUB_MIN_AGE_MS)) return back('too_new');
+    return back((await connectAccount(flow.uid, 'github', identity)) || 'connected');
+  } catch (e) {
+    console.error('GitHub callback error:', e);
+    return back('failed');
+  }
+});
+
+// ── Work email: a code sent to the address and typed in here ──
+const WORK_CODE_TRIES = 5;
+const workCodeHash = (userId, email, code) =>
+  crypto.createHmac('sha256', String(JWT_SECRET)).update(`byn-work-email|${userId}|${email}|${code}`).digest('hex');
+const CONNECT_PROBLEMS = {
+  in_use:        [409, 'That address is already connected to another BYN account.'],
+  other_account: [409, 'You already have a work email connected. Disconnect it first.'],
+  account:       [403, 'This account is no longer available.'],
+  unavailable:   [503, 'Service temporarily unavailable. Please try again shortly.'],
+};
+const sendConnectProblem = (res, code) => {
+  const [status, error] = CONNECT_PROBLEMS[code] || CONNECT_PROBLEMS.unavailable;
+  res.status(status).json({ error, code: code.toUpperCase() });
+};
+
+// Stores a new code for this member, within the same limits as sign-in codes (1 a minute, 3 an hour, 5 a day).
+// Returns { code } to send, or { problem }.
+async function issueWorkCode(userId, email) {
+  const { data: row, error } = await supabase.from('work_email_codes').select('*').eq('user_id', userId).maybeSingle();
+  if (error) { console.error('[work_email] code lookup failed:', error.message); return { problem: 'ERROR' }; }
+  const now = Date.now(), nowIso = new Date(now).toISOString();
+  if (row && now - Date.parse(row.last_sent_at) < OTP_COOLDOWN_MS) return { problem: 'COOLDOWN' };
+  const newHour = !row || now - Date.parse(row.hour_window_start) >= 60 * 60 * 1000;
+  const newDay  = !row || now - Date.parse(row.day_window_start) >= 24 * 60 * 60 * 1000;
+  if ((!newHour && row.hour_count >= OTP_HOUR_LIMIT) || (!newDay && row.day_count >= OTP_DAY_LIMIT)) return { problem: 'LIMIT' };
+  if (!claimGlobalOtpBudget()) { console.error('[work_email] global email budget exhausted'); return { problem: 'EMAIL_DOWN' }; }
+
+  const code = generateOtp();
+  const next = {
+    email, code_hash: workCodeHash(userId, email, code), expires_at: new Date(now + 10 * 60 * 1000).toISOString(), attempts: 0, last_sent_at: nowIso,
+    hour_count: newHour ? 1 : row.hour_count + 1, hour_window_start: newHour ? nowIso : row.hour_window_start,
+    day_count: newDay ? 1 : row.day_count + 1, day_window_start: newDay ? nowIso : row.day_window_start,
+  };
+  // Two requests at once: only one can insert the row, or change it from the exact state both of them read.
+  const write = row
+    ? supabase.from('work_email_codes').update(next).eq('user_id', userId).eq('last_sent_at', row.last_sent_at).select('user_id')
+    : supabase.from('work_email_codes').insert({ user_id: userId, ...next }).select('user_id');
+  const { data: claimed, error: writeErr } = await write;
+  if (writeErr && writeErr.code !== '23505') { console.error('[work_email] saving a code failed:', writeErr.message); return { problem: 'ERROR' }; }
+  return claimed?.length ? { code } : { problem: 'COOLDOWN' };
+}
+
+app.post('/api/work-email/start', otpIpBlockGate, otpIpLimiter, auth, async (req, res) => {
+  try {
+    if (!WORK_EMAIL_ON) return res.status(503).json({ error: 'Work email is not available right now', code: 'WORK_EMAIL_OFF' });
+    const address = parseWorkEmail(req.body?.email);
+    if (!address) return res.status(400).json({ error: 'Enter a full email address, like name@company.com', code: 'INVALID_EMAIL' });
+    if (isPersonalDomain(address.domain)) return res.status(400).json({ error: 'That is a personal email service. Use your company or university address.', code: 'PERSONAL_EMAIL' });
+    const { data: user, error } = await supabase.from('users').select('email, email_verified').eq('id', req.user.id).maybeSingle();
+    if (error || !user) return sendConnectProblem(res, error ? 'unavailable' : 'account');
+    if (user.email_verified !== true) return res.status(403).json({ error: 'Verify your email first', code: 'EMAIL_NOT_VERIFIED' });
+    const { data: mine, error: mineErr } = await supabase.from('connected_accounts').select('user_id').eq('user_id', req.user.id).eq('provider', 'work_email').maybeSingle();
+    if (mineErr || mine) return sendConnectProblem(res, mineErr ? 'unavailable' : 'other_account');
+
+    // They already proved they receive mail at their own sign-in address; a second code would prove nothing new.
+    if (address.email === String(user.email).toLowerCase()) {
+      const problem = await connectAccount(req.user.id, 'work_email', { sub: address.key, email: address.email });
+      return problem ? sendConnectProblem(res, problem) : res.json({ connected: true });
+    }
+
+    const issued = await issueWorkCode(req.user.id, address.email);
+    if (issued.problem === 'COOLDOWN') return res.status(429).json({ error: 'Please wait a minute before asking for another code', code: 'COOLDOWN' });
+    if (issued.problem === 'LIMIT') return res.status(429).json({ error: 'Too many codes requested. Please try again later.', code: 'TOO_MANY_ATTEMPTS' });
+    if (issued.problem === 'ERROR') return sendConnectProblem(res, 'unavailable');
+    // No name in this one: the address may be a stranger's, and the name is whatever the sender chose.
+    const sent = issued.code ? await sendOtpEmail(address.email, issued.code, null) : { ok: false };
+    if (!sent.ok) {
+      if (sent.reason === 'suppressed') return res.status(422).json({ error: 'That address can\'t receive our email. Check it, or use another option.', code: 'EMAIL_UNREACHABLE' });
+      return res.status(503).json({ error: 'We can\'t send email right now. Please try again later or use another option.', code: 'EMAIL_SERVICE_DOWN' });
+    }
+    res.json({ sent: true });
+  } catch (e) {
+    console.error('Work email start error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/work-email/confirm', verifyLimiter, auth, async (req, res) => {
+  try {
+    if (!WORK_EMAIL_ON) return res.status(503).json({ error: 'Work email is not available right now', code: 'WORK_EMAIL_OFF' });
+    const code = String(req.body?.code ?? '').trim();
+    if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Enter the 6-digit code', code: 'INCORRECT_CODE' });
+    const { data: row, error } = await supabase.from('work_email_codes').select('*').eq('user_id', req.user.id).maybeSingle();
+    if (error) return sendConnectProblem(res, 'unavailable');
+    if (!row?.code_hash || row.attempts >= WORK_CODE_TRIES || Date.now() > Date.parse(row.expires_at))
+      return res.status(400).json({ error: 'That code has expired. Ask for a new one.', code: 'CODE_EXPIRED' });
+    // The try is counted before the code is compared, and only from the state just read, so sending many guesses
+    // at once gives no extra tries.
+    const { data: counted, error: countErr } = await supabase.from('work_email_codes').update({ attempts: row.attempts + 1 })
+      .eq('user_id', req.user.id).eq('attempts', row.attempts).eq('code_hash', row.code_hash).select('user_id');
+    if (countErr) return sendConnectProblem(res, 'unavailable');
+    if (!counted.length) return res.status(409).json({ error: 'Please try that again', code: 'RETRY' });
+    if (!crypto.timingSafeEqual(Buffer.from(workCodeHash(req.user.id, row.email, code)), Buffer.from(row.code_hash)))
+      return res.status(400).json({ error: 'Incorrect code', code: 'INCORRECT_CODE' });
+
+    const address = parseWorkEmail(row.email);
+    const problem = await connectAccount(req.user.id, 'work_email', { sub: address.key, email: address.email });
+    if (problem) return sendConnectProblem(res, problem);
+    // Used up. The row stays a day for its send limits; a failure here only leaves a code that expires by itself.
+    const { error: usedErr } = await supabase.from('work_email_codes').update({ code_hash: null }).eq('user_id', req.user.id);
+    if (usedErr) console.error('[work_email] clearing a used code failed:', usedErr.message);
+    res.json({ connected: true });
+  } catch (e) {
+    console.error('Work email confirm error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Express 4 doesn't catch an async handler's error, and an uncaught one stops the whole server.
+const answerErrors = handler => (req, res) => handler(req, res).catch(e => {
+  console.error(`${req.method} ${req.path} error:`, e);
+  if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });
+});
+
+app.put('/api/work-email/visibility', auth, answerErrors(async (req, res) => {
+  const show = req.body?.show_domain;
+  if (typeof show !== 'boolean') return res.status(400).json({ error: 'show_domain must be true or false' });
+  const { data, error } = await supabase.from('connected_accounts').update({ show_domain: show })
+    .eq('user_id', req.user.id).eq('provider', 'work_email').select('user_id');
+  if (error) return sendConnectProblem(res, 'unavailable');
+  if (!data.length) return res.status(404).json({ error: 'No work email is connected' });
+  res.json({ show_domain: show });
+}));
+
+// ── The member's own connections ──
+app.get('/api/connected-accounts', auth, answerErrors(async (req, res) => {
+  if (!ANY_CONNECT_ON) return res.json({ enabled: false });
+  const [{ data: rows, error }, { data: user, error: userErr }] = await Promise.all([
+    supabase.from('connected_accounts').select('provider, name, email, picture_url, show_domain').eq('user_id', req.user.id),
+    supabase.from('users').select('email, email_verified, joined_with_proof').eq('id', req.user.id).maybeSingle(),
+  ]);
+  if (error || userErr || !user) {
+    console.error('[connected] status failed:', (error || userErr)?.message);
+    return sendConnectProblem(res, 'unavailable');
+  }
+  const accounts = {};
+  for (const provider of Object.keys(CONNECT_ON)) {
+    const row = rows.find(r => r.provider === provider);
+    accounts[provider] = { enabled: CONNECT_ON[provider], connected: !!row, ...(row ? { name: row.name, email: row.email, picture_url: row.picture_url, show_domain: row.show_domain } : {}) };
+  }
+  const own = user.email_verified === true ? parseWorkEmail(user.email) : null;
+  res.json({
+    enabled: true, accounts,
+    // They joined by connecting one, and this is the only one left.
+    keep_one: JOIN_PROOF_ON && user.joined_with_proof === true && rows.length === 1,
+    // Their sign-in address, when it counts as a work email: it can be connected without a code.
+    own_work_email: own && !isPersonalDomain(own.domain) ? own.email : null,
+  });
+}));
+
+app.delete('/api/connected-accounts/:provider', auth, answerErrors(async (req, res) => {
+  const { provider } = req.params, id = req.user.id;
+  if (!Object.hasOwn(CONNECT_ON, provider)) return res.status(404).json({ error: 'Not found' });
+  const failed = (what, error) => { console.error(`[${provider}] ${what} failed:`, error.message); res.status(503).json({ error: 'Could not disconnect it. Please try again.' }); };
+  const lastOne = () => res.status(409).json({ error: 'BYN members keep at least one connected. Connect another one first, then disconnect this one.', code: 'KEEP_ONE' });
+
+  let mustKeepOne = false;
+  if (JOIN_PROOF_ON) {
+    const { data: user, error } = await supabase.from('users').select('joined_with_proof').eq('id', id).maybeSingle();
+    if (error) return failed('disconnect check', error);
+    mustKeepOne = user?.joined_with_proof === true;
+  }
+  if (mustKeepOne) {
+    const { data: rows, error } = await supabase.from('connected_accounts').select('provider').eq('user_id', id);
+    if (error) return failed('disconnect check', error);
+    if (rows.length === 1 && rows[0].provider === provider) return lastOne();
+  }
+  const { data: removed, error } = await supabase.from('connected_accounts').delete().eq('user_id', id).eq('provider', provider).select('*');
+  if (error) return failed('disconnect', error);
+  if (mustKeepOne && removed.length) {
+    // Two disconnects at the same moment can both pass the check above. Whichever finishes last puts its own back.
+    const left = await hasConnection(id);
+    if (left.error || !left.yes) {
+      const { error: backErr } = await supabase.from('connected_accounts').insert(removed[0]);
+      if (backErr) console.error(`[${provider}] could not put back the last connection of ${id}:`, backErr.message);
+      return left.error ? failed('disconnect check', left.error) : lastOne();
+    }
+  }
+  res.json({ ok: true });
+}));
+
+// Account deletion (all three paths), called after deleted_at is set. Not fatal, so a database still missing
+// migration 030 cannot block a deletion; a failure is logged and retried by reconcileConnectedAccounts().
+async function deleteConnectedAccounts(id) {
+  return runCleanupNonFatal(id, async () => {
+    const { error } = await supabase.from('connected_accounts').delete().eq('user_id', id);
+    if (error) console.error(`[account deletion] connected_accounts cleanup FAILED for ${id} (will be retried):`, error.message);
+    // A pending work email code. If this fails, the row goes within a day anyway (reconcileConnectedAccounts).
+    const { error: codeErr } = await supabase.from('work_email_codes').delete().eq('user_id', id);
+    if (codeErr) console.error(`[account deletion] work_email_codes cleanup FAILED for ${id}:`, codeErr.message);
+    return !error;
+  });
+}
+
+// Removes connections still held by deleted accounts (cleanup that failed at the time) and work email codes older
+// than a day, when their send limits no longer matter.
+async function reconcileConnectedAccounts() {
+  const { error: oldErr } = await supabase.from('work_email_codes').delete().lt('last_sent_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+  if (oldErr) console.error('[work_email] removing old codes failed:', oldErr.message);
+  const rows = await readAllRows('connected_accounts', 'user_id', 'user_id');
+  if (!rows.length) return;
+  const deletedIds = (await selectUsersByIds([...new Set(rows.map(r => r.user_id))], 'id, deleted_at')).filter(u => u.deleted_at).map(u => u.id);
+  if (!deletedIds.length) return;
+  const { cleaned, failed } = await cleanEachIsolated(deletedIds, deleteConnectedAccounts);
+  console.log(`[linkedin] connections owed by deleted accounts: ${deletedIds.length}, cleaned: ${cleaned}, still failing: ${failed}`);
+}
 
 // ── SET PASSWORD (magic-link signup completion) ──
 // Magic link is scoped to signup only, per explicit product direction —
@@ -5931,6 +6436,8 @@ app.delete('/api/me', auth, async (req, res) => {
     const { error: selfDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (selfDelErr) { console.error('Self-delete error:', selfDelErr); return res.status(500).json({ error: 'Failed to delete account' }); }
     authCacheInvalidate(id); // deleted_at just changed
+    await deleteContactSharingData(id); // AFTER deleted_at is set - see the race note on the helper
+    await deleteConnectedAccounts(id);
     await auditLog(id, 'self_delete', id);
     res.clearCookie('byn_token', { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
     res.json({ ok: true });
@@ -5957,6 +6464,9 @@ app.get('/api/me/export', auth, async (req, res) => {
       { data: acquisition },
       { data: works },
       { data: insightReports },
+      { data: contactSettings },
+      { data: contactRequests },
+      { data: connectedAccounts },
     ] = await Promise.all([
       supabase.from('messages').select('id,text,created_at,connection_id').eq('sender_id', id).order('created_at'),
       exportConnIds.length > 0
@@ -5967,6 +6477,11 @@ app.get('/api/me/export', auth, async (req, res) => {
       supabase.from('works').select('title,description,url,created_at').eq('user_id', id),
       // Reports this user made. Reports about them are not included: they would reveal who reported them.
       supabase.from('insight_reports').select('line_kind,reason,company_domain,created_at').eq('reporter_id', id),
+      supabase.from('contact_sharing_settings').select('mode,auto_share_phone,auto_share_email,phone,phone_verified_at,contact_email,updated_at').eq('user_id', id).maybeSingle(),
+      // The requests this user made or received - which fields, and what was granted. No values: the
+      // other side's contact details are theirs, not part of this user's export.
+      supabase.from('contact_requests').select('id,connection_id,requester_id,recipient_id,want_phone,want_email,granted_phone,granted_email,status,created_at,responded_at').or(`requester_id.eq.${id},recipient_id.eq.${id}`),
+      supabase.from('connected_accounts').select('provider,provider_user_id,name,email,picture_url,show_domain,connected_at').eq('user_id', id),
     ]);
 
     const payload = {
@@ -6007,6 +6522,9 @@ app.get('/api/me/export', auth, async (req, res) => {
       messages_received: receivedMsgs || [],
       works: works || [],
       insight_reports: insightReports || [],
+      contact_sharing: contactSettings || null,
+      contact_requests: contactRequests || [],
+      connected_accounts: connectedAccounts || [],
     };
 
     res.setHeader('Content-Type', 'application/json');
@@ -6027,6 +6545,508 @@ app.post('/api/me/privacy', auth, async (req, res) => {
     res.json({ ok: true, do_not_sell });
   } catch(e) {
     console.error('Privacy settings error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── CONTACT SHARING (migrations/028_contact_sharing.sql) ──
+// A match can ask for someone's phone / contact email inside their conversation. The recipient's
+// setting decides what happens: 'ask' (the default) - nothing is disclosed until they approve, field by
+// field; 'auto' (explicit opt-in) - the fields they enabled are shared at once, any other requested
+// field waits for approval as in 'ask'.
+//
+// Disclosure rules, enforced here and only here:
+//   * values live ONLY in contact_sharing_settings, never on users, so no users-row response can carry them;
+//   * the one route that returns a value is GET /api/contact-requests/:connId, to the REQUESTER, for a
+//     field granted on a request in that conversation, while the conversation is live (exists, not
+//     expired, no block either way, both accounts live) - and the value is read from the sharer's current
+//     settings, so removing it (or deleting the account) withdraws it everywhere;
+//   * the login email is never disclosed: only a contact_email the user saved themselves.
+const CONTACT_FIELDS = ['phone', 'email'];
+const CONTACT_DECLINE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // a declined field can't be re-requested in the same conversation for 7 days
+const CONTACT_SETTINGS_DEFAULTS = { mode: 'ask', auto_share_phone: false, auto_share_email: false, phone: null, phone_verified_at: null, contact_email: null };
+// PostgreSQL's default names for migration 028's contact_requests foreign keys (<table>_<column>_fkey).
+const CONTACT_REQUEST_FKS = ['contact_requests_connection_id_fkey', 'contact_requests_requester_id_fkey', 'contact_requests_recipient_id_fkey'];
+// '?', '&', '#', '%', ',' and ';' are excluded: the requester's client renders this value as a mailto: link,
+// where they would add header fields (subject / body / cc) or extra recipients chosen by the sharer.
+const CONTACT_EMAIL_REGEX = /^[^\s@<>"'?&#%,;]+@[^\s@<>"'?&#%,;]+\.[^\s@<>"'?&#%,;]+$/;
+
+// '' / null clears; otherwise digits with an optional leading +, spaces / dashes / dots / brackets
+// allowed and stripped, 7-15 digits (E.164 length). Returns undefined for an invalid value.
+function normalizeContactPhone(v) {
+  if (v === null || v === '') return null;
+  if (typeof v !== 'string' || v.length > 32) return undefined;
+  const s = v.trim();
+  if (s === '') return null;
+  if (!/^\+?[\d\s\-().]+$/.test(s)) return undefined;
+  const digits = s.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return undefined;
+  return (s.startsWith('+') ? '+' : '') + digits;
+}
+function normalizeContactEmail(v) {
+  if (v === null || v === '') return null;
+  if (typeof v !== 'string') return undefined;
+  const s = v.trim().toLowerCase();
+  if (s === '') return null;
+  if (s.length > 254 || !CONTACT_EMAIL_REGEX.test(s)) return undefined;
+  return s;
+}
+
+async function getContactSettings(userId) {
+  const { data, error } = await supabase.from('contact_sharing_settings')
+    .select('*').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return data ? { ...CONTACT_SETTINGS_DEFAULTS, ...data } : { ...CONTACT_SETTINGS_DEFAULTS, user_id: userId };
+}
+function contactValue(settings, field) {
+  return field === 'phone' ? settings.phone || null : settings.contact_email || null;
+}
+
+// The conversation gate shared by every contact-sharing route. Same rule as sending a message (caller is a
+// member, connection not expired), plus no block either way and the other account live. Returns
+// { conn, otherId } or { status, error } for the caller to send.
+async function contactConversationGate(connId, userId) {
+  const { data: conn, error } = await supabase.from('connections').select('*').eq('id', connId).maybeSingle();
+  if (error) throw error;
+  if (!conn || (conn.user1 !== userId && conn.user2 !== userId)) return { status: 403, error: 'Access denied' };
+  if (!conn.active && new Date(conn.expires_at) < new Date()) return { status: 400, error: 'Connection expired' };
+  const otherId = conn.user1 === userId ? conn.user2 : conn.user1;
+  if (await isBlockedEitherWay(userId, otherId)) return { status: 404, error: 'User not found' };
+  const { data: other, error: otherErr } = await supabase.from('users')
+    .select('id, name, banned, deleted_at').eq('id', otherId).maybeSingle();
+  if (otherErr) throw otherErr;
+  if (!isLiveTarget(other)) return { status: 404, error: 'User not found' };
+  return { conn, otherId, other };
+}
+
+// What the caller may see of one request. Values only for the requester, only for granted fields,
+// only from the sharer's settings passed in (the caller has already passed the conversation gate).
+function contactRequestView(r, viewerId, sharerSettings) {
+  const outgoing = r.requester_id === viewerId;
+  const view = {
+    id: r.id, connection_id: r.connection_id, direction: outgoing ? 'outgoing' : 'incoming',
+    want_phone: !!r.want_phone, want_email: !!r.want_email,
+    granted_phone: !!r.granted_phone, granted_email: !!r.granted_email,
+    status: r.status, created_at: r.created_at, responded_at: r.responded_at || null,
+  };
+  if (outgoing && sharerSettings) {
+    const shared = {};
+    if (r.granted_phone) shared.phone = contactValue(sharerSettings, 'phone');
+    if (r.granted_email) shared.email = contactValue(sharerSettings, 'email');
+    view.shared = shared; // a granted field whose value was since removed comes back as null
+  }
+  return view;
+}
+
+// Contact-sharing notifications. Web push (sendWebPush) opens the conversation, where the request / contact
+// cards live. The mobile app (NetworkApp, Expo push via sendPush) has no contact-sharing UI yet, and a
+// ChatDetail push there would land on a chat that cannot show or answer the request - so the mobile push
+// carries NO screen (it just opens the app) and its text points to the web. Fire-and-forget, like every push.
+function notifyContactEvent(userId, connectionId, title, body, webAction) {
+  sendWebPush([userId], title, body, { screen: 'ChatDetail', connectionId }).catch(() => {});
+  sendPush([userId], title, `${body} ${webAction} at buildyournetwork.online.`, {}).catch(() => {});
+}
+
+// Account deletion (all three paths): the phone / contact email and every request involving the account.
+// Deliberately not fatal - so a database still missing migration 028 cannot block account deletion - but a
+// failure is LOGGED, never silent: a phone number left behind an "erased" account is a privacy defect.
+//
+// RACE with a concurrent contact write (anonymization keeps the users row, so the FKs cannot catch it):
+// every caller runs this only AFTER the anonymizing UPDATE (deleted_at set) has succeeded, and every
+// contact write re-checks liveness AFTER its own write (contactWriteStillLive). For any interleaving:
+//   - the write lands before this cleanup  -> this cleanup deletes it;
+//   - the write lands after this cleanup   -> deleted_at was already committed before it, so the write's
+//     own re-check sees the deleted account and removes the row itself.
+//
+// RECOVERY: a failure here (or of a write's compensating delete) is not final. The deleted account's own
+// deleted_at is the durable record of the work still owed, and reconcileContactSharing() (below, hourly)
+// re-finds and retries it until it succeeds. Returns true only if both deletes succeeded.
+// NON-FATAL for every kind of failure: a returned database error AND an unexpected thrown exception both
+// come back as false (logged) - never thrown to the caller (contact-sweep.js runCleanupNonFatal).
+async function deleteContactSharingData(id) {
+  return runCleanupNonFatal(id, async () => {
+    const [{ error: sErr }, { error: rErr }] = await Promise.all([
+      supabase.from('contact_sharing_settings').delete().eq('user_id', id),
+      supabase.from('contact_requests').delete().or(`requester_id.eq.${id},recipient_id.eq.${id}`),
+    ]);
+    if (sErr) console.error(`[account deletion] contact_sharing_settings cleanup FAILED for ${id} (the reconciliation sweep will retry):`, sErr.message);
+    if (rErr) console.error(`[account deletion] contact_requests cleanup FAILED for ${id} (the reconciliation sweep will retry):`, rErr.message);
+    return !sErr && !rErr;
+  });
+}
+
+// Reads every row of a table, page by page (PostgREST caps a single read at 1000 rows), by KEYSET pagination
+// on the table's primary key: each page asks for keys strictly greater than the last one seen. Unlike offset
+// paging, rows deleted or inserted between pages cannot shift a row past a page boundary - no row present for
+// the whole scan is skipped or read twice. (A row inserted mid-scan may or may not be seen; the next run sees it.)
+async function readAllRows(table, key, columns, pageSize = 1000) {
+  const rows = []; let last = null;
+  for (;;) {
+    let q = supabase.from(table).select(columns).order(key, { ascending: true }).limit(pageSize);
+    if (last !== null) q = q.gt(key, last);
+    const { data, error } = await q;
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) return rows;
+    last = data[data.length - 1][key];
+  }
+}
+
+// The durable half of the deletion guarantee. Any contact_sharing_settings / contact_requests row that still
+// involves a DELETED account (deleted_at set) is cleanup that failed earlier - an account-deletion cleanup or
+// a write's compensating delete - and is retried here, every run, until it succeeds. Idempotent and safe to
+// run at any time: it only ever removes rows of accounts that are already deleted. (Hard-deleted accounts
+// need nothing: migration 028's ON DELETE CASCADE FKs remove their rows.) Cost: one paged scan of the two
+// contact tables + one chunked users lookup per run - fine at current scale; revisit if they grow large.
+async function reconcileContactSharing() {
+  const [settingsRows, requestRows] = await Promise.all([
+    readAllRows('contact_sharing_settings', 'user_id', 'user_id'),
+    readAllRows('contact_requests', 'id', 'id, requester_id, recipient_id'),
+  ]);
+  const ids = [...new Set([...settingsRows.map(r => r.user_id), ...requestRows.flatMap(r => [r.requester_id, r.recipient_id])])];
+  if (ids.length === 0) return { owed: 0, cleaned: 0, failed: 0 };
+  const deletedIds = (await selectUsersByIds(ids, 'id, deleted_at')).filter(u => u.deleted_at).map(u => u.id);
+  // Each account is handled on its own (contact-sweep.js): a failure - returned OR thrown - for one is counted
+  // and logged, and the rest are still attempted; one bad account can never stop everyone else's cleanup.
+  const { cleaned, failed } = await cleanEachIsolated(deletedIds, deleteContactSharingData);
+  if (deletedIds.length) console.log(`[ContactReconcile] contact data owed by deleted accounts: ${deletedIds.length}, cleaned: ${cleaned}, still failing: ${failed}`);
+  return { owed: deletedIds.length, cleaned, failed };
+}
+
+// The post-write half of the race guard above: true only if no given account has been DELETED (deleted_at
+// set, or the row gone), read fresh from the database (never the auth cache). A read error counts as deleted,
+// so the caller rolls its write back rather than risk leaving a row behind a deleted account.
+//
+// Deliberately DELETION only, not ban - and this must match reconcileContactSharing(), which retries exactly
+// the same set (deleted accounts) if this guard's compensating delete fails:
+//   * deleted account -> contact data is ERASED: rolled back here, retried by the sweep until gone;
+//   * banned account  -> contact data is KEPT but HIDDEN: a ban is reversible and not an erasure. Every read
+//     and answer goes through contactConversationGate, which refuses a banned counterpart (isLiveTarget),
+//     and auth refuses a banned caller - so nothing is visible or answerable while the ban lasts, and the
+//     data simply reappears if the ban is lifted. A write that races a ban is therefore kept, not rolled back.
+async function contactWriteStillLive(ids) {
+  const { data, error } = await supabase.from('users').select('id, deleted_at').in('id', ids);
+  if (error) { console.error('[contact sharing] post-write deletion check failed:', error.message); return false; }
+  return ids.every(id => { const u = (data || []).find(x => x.id === id); return !!u && !u.deleted_at; });
+}
+
+// DISCLOSURE-TIME check, used by every path that can return a contact value (the conversation list, the
+// 409 "already pending" response, the create/auto-share response). The conversation gate runs at the start
+// of the request; a ban, a deletion, or a change to the sharer's contact details landing after it would
+// otherwise still be reflected wrongly in that response. So, at the moment of disclosure:
+//   1. read the sharer's settings HERE - never settings loaded earlier in the request - so a value the
+//      sharer removed or changed since then is not returned in its old form;
+//   2. then re-read the sharer's status fresh (never the auth cache) and hand the settings back only if
+//      the sharer is still live.
+// It only SUPPRESSES disclosure - nothing is rolled back or erased for a ban (banned data is kept, hidden;
+// deleted data is the sweep's job). A status-read error fails closed: no values.
+// RESIDUAL (needs stronger synchronization - a transaction or lock spanning read and reply - to close): a
+// ban that commits after step 2, or a contact-value change that commits after step 1, while this response
+// is still being built or delivered, is not reflected in it. The next read reflects it.
+async function sharerSettingsForDisclosure(sharerId) {
+  const settings = await getContactSettings(sharerId);
+  const { data, error } = await supabase.from('users').select('id, banned, deleted_at').eq('id', sharerId).maybeSingle();
+  if (error) { console.error('[contact sharing] disclosure-time status check failed (values withheld):', error.message); return null; }
+  return isLiveTarget(data) ? settings : null;
+}
+
+// A request row is only ever treated as part of a conversation if its two participants ARE that
+// conversation's two members. The create route always writes it that way; this is defence in depth against
+// a malformed row from any other path holding the service-role key (the Orchestrator, manual SQL), which
+// RLS does not stop. A mismatch is logged and the row ignored - never shown, never answerable.
+function contactRequestMatchesConversation(r, conn) {
+  const members = [conn.user1, conn.user2];
+  const ok = r.connection_id === conn.id && r.requester_id !== r.recipient_id
+    && members.includes(r.requester_id) && members.includes(r.recipient_id);
+  if (!ok) console.error(`[contact sharing] ignoring request ${r.id}: participants do not match conversation ${conn.id}`);
+  return ok;
+}
+
+function parseContactFields(fields) {
+  if (!Array.isArray(fields) || fields.length === 0 || fields.length > CONTACT_FIELDS.length) return null;
+  if (!fields.every(f => typeof f === 'string' && CONTACT_FIELDS.includes(f))) return null;
+  return { phone: fields.includes('phone'), email: fields.includes('email') };
+}
+
+// Own settings. login_email is returned only so the settings form can PRE-FILL the contact email; it is
+// not stored or shared until the user saves it as contact_email.
+app.get('/api/contact-sharing/settings', auth, async (req, res) => {
+  try {
+    const s = await getContactSettings(req.user.id);
+    const { data: me, error } = await supabase.from('users').select('email').eq('id', req.user.id).maybeSingle();
+    if (error) throw error;
+    res.json({
+      mode: s.mode, auto_share_phone: !!s.auto_share_phone, auto_share_email: !!s.auto_share_email,
+      phone: s.phone || null, phone_verified: !!s.phone_verified_at, contact_email: s.contact_email || null,
+      login_email: me?.email || null,
+    });
+  } catch (e) {
+    console.error('Contact settings read error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.put('/api/contact-sharing/settings', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const current = await getContactSettings(req.user.id);
+    const next = {
+      mode: current.mode, auto_share_phone: !!current.auto_share_phone, auto_share_email: !!current.auto_share_email,
+      phone: current.phone || null, phone_verified_at: current.phone_verified_at || null, contact_email: current.contact_email || null,
+    };
+    if (b.mode !== undefined) {
+      if (b.mode !== 'ask' && b.mode !== 'auto') return res.status(400).json({ error: 'Mode must be "ask" or "auto"' });
+      next.mode = b.mode;
+    }
+    for (const k of ['auto_share_phone', 'auto_share_email']) {
+      if (b[k] !== undefined) {
+        if (typeof b[k] !== 'boolean') return res.status(400).json({ error: `${k} must be true or false` });
+        next[k] = b[k];
+      }
+    }
+    if (b.phone !== undefined) {
+      const phone = normalizeContactPhone(b.phone);
+      if (phone === undefined) return res.status(400).json({ error: 'Enter a valid phone number (7-15 digits, optional +country code)' });
+      // A changed number is not the one a future verification confirmed.
+      if (phone !== next.phone) next.phone_verified_at = null;
+      next.phone = phone;
+    }
+    if (b.contact_email !== undefined) {
+      const email = normalizeContactEmail(b.contact_email);
+      if (email === undefined) return res.status(400).json({ error: 'Enter a valid email address' });
+      next.contact_email = email;
+    }
+    // Removing a value turns its auto-share off; switching one on needs a value to share.
+    if (b.phone !== undefined && !next.phone) next.auto_share_phone = false;
+    if (b.contact_email !== undefined && !next.contact_email) next.auto_share_email = false;
+    if (next.auto_share_phone && !next.phone) return res.status(400).json({ error: 'Add a phone number before enabling auto-share for it' });
+    if (next.auto_share_email && !next.contact_email) return res.status(400).json({ error: 'Add a contact email before enabling auto-share for it' });
+
+    const row = { ...next, updated_at: new Date().toISOString() };
+    const { data: existing, error: exErr } = await supabase.from('contact_sharing_settings')
+      .select('user_id').eq('user_id', req.user.id).maybeSingle();
+    if (exErr) throw exErr;
+    let writeErr;
+    if (existing) {
+      ({ error: writeErr } = await supabase.from('contact_sharing_settings').update(row).eq('user_id', req.user.id));
+    } else {
+      ({ error: writeErr } = await supabase.from('contact_sharing_settings').insert({ user_id: req.user.id, ...row }));
+      // A concurrent first save from another tab: the row exists now, so update it.
+      if (writeErr && writeErr.code === '23505') {
+        ({ error: writeErr } = await supabase.from('contact_sharing_settings').update(row).eq('user_id', req.user.id));
+      }
+    }
+    if (writeErr) {
+      console.error('Contact settings write failed:', writeErr.message);
+      return res.status(500).json({ error: 'Failed to save your settings — please try again' });
+    }
+    // Race guard (see deleteContactSharingData): this account deleted itself (another tab) mid-save.
+    if (!(await contactWriteStillLive([req.user.id]))) {
+      const { error: undoErr } = await supabase.from('contact_sharing_settings').delete().eq('user_id', req.user.id);
+      if (undoErr) console.error(`[contact sharing] FAILED to remove settings of ${req.user.id} after account deletion mid-save:`, undoErr.message);
+      return res.status(401).json({ error: 'Account not found' });
+    }
+    res.json({
+      mode: next.mode, auto_share_phone: next.auto_share_phone, auto_share_email: next.auto_share_email,
+      phone: next.phone, phone_verified: !!next.phone_verified_at, contact_email: next.contact_email,
+    });
+  } catch (e) {
+    console.error('Contact settings save error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Requests in one conversation, both directions, oldest first (the chat merges them into its timeline).
+app.get('/api/contact-requests/:connId', auth, async (req, res) => {
+  try {
+    const gate = await contactConversationGate(req.params.connId, req.user.id);
+    if (gate.error) return res.status(gate.status).json({ error: gate.error });
+    const { data: rows, error } = await supabase.from('contact_requests')
+      .select('*').eq('connection_id', gate.conn.id).order('created_at', { ascending: true });
+    if (error) throw error;
+    const list = (rows || []).filter(r => contactRequestMatchesConversation(r, gate.conn));
+    // The other person's settings are read only when one of the caller's own requests was granted something.
+    const needsSharer = list.some(r => r.requester_id === req.user.id && (r.granted_phone || r.granted_email));
+    const sharer = needsSharer ? await sharerSettingsForDisclosure(gate.otherId) : null;
+    res.json(list.map(r => contactRequestView(r, req.user.id, sharer)));
+  } catch (e) {
+    console.error('Contact requests read error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/contact-requests/:connId', msgLimiter, auth, async (req, res) => {
+  try {
+    const want = parseContactFields(req.body?.fields);
+    if (!want) return res.status(400).json({ error: 'Choose phone and/or email to request' });
+    const gate = await contactConversationGate(req.params.connId, req.user.id);
+    if (gate.error) return res.status(gate.status).json({ error: gate.error });
+    const { conn, otherId } = gate;
+
+    const { data: priorRows, error: priorErr } = await supabase.from('contact_requests')
+      .select('*').eq('connection_id', conn.id).eq('requester_id', req.user.id);
+    if (priorErr) throw priorErr;
+    // Only well-formed rows count toward "pending", "already shared" and the decline cooldown. (A malformed
+    // pending row would still hold the partial unique index - that insert then answers 409, never a leak.)
+    const prior = (priorRows || []).filter(r => contactRequestMatchesConversation(r, conn));
+    const pending = prior.find(r => r.status === 'pending');
+    if (pending) {
+      const sharer = (pending.granted_phone || pending.granted_email) ? await sharerSettingsForDisclosure(otherId) : null;
+      return res.status(409).json({ error: 'You already have a request waiting for a reply', request: contactRequestView(pending, req.user.id, sharer) });
+    }
+    // Drop fields already shared with the caller in this conversation; refuse fields declined recently,
+    // so a decline cannot be answered with a stream of repeat requests.
+    const now = Date.now();
+    const blockedFields = [];
+    for (const f of CONTACT_FIELDS) {
+      if (!want[f]) continue;
+      const granted = prior.some(r => r[`granted_${f}`]);
+      // declined = a decline, or an approval that left this field out
+      const declinedRecently = prior.some(r => (r.status === 'declined' || r.status === 'approved') && r[`want_${f}`] && !r[`granted_${f}`]
+        && r.responded_at && now - new Date(r.responded_at).getTime() < CONTACT_DECLINE_COOLDOWN_MS);
+      if (granted) want[f] = false;
+      else if (declinedRecently) { want[f] = false; blockedFields.push(f); }
+    }
+    if (!want.phone && !want.email) {
+      if (blockedFields.length) return res.status(429).json({ error: 'They declined this recently. You can ask again later.' });
+      return res.status(409).json({ error: 'They have already shared these details with you' });
+    }
+
+    // The recipient's preference decides what happens next. In 'auto' only fields they enabled AND
+    // have a value for are shared now; anything else waits for their approval.
+    const settings = await getContactSettings(otherId);
+    const auto = settings.mode === 'auto';
+    const grant = {
+      phone: auto && want.phone && !!settings.auto_share_phone && !!contactValue(settings, 'phone'),
+      email: auto && want.email && !!settings.auto_share_email && !!contactValue(settings, 'email'),
+    };
+    const fullyShared = (!want.phone || grant.phone) && (!want.email || grant.email);
+    const nowIso = new Date().toISOString();
+    const row = {
+      id: uuidv4(), connection_id: conn.id, requester_id: req.user.id, recipient_id: otherId,
+      want_phone: want.phone, want_email: want.email, granted_phone: grant.phone, granted_email: grant.email,
+      status: fullyShared ? 'auto_shared' : 'pending', created_at: nowIso, responded_at: fullyShared ? nowIso : null,
+    };
+    const { error: insErr } = await supabase.from('contact_requests').insert(row);
+    if (insErr) {
+      // A concurrent request from the same person won the one-pending slot (migration 028's partial unique index).
+      if (insErr.code === '23505') return res.status(409).json({ error: 'You already have a request waiting for a reply' });
+      // The conversation or an account was removed between the gate and this insert: ONLY migration 028's
+      // three contact_requests FKs mean that. Any other 23503 is unexpected and falls through to the logged 500.
+      if (insErr.code === '23503' && CONTACT_REQUEST_FKS.some(n => `${insErr.message} ${insErr.details}`.includes(n))) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      throw insErr;
+    }
+    // Race guard (see deleteContactSharingData): an account deleted while this request was in flight may
+    // have had its contact data cleaned up BEFORE this insert - re-check now, and take the row back out.
+    if (!(await contactWriteStillLive([req.user.id, otherId]))) {
+      const { error: undoErr } = await supabase.from('contact_requests').delete().eq('id', row.id);
+      if (undoErr) console.error(`[contact sharing] FAILED to remove request ${row.id} after an account was deleted mid-request:`, undoErr.message);
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // CONSENT RE-CHECK for this request's own AUTOMATIC grant. The `settings` read above decided the grant;
+    // the sharer may have withdrawn auto-share consent (switched to Ask, or turned a field's auto-share off)
+    // before this point. Policy: an automatic grant must still be consented to when it is disclosed. So the
+    // fresh settings read at disclosure (sharerSettingsForDisclosure, which also re-checks ban/deletion) are
+    // used to keep an automatic grant ONLY for fields whose auto-share consent is still on (mode 'auto' and
+    // that field's flag). A withdrawn field is reversed on the row - back to awaiting the sharer's decision,
+    // exactly as in Ask to Share - and nothing for it is disclosed. Scope: only the request being created
+    // here; grants made by earlier requests are never revoked by turning auto-share off (spec: "disabling
+    // Auto-share affects subsequent requests"). A change committing after this fresh read is the accepted
+    // in-flight residual. Values shown are the fresh ones, so a detail removed or changed since the grant
+    // decision is shown as it is now (or as removed).
+    let finalRow = row;
+    let disclose = null;
+    if (grant.phone || grant.email) {
+      const fresh = await sharerSettingsForDisclosure(otherId); // null if banned/deleted or the status read failed
+      if (fresh) {
+        const stillAuto = fresh.mode === 'auto';
+        const keep = { phone: grant.phone && stillAuto && !!fresh.auto_share_phone, email: grant.email && stillAuto && !!fresh.auto_share_email };
+        if ((grant.phone && !keep.phone) || (grant.email && !keep.email)) {
+          const { data: rev, error: revErr } = await supabase.from('contact_requests')
+            .update({ granted_phone: keep.phone, granted_email: keep.email, status: 'pending', responded_at: null })
+            .eq('id', row.id).select();
+          if (revErr || !rev || rev.length === 0) {
+            // Never leave an automatic grant whose consent was withdrawn: take the request out entirely
+            // (the requester can ask again), and answer without any value.
+            console.error(`[contact sharing] consent revert FAILED for request ${row.id} - removing the request:`, revErr?.message || 'no row updated');
+            const { error: delErr } = await supabase.from('contact_requests').delete().eq('id', row.id);
+            if (delErr) console.error(`[contact sharing] CONSENT REVERT AND REMOVAL BOTH FAILED for request ${row.id} - manual cleanup needed:`, delErr.message);
+            return res.status(500).json({ error: 'Could not complete the request — please try again' });
+          }
+          finalRow = rev[0];
+        }
+        if (finalRow.granted_phone || finalRow.granted_email) disclose = fresh;
+      }
+      // fresh === null (ban / deletion / status-read error): nothing is disclosed, and the grant stays as
+      // recorded - a ban is not a withdrawal of consent (banned data is kept, hidden; see contactWriteStillLive).
+    }
+
+    const finalFullyShared = finalRow.status === 'auto_shared';
+    const { data: me } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
+    const who = me?.name || 'A match';
+    const asked = [want.phone && 'phone number', want.email && 'email'].filter(Boolean).join(' and ');
+    const body = finalFullyShared ? `Your ${asked} was shared automatically (Auto-share is on).` : `${who} asked for your ${asked}.`;
+    notifyContactEvent(otherId, conn.id, `📇 ${finalFullyShared ? who : 'Contact request'}`, body, finalFullyShared ? 'Review your settings' : 'Respond');
+
+    res.json(contactRequestView(finalRow, req.user.id, disclose));
+  } catch (e) {
+    console.error('Contact request create error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// The recipient answers. approve: { action: 'approve', fields?: [...] } shares the chosen fields that are
+// awaiting a decision (default: all of them) - each needs a saved value; any not chosen stay private.
+// decline: shares nothing more.
+app.post('/api/contact-requests/:id/respond', msgLimiter, auth, async (req, res) => {
+  try {
+    const { action } = req.body || {};
+    if (action !== 'approve' && action !== 'decline') return res.status(400).json({ error: 'Action must be "approve" or "decline"' });
+    const { data: r, error } = await supabase.from('contact_requests').select('*').eq('id', String(req.params.id)).maybeSingle();
+    if (error) throw error;
+    // Only the recipient may answer; to anyone else the request does not exist.
+    if (!r || r.recipient_id !== req.user.id) return res.status(404).json({ error: 'Request not found' });
+    const gate = await contactConversationGate(r.connection_id, req.user.id);
+    if (gate.error) return res.status(gate.status).json({ error: gate.error });
+    // Same answer as "no such request": a row whose participants are not this conversation's members.
+    if (!contactRequestMatchesConversation(r, gate.conn)) return res.status(404).json({ error: 'Request not found' });
+    if (r.status !== 'pending') return res.status(409).json({ error: 'This request was already answered' });
+
+    const open = { phone: r.want_phone && !r.granted_phone, email: r.want_email && !r.granted_email };
+    const updates = { responded_at: new Date().toISOString() };
+    if (action === 'approve') {
+      let chosen = { ...open };
+      if (req.body.fields !== undefined) {
+        const f = parseContactFields(req.body.fields);
+        if (!f) return res.status(400).json({ error: 'Choose phone and/or email to share' });
+        if ((f.phone && !open.phone) || (f.email && !open.email)) return res.status(400).json({ error: 'That detail was not requested' });
+        chosen = f;
+      }
+      const mine = await getContactSettings(req.user.id);
+      if (chosen.phone && !contactValue(mine, 'phone')) return res.status(400).json({ error: 'Add your phone number in Contact Sharing settings first', missing: 'phone' });
+      if (chosen.email && !contactValue(mine, 'email')) return res.status(400).json({ error: 'Add your contact email in Contact Sharing settings first', missing: 'email' });
+      if (chosen.phone) updates.granted_phone = true;
+      if (chosen.email) updates.granted_email = true;
+      updates.status = 'approved';
+    } else {
+      updates.status = 'declined';
+    }
+    // Conditional on still pending: of two concurrent answers exactly one applies.
+    const { data: done, error: updErr } = await supabase.from('contact_requests')
+      .update(updates).eq('id', r.id).eq('status', 'pending').select();
+    if (updErr) throw updErr;
+    if (!done || done.length === 0) return res.status(409).json({ error: 'This request was already answered' });
+
+    if (action === 'approve') {
+      const { data: me } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
+      notifyContactEvent(r.requester_id, r.connection_id, `📇 ${me?.name || 'Your match'}`, 'Shared their contact details with you.', 'View them');
+    }
+    res.json(contactRequestView(done[0], req.user.id, null));
+  } catch (e) {
+    console.error('Contact request respond error:', e);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -6411,10 +7431,12 @@ app.get('/api/profiles/:id', auth, profileViewLimiter, async (req, res) => {
     // always view your own. user.id comes from the database, so it is safe in the filter.
     if (user.id !== req.user.id && await isBlockedEitherWay(req.user.id, user.id)) return res.status(404).json({ error: 'Not found' });
 
-    const [{ data: worksData }, { data: userConns }, { data: reviews }] = await Promise.all([
+    const [{ data: worksData }, { data: userConns }, { data: reviews }, { data: connectedRows }] = await Promise.all([
       supabase.from('works').select('*').eq('user_id', user.id),
       supabase.from('connections').select('user1,user2,active,expires_at').or(`user1.eq.${user.id},user2.eq.${user.id}`),
       supabase.from('user_reviews').select('rating,tags').eq('reviewed_id', user.id),
+      // Only which kinds are connected; the details behind them are never public. A failed lookup shows no labels.
+      ANY_CONNECT_ON ? supabase.from('connected_accounts').select('provider, email, show_domain').eq('user_id', user.id) : { data: null },
     ]);
 
     // A23: connections_count and mutual_count used to count EVERY row in `connections`, including a
@@ -6434,6 +7456,10 @@ app.get('/api/profiles/:id', auth, profileViewLimiter, async (req, res) => {
     const liveUserConns = (userConns || []).filter(isLiveConn);
     u.connections_count = liveUserConns.length;
     u.review_summary   = buildReviewSummary(reviews || []);
+    u.connected_accounts = (connectedRows || []).map(r => r.provider);
+    // The part after the @, and only if the member chose to show it.
+    const workRow = (connectedRows || []).find(r => r.provider === 'work_email' && r.show_domain === true);
+    u.work_email_domain = workRow?.email ? workRow.email.split('@').pop() : null;
 
     // Viewer-relative fields — is_connected, mutual_count, my_review. The viewer is req.user, which auth()
     // set from the Authorization header (mobile) OR the byn_token cookie (web, which sends no header). This
@@ -7953,6 +8979,9 @@ app.post('/api/block', auth, async (req, res) => {
     if (conn) {
       const { error: msgDelErr } = await supabase.from('messages').delete().eq('connection_id', conn.id);
       if (msgDelErr) throw msgDelErr;
+      // Contact-sharing grants live on the conversation: with it gone, nothing stays disclosed.
+      const { error: crDelErr } = await supabase.from('contact_requests').delete().eq('connection_id', conn.id);
+      if (crDelErr) throw crDelErr;
       const { error: connDelErr } = await supabase.from('connections').delete().eq('id', conn.id);
       if (connDelErr) throw connDelErr;
     }
@@ -8189,6 +9218,8 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     const { error: adminDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (adminDelErr) { console.error('Admin delete error:', adminDelErr); return res.status(500).json({ error: 'Failed to delete user' }); }
     authCacheInvalidate(id); // deleted_at just changed
+    await deleteContactSharingData(id); // AFTER deleted_at is set - see the race note on the helper
+    await deleteConnectedAccounts(id);
     if (!(await auditAdminAction(res, req.user.id, 'delete_user', id))) return;
     res.json({ ok: true });
   } catch(e) {
@@ -9371,7 +10402,12 @@ app.get('/api/onboarding/stage', auth, async (req, res) => {
       if (!fresh) return res.status(404).json({ error: 'Not found' });
       user = fresh;
     }
-    res.json({ stage: user.onboarding_stage || 'acquisition' });
+    const stage = user.onboarding_stage || 'acquisition';
+    if (!JOIN_PROOF_ON || stage === 'complete') return res.json({ stage });
+    const proof = await hasConnection(user.id);
+    if (proof.error) return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.' });
+    // proof_required: the rule is on. proof_missing: this member still has to connect something.
+    res.json({ stage, proof_required: true, proof_missing: !proof.yes });
   } catch(e) {
     console.error('Onboarding stage error:', e);
     res.status(500).json({ error: 'Internal server error' });
@@ -9519,6 +10555,12 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     if (!user.email_verified) return res.status(403).json({ error: 'Verify your email first', code: 'EMAIL_NOT_VERIFIED' });
     const stage = user.onboarding_stage || 'acquisition';
     if (stage !== 'profile') return res.status(409).json({ error: 'Wrong onboarding stage', stage });
+    // The joining rule. The message names the site because the mobile apps have no screen for this step.
+    if (JOIN_PROOF_ON) {
+      const proof = await hasConnection(user.id);
+      if (proof.error) return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.' });
+      if (!proof.yes) return res.status(403).json({ error: 'To join BYN, connect LinkedIn, GitHub or a work email at buildyournetwork.online first.', code: 'JOIN_PROOF_REQUIRED' });
+    }
 
     const { headline, bio, profession, industry, experience_level, location, interests, working_on, skills, education, work, social_links } = req.body;
 
@@ -9594,11 +10636,21 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     if (qualifies) {
       userUpdates.onboarding_stage = 'complete';
       userUpdates.onboarding_completed_at = new Date().toISOString();
+      if (JOIN_PROOF_ON) userUpdates.joined_with_proof = true; // from here on they must keep one
     }
 
     const { error: updateErr } = await supabase.from('users')
       .update(userUpdates).eq('id', user.id);
     if (updateErr) throw new Error(updateErr.message);
+    if (qualifies && JOIN_PROOF_ON) {
+      // Disconnected between the check above and joining: they haven't joined after all.
+      const still = await hasConnection(user.id);
+      if (still.yes === false) {
+        const { error: undoErr } = await supabase.from('users').update({ onboarding_stage: 'profile', onboarding_completed_at: null, joined_with_proof: false }).eq('id', user.id);
+        if (undoErr) throw new Error(undoErr.message);
+        return res.status(403).json({ error: 'Connect LinkedIn, GitHub or a work email first.', code: 'JOIN_PROOF_REQUIRED' });
+      }
+    }
 
     // Education entries
     if (Array.isArray(education) && education.length) {
@@ -11177,6 +12229,8 @@ app.listen(PORT, () => {
           continue;
         }
         authCacheInvalidate(id); // deleted_at just changed
+        await deleteContactSharingData(id); // AFTER deleted_at is set - see the race note on the helper
+        await deleteConnectedAccounts(id);
         deleted++;
         console.log(`[Retention] Deleted inactive account ${id}`);
       }
@@ -11195,6 +12249,18 @@ app.listen(PORT, () => {
   // early when one of its own queries fails.
   runWhyNowDaily();
   setInterval(runWhyNowDaily, 24 * 60 * 60 * 1000);
+
+  // Contact-sharing reconciliation: retries any contact-data cleanup owed by a deleted account until it
+  // succeeds (see reconcileContactSharing). Run at start, then hourly; CONTACT_RECONCILE_INTERVAL_MS overrides.
+  const contactReconcileMs = Math.max(1000, Number(process.env.CONTACT_RECONCILE_INTERVAL_MS) || 60 * 60 * 1000);
+  const runContactReconcile = () => reconcileContactSharing().catch(e => console.error('[ContactReconcile] Sweep error:', e.message));
+  runContactReconcile();
+  setInterval(runContactReconcile, contactReconcileMs);
+  if (ANY_CONNECT_ON) {
+    const runConnectedReconcile = () => reconcileConnectedAccounts().catch(e => console.error('[connected] Sweep error:', e.message));
+    runConnectedReconcile();
+    setInterval(runConnectedReconcile, contactReconcileMs);
+  }
 
   // Conversation nudge: run daily
   sendConversationNudges();

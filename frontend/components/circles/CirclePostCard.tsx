@@ -62,12 +62,9 @@ export default function CirclePostCard({ post, onDelete, onEdit }: Props) {
   const router = useRouter();
   const toast = useToast();
   const { author, text, tags, structured_meta, links, created_at } = post;
-  if (!author) return null;
 
-  const photo = author.photos?.[0];
-  const isOwn = user?.id === post.user_id;
-  const canEdit = isOwn && (Date.now() - new Date(created_at).getTime()) < 30 * 60 * 1000;
-
+  // All hooks first: an early `return null` before them changes the hook order between renders.
+  const [mountedAt] = useState(() => Date.now()); // impure, so read once outside render
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(text);
   const [saving, setSaving] = useState(false);
@@ -75,6 +72,11 @@ export default function CirclePostCard({ post, onDelete, onEdit }: Props) {
   const [liked, setLiked] = useState(post.liked_by_me);
   const [likeCount, setLikeCount] = useState(post.like_count);
   const [liking, setLiking] = useState(false);
+
+  const photo = author?.photos?.[0];
+  const isOwn = user?.id === post.user_id;
+  // 30-minute edit window, measured at mount (the server enforces the real limit).
+  const canEdit = isOwn && (mountedAt - new Date(created_at).getTime()) < 30 * 60 * 1000;
 
   const editWords = wordCount(editText);
 
@@ -133,6 +135,8 @@ export default function CirclePostCard({ post, onDelete, onEdit }: Props) {
     setIsEditing(false);
     setEditText(text);
   }
+
+  if (!author) return null;
 
   return (
     <div className="circle-post">

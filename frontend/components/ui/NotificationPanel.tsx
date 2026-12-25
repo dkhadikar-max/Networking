@@ -42,7 +42,15 @@ export default function NotificationPanel({ onClose, onAllRead }: Props) {
       .finally(() => setLoading(false));
   }
 
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Initial load: state already starts as loading / no error, so only the async results set state.
+  useEffect(() => {
+    let cancelled = false;
+    apiGet<{ notifications: CircleNotification[] }>('/api/notifications')
+      .then(d => { if (!cancelled) setNotifs(d.notifications ?? []); })
+      .catch(() => { if (!cancelled) setError(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   // Bug 8 fix: toast on markAllRead failure
   async function markAllRead() {

@@ -7,6 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import LinkedInButton from '@/components/auth/LinkedInButton';
+import { connectMessage } from '@/lib/connect';
 import NetworkBackground from '@/components/NetworkBackground';
 import { safeNext, withNext } from '@/lib/authRedirect';
 
@@ -17,7 +19,8 @@ function LoginInner() {
   const next = searchParams.get('next');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  // ?linkedin=<code>: LinkedIn sent them back here without signing them in.
+  const [error, setError] = useState(() => connectMessage('linkedin', searchParams.get('linkedin')));
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -112,6 +115,7 @@ function LoginInner() {
           </div>
         )}
 
+        <LinkedInButton mode="login" next={next} onError={setError} />
         <GoogleSignInButton mode="login" next={next} onError={setError} withDivider />
 
         <form onSubmit={handleSubmit} noValidate>

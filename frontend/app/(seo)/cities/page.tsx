@@ -31,7 +31,7 @@ const faqs = [
   },
   {
     q: 'How does location-based networking work on BYN?',
-    a: 'BYN uses GPS to show professionals within your chosen radius. You can discover people within 10 km for hyper-local co-founder meetings, or 200 km+ for broader regional connections. Premium users unlock tighter distance filters.',
+    a: 'BYN uses GPS to show professionals within your chosen radius. You can discover people within 10 km for local co-founder meetings, or 200 km and more for wider regional connections. Premium members get tighter distance filters.',
   },
 ];
 
@@ -103,15 +103,15 @@ export default function CitiesHubPage() {
           <h2 className="text-xl font-bold text-[var(--text)]">Why network by city on BYN?</h2>
           <ul className="space-y-3">
             {[
-              { icon: '📍', text: 'GPS-based matching — find professionals within 10–200 km for in-person meetings' },
-              { icon: '🎯', text: 'Intent-first discovery — see people actively looking for co-founders, clients, mentors, or collaborators' },
-              { icon: '🤝', text: 'Mutual interest model — messaging only opens when both sides express interest' },
-              { icon: '🆓', text: 'Free to join — start discovering local professionals at no cost' },
-              { icon: '🌐', text: 'Go national — switch to Nationwide or Worldwide when your city isn\'t enough' },
-            ].map(item => (
-              <li key={item.icon} className="flex items-start gap-3">
-                <span className="text-xl shrink-0">{item.icon}</span>
-                <span className="text-[var(--sub)] text-sm">{item.text}</span>
+              'Location search: find professionals within 10 to 200 km for in-person meetings.',
+              'See people who are looking for co-founders, clients, mentors or collaborators.',
+              'Messaging opens only when both sides are interested.',
+              'Free to join.',
+              'Switch to Nationwide or Worldwide when your city is not enough.',
+            ].map(text => (
+              <li key={text} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" aria-hidden="true" />
+                <span className="text-[var(--sub)] text-sm">{text}</span>
               </li>
             ))}
           </ul>

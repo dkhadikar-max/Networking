@@ -5,7 +5,7 @@ import { webPageSchema } from '@/lib/seo/schema';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Professional Networking by Role in India',
-  description: 'Whether you are a founder, engineer, designer, investor, or freelancer — Build Your Network connects you with the right professionals based on what you are actively looking for. Intent-based matching, free to join.',
+  description: 'Founders, engineers, designers, investors and freelancers use Build Your Network to meet people based on what they are looking for. Free to join.',
   canonical: '/roles',
   keywords: [
     'professional networking by role India',
@@ -106,22 +106,22 @@ export default function RolesHubPage() {
           <h2 className="text-xl font-bold text-[var(--text)]">Why Build Your Network for professionals?</h2>
           <ul className="space-y-3">
             {[
-              { icon: '🎯', text: 'Intent-based matching — every person you see has declared what they are looking for' },
-              { icon: '🚫', text: 'No recruiter spam — BYN is not a job board, it\'s a professional connection platform' },
-              { icon: '🤝', text: 'Mutual interest model — conversations start only when both sides are interested' },
-              { icon: '📍', text: 'Local + nationwide — find professionals nearby or across India' },
-              { icon: '🆓', text: 'Free to join — 30 daily connection requests at no cost' },
-            ].map(item => (
-              <li key={item.icon} className="flex items-start gap-3">
-                <span className="text-xl shrink-0">{item.icon}</span>
-                <span className="text-[var(--sub)] text-sm">{item.text}</span>
+              'Every person you see has said what they are looking for.',
+              'BYN is not a job board, so there is no recruiter spam.',
+              'Conversations start only when both sides are interested.',
+              'Find professionals nearby or across India.',
+              'Free to join, with 30 daily connection requests.',
+            ].map(text => (
+              <li key={text} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" aria-hidden="true" />
+                <span className="text-[var(--sub)] text-sm">{text}</span>
               </li>
             ))}
           </ul>
         </section>
 
         <section className="rounded-2xl bg-[var(--primary)] p-8 text-center text-white space-y-4 max-w-3xl">
-          <h2 className="text-2xl font-bold">Join India's professional network</h2>
+          <h2 className="text-2xl font-bold">Join India&apos;s professional network</h2>
           <p className="text-teal-100 text-sm">Free to join. No app download needed. Works in your browser.</p>
           <a
             href={`${APP_URL}/signup`}

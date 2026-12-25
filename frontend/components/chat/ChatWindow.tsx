@@ -13,8 +13,11 @@ import { formatIntent } from '@/lib/intent';
 import { getReplySuggestions } from '@/lib/replySuggestions';
 import { countWhyNow, takePendingDraft, useWhyNow } from '@/lib/whyNow';
 import { OutcomePrompt, WhyNowBar } from '@/components/why-now/WhyNow';
-import type { Connection, Message } from '@/lib/types';
+import type { Connection, ContactField, ContactRequest, Message } from '@/lib/types';
+import { ContactRequestCard, ContactRequestSheet } from '@/components/chat/ContactSharing';
 import {
+  IconPhone,
+  IconMail,
   IconBack,
   IconVerified,
   IconIntent,
@@ -34,19 +37,19 @@ type Props = {
 // -- 1-Click Builder Icebreaker Suggestions ----------------------------------
 const ICEBREAKER_TEMPLATES = [
   {
-    label: '📅 15-min Intro Call',
+    label: '15-min intro call',
     text: 'Hey! Would you be open to a quick 15-minute intro call sometime this week?',
   },
   {
-    label: '🚀 Tech Stack Details',
+    label: 'Tech stack',
     text: 'I would love to learn more about the tech stack and architecture you are building with.',
   },
   {
-    label: '🤝 Co-Founder Fit',
+    label: 'Working together',
     text: 'I saw our skills and intents are aligned. Would love to explore collaboration possibilities!',
   },
   {
-    label: '📁 Prototype & Pitch',
+    label: 'Prototype or deck',
     text: 'Do you have a prototype link, GitHub repo, or deck you can share?',
   },
 ];
@@ -99,6 +102,8 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showPriority, setShowPriority] = useState(false);
+  const [contactRequests, setContactRequests] = useState<ContactRequest[]>([]);
+  const [contactSheet, setContactSheet] = useState<ContactField | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -109,11 +114,23 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
     connectionId, userId: user?.id, enabled: loadedThis && !!user?.why_now_enabled, matchedAt: connection?.connection?.created_at,
   });
 
-  const fetchMessages = useCallback(async () => {
+  // Both fetches stay silent on failure but report it (false) so the poll can back off.
+  const fetchMessages = useCallback(async (): Promise<boolean> => {
     try {
       const data = await apiGet<Message[]>(`/api/messages/${connectionId}`);
       setMessages(Array.isArray(data) ? data : []);
-    } catch { /* silent background poll */ }
+      return true;
+    } catch { return false; /* silent background poll */ }
+  }, [connectionId]);
+
+  // Contact requests ride the same poll as messages; a failure here never
+  // affects the conversation itself (e.g. an expired connection answers 400).
+  const fetchContactRequests = useCallback(async (): Promise<boolean> => {
+    try {
+      const data = await apiGet<ContactRequest[]>(`/api/contact-requests/${connectionId}`);
+      setContactRequests(Array.isArray(data) ? data : []);
+      return true;
+    } catch { return false; /* silent background poll */ }
   }, [connectionId]);
 
   useEffect(() => {
@@ -130,6 +147,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
         // "Start with this" on the match screen: an editable draft, never sent for them.
         const draft = takePendingDraft(connectionId);
         if (draft) { setText(draft); setWhyNowOpen(false); }
+        fetchContactRequests();
       } catch {
         toast('Failed to load conversation', 'error');
       } finally {
@@ -137,7 +155,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
       }
     }
     init();
-  }, [connectionId, toast]);
+  }, [connectionId, toast, fetchContactRequests]);
 
   useEffect(() => {
     let cancelled = false;
@@ -147,8 +165,10 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
     async function tick() {
       if (cancelled) return;
       if (!document.hidden) {
-        try { await fetchMessages(); errors = 0; }
-        catch { errors = Math.min(errors + 1, 5); }
+        // Backoff follows the messages fetch only: the contact-requests endpoint can fail
+        // for reasons that leave the conversation fine (e.g. an expired connection answers 400).
+        const [messagesOk] = await Promise.all([fetchMessages(), fetchContactRequests()]);
+        errors = messagesOk ? 0 : Math.min(errors + 1, 5);
       }
       if (!cancelled) {
         const delay = document.hidden ? 30_000 : Math.min(4000 * 2 ** errors, 32_000);
@@ -170,11 +190,11 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
       if (pollRef.current) clearTimeout(pollRef.current as unknown as ReturnType<typeof setTimeout>);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [fetchMessages]);
+  }, [fetchMessages, fetchContactRequests]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+  }, [messages.length, contactRequests.length]);
 
   async function sendMessage(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -240,6 +260,19 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
     return getReplySuggestions(messages, user, connection.user, connection.icebreakers ?? [], ICEBREAKER_TEMPLATES);
   }, [messages, user, connection]);
 
+  // Contact-request cards sit in the timeline at the time they were made:
+  // slot i = cards shown just before message i (slot messages.length = after the last one).
+  const contactSlots = useMemo(() => {
+    const slots = new Map<number, ContactRequest[]>();
+    for (const r of contactRequests) {
+      const t = new Date(r.created_at).getTime();
+      let i = groupedMessages.findIndex(m => new Date(m.created_at).getTime() > t);
+      if (i === -1) i = groupedMessages.length;
+      slots.set(i, [...(slots.get(i) ?? []), r]);
+    }
+    return slots;
+  }, [contactRequests, groupedMessages]);
+
   if (loading) {
     return (
       <div role="status" aria-live="polite" className="flex-1 flex flex-col items-center justify-center p-8 bg-slate-50/50">
@@ -252,9 +285,6 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
   if (!connection || !connection.user) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 text-slate-400">
-        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-xl mb-2 shadow-xs">
-          🔒
-        </div>
         <h3 className="font-bold text-sm text-slate-700 mb-1">Conversation Not Found</h3>
         <p className="text-xs max-w-xs">This connection may have expired or been removed.</p>
         {onBack && (
@@ -332,8 +362,26 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
           </button>
         </div>
 
-        {/* Right Actions: Expiry & Priority Badge & Options */}
+        {/* Right Actions: Contact sharing, Expiry & Priority Badge & Options */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setContactSheet('phone')}
+            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-[#157A6E] hover:bg-slate-50 active:scale-90 transition-all cursor-pointer rounded-full"
+            title="Request phone number"
+            aria-label="Request phone number"
+          >
+            <IconPhone size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setContactSheet('email')}
+            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-[#157A6E] hover:bg-slate-50 active:scale-90 transition-all cursor-pointer rounded-full"
+            title="Request email address"
+            aria-label="Request email address"
+          >
+            <IconMail size={18} />
+          </button>
           <div className="flex flex-col items-end justify-center shrink-0">
             <button
               type="button"
@@ -376,6 +424,16 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
         />
       )}
       {whyNow.askOutcome && <OutcomePrompt onAnswer={whyNow.answerOutcome} />}
+      {contactSheet && (
+        <ContactRequestSheet
+          key={contactSheet}
+          initial={contactSheet}
+          connectionId={connectionId}
+          otherName={other.name}
+          onClose={() => setContactSheet(null)}
+          onSent={fetchContactRequests}
+        />
+      )}
 
       {/* -- MESSAGE CANVAS (LinkedIn-style clean white canvas & inner column) -- */}
       <div className="flex-1 overflow-y-auto bg-white text-left no-scrollbar">
@@ -391,7 +449,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
           {messages.length === 0 && whyNow.settled && !whyNow.insight && (
             <div className="max-w-lg mx-auto py-6 text-center">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
-                💡 1-Click Builder Icebreakers
+                Ways to start the conversation
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {/* Prefer server-generated personalized icebreakers (deterministic
@@ -421,12 +479,15 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
 
           {/* Message Stream */}
           <div className="space-y-1.5">
-            {groupedMessages.map((msg) => {
+            {groupedMessages.map((msg, index) => {
               const { id, text: msgText, created_at, isMe, isLastInGroup } = msg;
 
               return (
+                <div key={id}>
+                {contactSlots.get(index)?.map(r => (
+                  <ContactRequestCard key={r.id} request={r} otherName={other.name} onChanged={fetchContactRequests} />
+                ))}
                 <div
-                  key={id}
                   className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
                   {/* Other party avatar beside last message of group */}
@@ -468,8 +529,12 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
                     </div>
                   </div>
                 </div>
+                </div>
               );
             })}
+            {contactSlots.get(groupedMessages.length)?.map(r => (
+              <ContactRequestCard key={r.id} request={r} otherName={other.name} onChanged={fetchContactRequests} />
+            ))}
           </div>
           <div ref={bottomRef} />
         </div>

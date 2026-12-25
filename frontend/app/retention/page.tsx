@@ -93,7 +93,7 @@ export default function RetentionPage() {
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm text-[var(--text-secondary)]">
-              Hi, {profile?.name?.split(' ')[0] ?? 'there'} 👋
+              Hi, {profile?.name?.split(' ')[0] ?? 'there'}
             </span>
             <Link
               href="/discover"

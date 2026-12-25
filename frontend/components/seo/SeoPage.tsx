@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import CookieSettingsLink from '@/components/ui/CookieSettingsLink';
 
 interface Faq { q: string; a: string }
@@ -41,10 +42,10 @@ export default function SeoPage({ headline, subheadline, body, tags, faqs, cta, 
         borderBottom: '1px solid rgba(253,232,215,0.6)',
       }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <a href="/" style={{ fontWeight: 800, fontSize: 18, color: C.primary, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Link href="/" style={{ fontWeight: 800, fontSize: 18, color: C.primary, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <img src="/assets/logo.png" alt="Build Your Network" width={26} height={26} style={{ borderRadius: 6 }} />
             Build Your Network
-          </a>
+          </Link>
           <a href="/signup" style={{
             background: C.primary, color: '#fff', padding: '9px 18px',
             borderRadius: 8, fontWeight: 600, fontSize: 13, textDecoration: 'none',
@@ -59,7 +60,7 @@ export default function SeoPage({ headline, subheadline, body, tags, faqs, cta, 
 
         {/* Breadcrumb */}
         <p style={{ fontSize: 13, color: C.textMuted, marginBottom: 32 }}>
-          <a href="/" style={{ color: C.primary, textDecoration: 'none' }}>Home</a>
+          <Link href="/" style={{ color: C.primary, textDecoration: 'none' }}>Home</Link>
           {breadcrumb.map(b => (
             <span key={b.href}> › <a href={b.href} style={{ color: C.primary, textDecoration: 'none' }}>{b.label}</a></span>
           ))}
@@ -123,21 +124,20 @@ export default function SeoPage({ headline, subheadline, body, tags, faqs, cta, 
             Why Build Your Network?
           </h2>
           <p style={{ fontSize: 16, color: C.textSec, marginBottom: 32 }}>
-            Purpose-built for founders, operators, and creators in India.
+            Built for founders, operators and creators in India.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 16 }}>
             {[
-              { icon: '🎯', title: 'Intent-based matching', desc: 'Connect only with people actively seeking what you offer — both sides declare goals upfront.' },
-              { icon: '📍', title: 'GPS discovery', desc: 'Find co-founders, mentors, and investors within 10 km, 50 km, or 200 km of your city.' },
-              { icon: '🤝', title: 'Context-first connections', desc: 'No cold messages. Both parties see each other\'s intent before the first connection request.' },
-              { icon: '🆓', title: 'Free to join', desc: '30 daily connections, direct messaging, and discovery — no subscription required.' },
-              { icon: '⚡', title: 'No install needed', desc: 'Works in your mobile browser. No app download, no setup. Start networking in seconds.' },
+              { title: 'Matching by intent', desc: 'Both sides say what they are looking for, so you see people who want what you offer.' },
+              { title: 'Location search', desc: 'Find co-founders, mentors and investors within 10 km, 50 km or 200 km of your city.' },
+              { title: 'Intent shown up front', desc: 'You see why someone is here before you send a connection request.' },
+              { title: 'Free to join', desc: '30 daily connections, direct messaging and discovery, with no subscription.' },
+              { title: 'No install', desc: 'Works in your mobile browser. No app download.' },
             ].map(item => (
-              <div key={item.icon} style={{
+              <div key={item.title} style={{
                 background: C.card, border: `1px solid ${C.bgSecondary}`,
                 borderRadius: 16, padding: 22,
               }}>
-                <div style={{ fontSize: 26, marginBottom: 10 }}>{item.icon}</div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>{item.title}</h3>
                 <p style={{ fontSize: 13, color: C.textSec, lineHeight: 1.55 }}>{item.desc}</p>
               </div>

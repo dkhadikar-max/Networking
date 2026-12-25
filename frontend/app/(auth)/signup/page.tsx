@@ -8,6 +8,8 @@ import NetworkBackground from '@/components/NetworkBackground';
 import { safeNext, withNext } from '@/lib/authRedirect';
 import { track } from '@/lib/analytics';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import LinkedInButton from '@/components/auth/LinkedInButton';
+import { connectMessage } from '@/lib/connect';
 
 const MAGIC_LINK_COOLDOWN_S = 60;
 
@@ -38,6 +40,9 @@ function SignupInner() {
   const refCode = searchParams.get('ref');
   // Arrived from "Sign in with Google" on /login with no account yet.
   const fromGoogle = searchParams.get('google') === '1';
+  // Back from LinkedIn: 'no_account' = tried to sign in without an account yet; anything else is a problem to show.
+  const linkedInCode = searchParams.get('linkedin');
+  const fromLinkedIn = linkedInCode === 'no_account';
 
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -55,7 +60,7 @@ function SignupInner() {
   const [magicEmail, setMagicEmail] = useState('');
   const [magicSubmitting, setMagicSubmitting] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
-  const [magicError, setMagicError] = useState('');
+  const [magicError, setMagicError] = useState(fromLinkedIn ? '' : connectMessage('linkedin', linkedInCode));
   const [magicCooldown, setMagicCooldown] = useState(0);
   const magicCooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -271,13 +276,23 @@ function SignupInner() {
                 {magicError}
               </div>
             )}
-            {fromGoogle && !magicError && (
+            {(fromGoogle || fromLinkedIn) && !magicError && (
               <div style={{ background: 'rgba(21,122,110,.07)', border: '1.5px solid rgba(21,122,110,.2)', borderRadius: 12, padding: '12px 14px', marginBottom: 14, fontSize: 13, color: '#157A6E', lineHeight: 1.5 }}>
-                No account yet for that Google address. Tick both boxes below, then continue with Google to create one.
+                {fromLinkedIn
+                  ? 'No account yet for that LinkedIn account. Tick both boxes below, then continue with LinkedIn to create one.'
+                  : 'No account yet for that Google address. Tick both boxes below, then continue with Google to create one.'}
               </div>
             )}
             {consentCheckboxes}
             <div style={{ marginTop: 6 }}>
+              <LinkedInButton
+                mode="signup"
+                consentGiven={ageConfirmed && termsAccepted}
+                onConsentMissing={() => setMagicError(!ageConfirmed ? 'Please confirm you are 18 or older.' : 'Please accept the Terms and Privacy Policy.')}
+                refCode={refCode}
+                next={next}
+                onError={setMagicError}
+              />
               <GoogleSignInButton
                 mode="signup"
                 consentGiven={ageConfirmed && termsAccepted}

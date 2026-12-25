@@ -6,6 +6,7 @@ import { apiGet } from '@/lib/api';
 import ChatWindow from '@/components/chat/ChatWindow';
 import ConversationList from '@/components/chat/ConversationList';
 import PriorityMessageModal from '@/components/ui/PriorityMessageModal';
+import { IconPriority } from '@/components/ui/BynIcons';
 import type { Connection } from '@/lib/types';
 
 export default function ChatDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,7 +39,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ id: strin
             title="Priority messages"
             aria-label="Priority messages"
           >
-            ⚡
+            <IconPriority size={18} />
           </button>
         </div>
 

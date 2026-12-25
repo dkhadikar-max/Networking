@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { SAMPLE_USER } from './samples';
 import { formatIntent } from '@/lib/intent';
 import ProfileView from '@/components/profile/ProfileView';
+import { IconPriority, IconTrust, IconIntent, IconInsight } from '@/components/ui/BynIcons';
 
 
 /**
@@ -18,7 +19,10 @@ import ProfileView from '@/components/profile/ProfileView';
  * "View Full Profile" transitions to the unconstrained editorial document.
  */
 export default function DiscoverySummaryCard() {
-  const u = SAMPLE_USER as any;
+  const u: {
+    name?: string; photos?: string[]; headline?: string; location?: string; intent?: string;
+    working_on?: string; currently_exploring?: string; skills?: string[]; verified?: boolean; profile_score?: number;
+  } = SAMPLE_USER;
   const name: string        = u.name                ?? '';
   const photos: string[]    = u.photos              ?? [];
   const headline: string    = u.headline            ?? '';
@@ -35,11 +39,8 @@ export default function DiscoverySummaryCard() {
   const [imgErr, setImgErr]             = useState(false);
   const [connected, setConnected]       = useState(false);
   const [showFullProfile, setShowFullProfile] = useState(false);
-  const [mounted, setMounted]           = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // false on the server render, true once hydrated on the client (portal target is document.body).
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   const hasPhoto = photos.length > 0 && !imgErr;
 
@@ -88,7 +89,8 @@ export default function DiscoverySummaryCard() {
           background: 'rgba(255,243,238,0.96)', backdropFilter: 'blur(8px)',
           border: '1px solid rgba(230,100,0,0.28)', borderRadius: 8,
           padding: '4px 10px', fontSize: 11, fontWeight: 700, color: '#C2410C',
-        }}>⚡ Priority</div>
+          display: 'inline-flex', alignItems: 'center', gap: 4,
+        }}><IconPriority size={12} /> Priority</div>
 
         {/* Identity pinned to photo bottom — seamless into content below */}
         <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '0 18px 16px' }}>
@@ -125,11 +127,11 @@ export default function DiscoverySummaryCard() {
             </span>
           )}
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: '#157A6E', background: '#F0FDF9', border: '1px solid rgba(21,122,110,0.2)', padding: '2px 8px', borderRadius: 5 }}>
-            🛡️ Trust {profileScore}
+            <IconTrust size={12} /> Trust {profileScore}
           </span>
           {intentLabel && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 700, color: '#C2410C', background: '#FFF7ED', border: '1px solid rgba(194,65,12,0.2)', padding: '2px 8px', borderRadius: 5 }}>
-              🎯 {intentLabel}
+              <IconIntent size={12} /> {intentLabel}
             </span>
           )}
         </div>
@@ -140,8 +142,8 @@ export default function DiscoverySummaryCard() {
           border: '1px solid rgba(21,122,110,0.16)',
           borderRadius: 10, padding: '10px 12px', marginBottom: 12,
         }}>
-          <p style={{ fontSize: 10, fontWeight: 800, color: '#157A6E', textTransform: 'uppercase', letterSpacing: '0.7px', margin: '0 0 4px' }}>
-            💡 Direct Match
+          <p style={{ fontSize: 10, fontWeight: 800, color: '#157A6E', textTransform: 'uppercase', letterSpacing: '0.7px', margin: '0 0 4px', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <IconInsight size={12} /> Direct Match
           </p>
           <p style={{ fontSize: 12, color: '#1E293B', lineHeight: 1.55, margin: 0 }}>
             You&apos;re both building in SaaS. Deep is specifically looking for someone technical to take ownership of product and engineering at Revisit.

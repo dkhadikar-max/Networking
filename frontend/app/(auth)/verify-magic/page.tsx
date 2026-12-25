@@ -110,7 +110,11 @@ function VerifyMagicInner() {
   }, [router, setUser, next]);
 
   useEffect(() => {
-    if (token) verifyLink(token);
+    if (!token) return;
+    // Deferred to a timer so no state is set synchronously in the effect body; the cleanup also keeps
+    // the single-use token from being verified twice when React re-runs effects in development.
+    const t = setTimeout(() => { verifyLink(token); }, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

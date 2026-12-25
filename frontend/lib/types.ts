@@ -40,6 +40,10 @@ export type User = {
   review_summary?: { count: number; avg_rating: number; top_tags: { tag: string; count: number }[] };
   mutual_count?: number;
   is_connected?: boolean;
+  // What they connected. Not an identity check: never show it as "verified".
+  connected_accounts?: ('linkedin' | 'github' | 'work_email')[];
+  // Only when they chose to show it.
+  work_email_domain?: string | null;
   // Why Now. Only on the signed-in member's own row; other members see these
   // only through the match insight. `why_now_enabled` mirrors the server flag.
   why_now_enabled?: boolean;
@@ -105,6 +109,35 @@ export type Message = {
   from: string;
   created_at: string;
   connection_id: string;
+};
+
+// Contact sharing (server.js "CONTACT SHARING"). `shared` is present only on
+// the caller's own (outgoing) requests and only for granted fields; a granted
+// field whose value the sharer has since removed comes back as null.
+export type ContactField = 'phone' | 'email';
+
+export type ContactRequest = {
+  id: string;
+  connection_id: string;
+  direction: 'outgoing' | 'incoming';
+  want_phone: boolean;
+  want_email: boolean;
+  granted_phone: boolean;
+  granted_email: boolean;
+  status: 'pending' | 'approved' | 'declined' | 'auto_shared';
+  created_at: string;
+  responded_at: string | null;
+  shared?: { phone?: string | null; email?: string | null };
+};
+
+export type ContactSharingSettings = {
+  mode: 'ask' | 'auto';
+  auto_share_phone: boolean;
+  auto_share_email: boolean;
+  phone: string | null;
+  phone_verified: boolean;
+  contact_email: string | null;
+  login_email?: string | null;
 };
 
 export type LikedMeResponse = {

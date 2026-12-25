@@ -159,7 +159,7 @@ export default function ConversationList({ connections, activeId, onSelect }: Pr
 
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <p className={`text-sm font-sans truncate min-w-0 ${isUnread ? 'font-medium text-slate-900' : 'text-slate-500'}`}>
-                      {lastMessage?.text ?? 'Say hello! 👋'}
+                      {lastMessage?.text ?? 'Say hello'}
                     </p>
 
                     {/* Unread Badge */}

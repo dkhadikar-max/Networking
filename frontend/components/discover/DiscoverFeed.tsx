@@ -7,7 +7,7 @@ import { apiGet, apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import SwipeCard from './SwipeCard';
+import SwipeCard, { getUncroppedImageUrl } from './SwipeCard';
 import SwipeCardSkeleton from './SwipeCardSkeleton';
 import ContextPanel from './ContextPanel';
 import ProfileInspectOverlay from './ProfileInspectOverlay';
@@ -124,7 +124,7 @@ export default function DiscoverFeed() {
         toast('Add a profile photo to start discovering people', 'info');
       } else if (code === 'TRUST_TOO_LOW') {
         setBlockReason('TRUST_TOO_LOW');
-        toast('Set your networking goal in your profile to unlock Discovery', 'info');
+        toast('Set your networking goal in your profile to start using Discovery', 'info');
       } else {
         if (process.env.NODE_ENV === 'development') {
           setProfiles([SAMPLE_DISCOVER_PROFILE]);
@@ -188,6 +188,17 @@ export default function DiscoverFeed() {
     setProfiles(next);
     if (next.length <= 3 && !exhausted && !loading) load(false);
   }
+
+  // Warm the browser cache with the next two cards' first photo, using the
+  // exact URL SwipeCard will request, so the next card appears with its photo
+  // instead of a blank hero while the image downloads.
+  useEffect(() => {
+    for (const p of profiles.slice(1, 3)) {
+      const u = (p.user ?? p) as { photos?: string[] };
+      const src = getUncroppedImageUrl(u.photos?.[0]);
+      if (src) new window.Image().src = src;
+    }
+  }, [profiles]);
 
   const router = useRouter();
   const current = profiles[0] ?? null;
@@ -258,7 +269,7 @@ export default function DiscoverFeed() {
               <div className="disc-empty-icon disc-empty-icon--action">
                 <IconActionPhoto size={28} />
               </div>
-              <h3>{blockReason === 'NO_PHOTO' ? 'Add a photo to start discovering people' : 'Set your networking goal to unlock Discovery'}</h3>
+              <h3>{blockReason === 'NO_PHOTO' ? 'Add a photo to start discovering people' : 'Set your networking goal to start discovering people'}</h3>
               <p>{blockReason === 'NO_PHOTO'
                 ? "A photo is required so the people you match with know who they're talking to."
                 : 'Discovery uses your goal to find people who match what you\'re looking for.'}</p>
