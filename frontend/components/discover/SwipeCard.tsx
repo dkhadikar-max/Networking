@@ -207,12 +207,14 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
             </div>
           )}
 
-          <div className="absolute top-4 right-5 z-20">
+          {/* Premium perk ("Priority badge" on /upgrade). It used to render on
+              every card, which made the paid badge worthless. */}
+          {user?.premium && <div className="absolute top-4 right-5 z-20">
             <span className="inline-flex items-center text-xs font-bold text-[#E65100] bg-[#FFF0EB]/95 backdrop-blur-md border border-[#FFCCBC] px-2.5 py-1 rounded-lg shadow-xs">
               <IconPriority size={12} className="mr-1" />
               Priority
             </span>
-          </div>
+          </div>}
         </section>
 
         {/* --- IDENTITY — tap opens Quick Peek, not the full profile --- */}

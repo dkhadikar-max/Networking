@@ -114,7 +114,8 @@ export type ContactSharingSettings = {
 export type LikedMeResponse = {
   premium_required?: boolean;
   count?: number;
-  previews?: Partial<User>[];
+  // Free users get a single photo per liker and nothing else (no id, no name).
+  previews?: { photo: string | null }[];
   profiles?: (User & { matchScore?: number })[];
 };
 

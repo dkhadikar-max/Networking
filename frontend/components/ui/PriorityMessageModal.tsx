@@ -2,7 +2,11 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { apiGet, apiPost } from '@/lib/api';
+import { track } from '@/lib/analytics';
+import { goToUpgrade } from '@/lib/upgrade';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { formatDistanceToNow } from 'date-fns';
 import type { PriorityMessagesResponse } from '@/lib/types';
@@ -35,6 +39,8 @@ function SenderAvatar({ name, photo }: { name?: string; photo?: string }) {
 
 export default function PriorityMessageModal({ open, onClose, mode, targetId, targetName }: Props) {
   const toast = useToast();
+  const router = useRouter();
+  const { user } = useAuth();
   const [data, setData] = useState<PriorityMessagesResponse | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -82,6 +88,9 @@ export default function PriorityMessageModal({ open, onClose, mode, targetId, ta
       setSending(false);
     }
   }
+
+  const outOfMessages = open && mode === 'compose' && data?.remaining != null && data.remaining <= 0 && !user?.premium;
+  useEffect(() => { if (outOfMessages) track('paywall_view', { source: 'priority_quota' }); }, [outOfMessages]);
 
   if (!open) return null;
 
@@ -185,6 +194,19 @@ export default function PriorityMessageModal({ open, onClose, mode, targetId, ta
                 </span>
               )}
             </div>
+            {outOfMessages ? (
+              <>
+                <p style={{ fontSize: 13, color: 'var(--text-soft)', margin: 0, lineHeight: 1.5 }}>
+                  You&apos;ve sent all {limit} free priority messages this month. Premium gives you 20 a month.
+                </p>
+                <button
+                  onClick={() => goToUpgrade(router, 'priority_quota')}
+                  style={{ padding: '13px', borderRadius: 12, background: 'linear-gradient(135deg, var(--primary), var(--primary-2))', color: 'white', border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+                >
+                  See Premium
+                </button>
+              </>
+            ) : (
             <button
               onClick={handleSend}
               disabled={!text.trim() || sending || remaining === 0}
@@ -199,6 +221,7 @@ export default function PriorityMessageModal({ open, onClose, mode, targetId, ta
             >
               {sending ? 'Sending…' : remaining === 0 ? 'Monthly quota reached' : '⚡ Send Priority Message'}
             </button>
+            )}
           </div>
         )}
       </div>

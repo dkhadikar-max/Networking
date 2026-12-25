@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
+import { goToUpgrade } from '@/lib/upgrade';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import SwipeCard from './SwipeCard';
@@ -23,9 +24,11 @@ import {
   IconActionPhoto,
   IconAlert,
   IconEmptyDiscover,
+  IconConnections,
 } from '@/components/ui/BynIcons';
 
-type ApiResponse = { profiles: DiscoverProfile[] };
+type ApiResponse = { profiles: DiscoverProfile[]; limited?: boolean; remaining?: number };
+type FetchResult = { profiles: DiscoverProfile[]; exhausted: boolean; remaining: number | null };
 type MatchInfo = { connectionId: string | null; theirPhoto?: string | null; theirName: string };
 
 function getUid(p: DiscoverProfile): string {
@@ -40,29 +43,31 @@ function buildUrl(filters: FilterState, offset: number, intent?: string): string
   if (intent) p.set('intent', intent);
   if (filters.location === 'remote') p.set('remote', 'true');
   if (filters.location === 'worldwide') p.set('worldwide', 'true');
+  if (filters.location === 'nearby' && filters.radius) p.set('radius', String(filters.radius));
   return `/api/discover?${p}`;
 }
 
 // Fetch with multi-intent support: parallel calls per intent, then merge+deduplicate by id
-async function fetchProfiles(filters: FilterState, offset: number): Promise<{ profiles: DiscoverProfile[]; exhausted: boolean }> {
+async function fetchProfiles(filters: FilterState, offset: number): Promise<FetchResult> {
   const intents = filters.intents;
   if (intents.length <= 1) {
     const data = await apiGet<ApiResponse>(buildUrl(filters, offset, intents[0]));
     const profiles = data.profiles ?? [];
-    return { profiles, exhausted: profiles.length < 10 };
+    return { profiles, exhausted: profiles.length < 10, remaining: data.remaining ?? null };
   }
   // 2-3 intents: parallel fetch, merge, deduplicate, re-sort by matchScore
-  const results = await Promise.all(intents.map(intent => apiGet<ApiResponse>(buildUrl(filters, offset, intent)).then(d => d.profiles ?? []).catch(() => [])));
+  const results = await Promise.all(intents.map(intent => apiGet<ApiResponse>(buildUrl(filters, offset, intent)).catch((): ApiResponse => ({ profiles: [] }))));
   const seen = new Set<string>();
   const merged: DiscoverProfile[] = [];
   for (const batch of results) {
-    for (const p of batch) {
+    for (const p of batch.profiles ?? []) {
       const uid = getUid(p);
       if (uid && !seen.has(uid)) { seen.add(uid); merged.push(p); }
     }
   }
   merged.sort((a, b) => ((b.matchScore ?? b.match_score ?? 0) - (a.matchScore ?? a.match_score ?? 0)));
-  return { profiles: merged.slice(0, 20), exhausted: merged.length < 20 };
+  const remaining = results.find(r => r.remaining != null)?.remaining ?? null;
+  return { profiles: merged.slice(0, 20), exhausted: merged.length < 20, remaining };
 }
 
 type DailySignal = { count: number; city: string };
@@ -80,6 +85,10 @@ export default function DiscoverFeed() {
   // genuine fetch failure (network/server), not "you're out of profiles."
   // Never share copy or state with the exhausted-feed empty state below.
   const [fetchError, setFetchError] = useState(false);
+  // Out of today's connects. Not the same as having seen everyone: this used
+  // to fall through to the "You've seen everyone" state below.
+  const [limitReached, setLimitReached] = useState(false);
+  const connectsLeft = useRef<number | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   // Discover -> Quick Peek — never a route change, so closing it returns
   // to exactly the card the user was on. Holds the profile object itself
@@ -107,7 +116,9 @@ export default function DiscoverFeed() {
     try {
       setLoading(true);
       const offset = reset ? 0 : page * 10;
-      const { profiles: incoming, exhausted: done } = await fetchProfiles(filtersRef.current, offset);
+      const { profiles: incoming, exhausted: done, remaining } = await fetchProfiles(filtersRef.current, offset);
+      connectsLeft.current = remaining;
+      setLimitReached(remaining === 0);
       setBlockReason(null);
       setFetchError(false);
       if (done) setExhausted(true);
@@ -165,6 +176,7 @@ export default function DiscoverFeed() {
       const res = await apiPost<{ match?: boolean; connectionId?: string | null }>('/api/connect', { userId: uid });
       track('connect_request', { source: 'discover' });
       if (res.match) track('match', { source: 'discover' });
+      if (connectsLeft.current != null && --connectsLeft.current <= 0) setLimitReached(true);
       if (res.match) {
         const pu = (profile.user ?? profile) as { name?: string; photos?: string[] };
         setMatchInfo({ connectionId: res.connectionId ?? null, theirPhoto: pu.photos?.[0], theirName: pu.name ?? 'Someone' });
@@ -175,6 +187,7 @@ export default function DiscoverFeed() {
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === 'PROFILE_INCOMPLETE' || code === 'TRUST_TOO_LOW') { openFinish(profile); return; }
+      if (code === 'SWIPE_LIMIT') { setLimitReached(true); setProfiles([]); return; }
       toast(e instanceof Error ? e.message : 'Failed to connect', 'error');
     }
   }
@@ -191,6 +204,10 @@ export default function DiscoverFeed() {
 
   const router = useRouter();
   const current = profiles[0] ?? null;
+  const showLimit = limitReached && !loading && !current && !blockReason && !fetchError;
+  const isPremium = !!user?.premium;
+
+  useEffect(() => { if (showLimit && !isPremium) track('paywall_view', { source: 'daily_limit' }); }, [showLimit, isPremium]);
   const filterCount = activeFilterCount(filters);
 
   return (
@@ -246,6 +263,8 @@ export default function DiscoverFeed() {
           current={filters}
           onApply={applyFilters}
           onClose={() => setShowFilters(false)}
+          isPremium={isPremium}
+          onUpgrade={() => goToUpgrade(router, 'radius')}
         />
 
         {/* Card area */}
@@ -285,7 +304,25 @@ export default function DiscoverFeed() {
             </div>
           )}
 
-          {!loading && !current && !blockReason && !fetchError && (
+          {showLimit && (
+            <div className="disc-empty">
+              <div className="disc-empty-icon disc-empty-icon--action">
+                <IconConnections size={26} />
+              </div>
+              <h3>You&apos;ve used today&apos;s connects</h3>
+              <p>{isPremium
+                ? 'You get 200 more tomorrow.'
+                : 'You get 30 more tomorrow. Premium gives you 200 a day, and shows you who already liked you.'}</p>
+              {!isPremium && (
+                <button className="retry-btn" style={{ marginBottom: 10 }} onClick={() => goToUpgrade(router, 'daily_limit')}>
+                  See Premium
+                </button>
+              )}
+              <button className="retry-btn" onClick={() => router.push('/chat')}>Go to your chats</button>
+            </div>
+          )}
+
+          {!loading && !current && !blockReason && !fetchError && !limitReached && (
             <div className="disc-empty">
               <div className="disc-empty-icon disc-empty-icon--muted">
                 <IconEmptyDiscover size={26} />

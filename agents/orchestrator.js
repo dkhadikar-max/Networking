@@ -1,12 +1,13 @@
 // Agent Orchestrator — Supabase-backed task queue and agent dispatcher
 import { BaseAgent, AGENT_NAMES } from './base.js';
+import { GrowthAgent } from './growth-agent.js';
 
 export class AgentOrchestrator {
   constructor(supabase) {
     this.supabase = supabase;
     // Instantiate all agents upfront so prompts are loaded once
     this.agents = Object.fromEntries(
-      AGENT_NAMES.map(name => [name, new BaseAgent(name, supabase)])
+      AGENT_NAMES.map(name => [name, name === 'growth' ? new GrowthAgent(supabase) : new BaseAgent(name, supabase)])
     );
   }
 
