@@ -16,6 +16,8 @@ export type User = {
   interests?: string[];
   skills?: string[];
   current_role?: string;
+  // "Current role" in the profile editor.
+  profession?: string;
   role?: string;
   headline?: string;
   profile_score: number;
@@ -38,6 +40,33 @@ export type User = {
   review_summary?: { count: number; avg_rating: number; top_tags: { tag: string; count: number }[] };
   mutual_count?: number;
   is_connected?: boolean;
+  // What they connected. Not an identity check: never show it as "verified".
+  connected_accounts?: ('linkedin' | 'github' | 'work_email')[];
+  // Only when they chose to show it.
+  work_email_domain?: string | null;
+  // Why Now. Only on the signed-in member's own row; other members see these
+  // only through the match insight. `why_now_enabled` mirrors the server flag.
+  why_now_enabled?: boolean;
+  right_now?: string | null;
+  can_help?: { modes: HelpMode[]; topic: string } | null;
+  company_name?: string | null;
+  company_website?: string | null;
+  careers_url?: string | null;
+  company_update?: { text: string; source_url: string; date: string } | null;
+};
+
+export type HelpMode = 'decide' | 'introduce' | 'advise';
+
+export type WhyNowSource = { url: string; date: string };
+
+// GET /api/connections/:connId/insight (why-now.js buildInsight)
+export type WhyNowInsight = {
+  expires_at: string;
+  name: string;
+  reason: { text: string; source: WhyNowSource | null };
+  intent: { label: string; right_now: string | null };
+  company: { name: string; lines: { kind: 'recent' | 'hiring'; text: string; source_url: string; date: string }[] } | null;
+  opener: string;
 };
 
 export type DiscoverProfile = {
@@ -56,7 +85,7 @@ export type DiscoverProfile = {
 };
 
 export type Connection = {
-  connection: { id: string; user1: string; user2: string };
+  connection: { id: string; user1: string; user2: string; created_at?: string };
   // Can be null if the other-party lookup fails server-side (missing/
   // deleted account, or a lookup error) — the UI must handle this
   // explicitly rather than assume `user` is always present.

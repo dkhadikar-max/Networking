@@ -23,7 +23,11 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Account data:</strong> name, email address, hashed password, and the date you created your account.</li>
           <li><strong>Profile data:</strong> bio, headline, profession, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, and what you are working on.</li>
+          <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these in <em>Edit Profile</em>.</li>
           <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your matches asked for and what you chose to share.</li>
+          <li><strong>LinkedIn data:</strong> only if you continue with or connect LinkedIn: your LinkedIn account ID, name, email address and photo address. Other users see only the words &ldquo;LinkedIn connected&rdquo;.</li>
+          <li><strong>GitHub data:</strong> only if you connect GitHub: your GitHub account ID, username and photo address. We check that the account is at least 30 days old but do not keep its date. Other users see only the words &ldquo;GitHub connected&rdquo;.</li>
+          <li><strong>Work email:</strong> only if you connect one: the address, and for up to a day a scrambled copy of the code we sent to it. Other users see only the words &ldquo;Work email confirmed&rdquo;, plus the company part of the address if you choose to show it.</li>
           <li><strong>Location data:</strong> approximate GPS coordinates (rounded to ~1 km) if you enable location-based discovery. We never collect precise real-time location.</li>
           <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
           <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral) — collected once during onboarding.</li>
@@ -44,6 +48,8 @@ export default function PrivacyPage() {
             {[
               ['Provide the platform and match you with other users', 'Contract (Art. 6.1.b)'],
               ['Verify your email address', 'Contract (Art. 6.1.b)'],
+              ['Sign you in with LinkedIn, if you choose to use it', 'Consent (Art. 6.1.a)'],
+              ['Check that a real person is joining, by asking new members to connect LinkedIn, GitHub or a work email, and show which one is connected', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
               ['Share your phone number or contact email with a match who asks for it — only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
               ['Send transactional emails (OTP, receipts, deletion warnings)', 'Contract (Art. 6.1.b)'],
               ['Process payments and prevent fraud', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
@@ -78,9 +84,12 @@ export default function PrivacyPage() {
           <li><strong>Google Analytics</strong> (analytics, consent-gated) — aggregated usage stats.</li>
           <li><strong>Cloudflare</strong> (network delivery and Cloudflare Web Analytics) — cookieless, aggregated page-view and performance statistics.</li>
           <li><strong>Google Sign-In</strong> (optional) — if you choose &ldquo;Sign in with Google&rdquo;, Google confirms your identity and shares your name, email address and whether that email is verified. We do not receive your Google password or access your Google account.</li>
+          <li><strong>LinkedIn</strong> (optional) — if you choose &ldquo;Continue with LinkedIn&rdquo; or &ldquo;Connect with LinkedIn&rdquo;, LinkedIn shares your LinkedIn account ID, name, email address, whether that email is confirmed, and photo. We do not receive your LinkedIn password, read your connections or post for you.</li>
+          <li><strong>GitHub</strong> (optional) — if you connect GitHub, GitHub shares your public profile. We do not ask for your GitHub email, code or private data.</li>
           <li><strong>Railway</strong> (hosting) — runs the application server.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>
+        <p><strong>Why Now.</strong> For seven days after you match with someone, each of you sees a short insight about the other. It can use the goal you chose, what you wrote about yourself, interests you share, and your company{'’'}s name and update. Only the two of you can open it. It is put together when one of you opens the match and is not stored on our servers. A copy is kept on the viewer{'’'}s device until it expires or they sign out. We count how often insights are used as daily totals, without recording who used them.</p>
         <p><strong>Contact details shared with other users.</strong> Your phone number and contact email are never shown on your profile. A user you have matched with (an active, unexpired connection) can ask for them in your conversation. What happens next depends on your setting:</p>
         <ul>
           <li><strong>Ask to Share</strong> (the default): nothing is shared until you approve the request. You choose each detail separately and can decline.</li>
@@ -105,7 +114,9 @@ export default function PrivacyPage() {
 
       <Section title="7. Data retention">
         <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account and all associated data are permanently deleted.</p>
+        <p>If you report part of a Why Now insight, we keep the report (who made it, who it is about, and what was wrong) for 30 days, then delete it. It is also deleted if either account is deleted.</p>
         <p>Your phone number and contact email are kept until you remove them in Contact Sharing settings or delete your account. Records of contact requests (which details were asked for and shared, never the details themselves) are kept while the conversation exists. They are deleted if either of you blocks the other or deletes their account.</p>
+        <p>Your LinkedIn, GitHub and work email data is kept until you disconnect it in <em>Profile → Connected accounts</em> or delete your account. If you had to connect one to join, you keep at least one connected for as long as you are a member.</p>
         <p>After you request account deletion, all data is erased immediately. Payment records may be retained for up to 7 years to comply with financial regulations.</p>
       </Section>
 

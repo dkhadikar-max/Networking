@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/Toast';
 import Button from '@/components/ui/Button';
 import { FramedPhoto } from '@/components/ui/PhotoFrame';
 import type { User } from '@/lib/types';
+import WhyNowFields, { whyNowFormOf, whyNowPayload } from '@/components/profile/WhyNowFields';
 import { IconVerified, IconLocation } from '@/components/ui/BynIcons';
 
 type Props = {
@@ -55,7 +56,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
     headline: user.headline ?? '',
     bio: user.bio ?? '',
     location: user.location ?? '',
-    current_role: user.current_role ?? '',
+    profession: user.profession ?? '',
     working_on: user.working_on ?? '',
     currently_exploring: user.currently_exploring ?? '',
     linkedin: user.linkedin ?? '',
@@ -70,6 +71,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
   const [detectingGps, setDetectingGps] = useState(false);
   const [skillInput, setSkillInput] = useState('');
   const [customInterestInput, setCustomInterestInput] = useState('');
+  const [whyNow, setWhyNow] = useState(() => whyNowFormOf(user));
 
   function field(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -166,7 +168,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { ...form, interests, skills, remote };
+      const payload = { ...form, interests, skills, remote, ...(user.why_now_enabled ? whyNowPayload(whyNow) : {}) };
       const updated = await apiPut<User>('/api/me', payload);
       toast('Profile saved', 'success');
       onSave(updated);
@@ -294,11 +296,11 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
           </div>
           <div>
             <label className="pe-label">Headline</label>
-            <input type="text" value={form.headline} onChange={field('headline')} placeholder="e.g. Founder & CEO at Acme" className="pe-input" />
+            <input type="text" value={form.headline} onChange={field('headline')} maxLength={80} placeholder="e.g. Founder & CEO at Acme" className="pe-input" />
           </div>
           <div>
             <label className="pe-label">Current role</label>
-            <input type="text" value={form.current_role} onChange={field('current_role')} placeholder="e.g. Product Manager" className="pe-input" />
+            <input type="text" value={form.profession} onChange={field('profession')} maxLength={100} placeholder="e.g. Product Manager" className="pe-input" />
           </div>
           <div>
             <label className="pe-label">Location</label>
@@ -361,6 +363,8 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
             ))}
           </div>
         </div>
+
+        {user.why_now_enabled && <WhyNowFields form={whyNow} onChange={setWhyNow} />}
 
         {/* Interests */}
         <div className="profile-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
