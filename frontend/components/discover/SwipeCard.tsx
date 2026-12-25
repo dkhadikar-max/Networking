@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
 import type { DiscoverProfile, User } from '@/lib/types';
 import { formatIntent } from '@/lib/intent';
 import {
@@ -22,10 +22,13 @@ import {
 const SWIPE_DISTANCE_THRESHOLD = 100;
 const SWIPE_VELOCITY_THRESHOLD = 500;
 
-function getUncroppedImageUrl(url?: string | null): string | undefined {
+export function getUncroppedImageUrl(url?: string | null): string | undefined {
   if (!url) return undefined;
   if (url.includes('res.cloudinary.com')) {
-    return url.replace(/\/image\/upload\/.*?\/(v\d+\/)/, '/image/upload/q_auto,f_auto/$1');
+    // w_1000,c_limit: never upscale, but cap the width. Uploads are stored at
+    // whatever size the phone produced (up to 8 MB), and this card is at most
+    // ~1000px wide, so without a cap every card downloaded the full original.
+    return url.replace(/\/image\/upload\/.*?\/(v\d+\/)/, '/image/upload/q_auto,f_auto,w_1000,c_limit/$1');
   }
   if (url.includes('images.unsplash.com')) {
     return url.replace(/&fit=crop/g, '&fit=max');
@@ -97,19 +100,33 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
   const connectStampOpacity = useTransform(x, [20, SWIPE_DISTANCE_THRESHOLD], [0, 1]);
   const skipStampOpacity = useTransform(x, [-SWIPE_DISTANCE_THRESHOLD, -20], [1, 0]);
 
+  // A right swipe has to wait for POST /api/connect before the parent drops
+  // this card. Without an exit animation the card just sat back in the middle
+  // for the whole round trip, which read as a slow swipe. Fly it out at once;
+  // if the connect doesn't remove the card (it needs profile details, or it
+  // failed) the card is still mounted afterwards, so bring it back.
+  async function connectBySwipe() {
+    if (connecting) return;
+    animate(x, window.innerWidth, { duration: 0.16, ease: 'easeIn' });
+    await triggerConnect();
+    animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+  }
+
   function handleDragEnd(_event: unknown, info: PanInfo) {
     const pastDistance = Math.abs(info.offset.x) > SWIPE_DISTANCE_THRESHOLD;
     const pastVelocity = Math.abs(info.velocity.x) > SWIPE_VELOCITY_THRESHOLD;
     if (info.offset.x > 0 && (pastDistance || pastVelocity)) {
-      triggerConnect();
+      connectBySwipe();
     } else if (info.offset.x < 0 && (pastDistance || pastVelocity)) {
       onSkip();
     }
-    // Spring back regardless of outcome — the parent replaces this card via
-    // a new `current` profile (and thus a fresh `key`) once Skip/Connect
-    // resolves, so this only matters for the released-but-under-threshold
-    // case where the same card stays mounted.
-    x.set(0);
+    // No manual reset here. framer-motion starts its release animation BEFORE
+    // it calls onDragEnd, and a bare `x.set(0)` does not stop that animation:
+    // the card kept coasting the way it was flicked (left or right) instead of
+    // returning to centre. `dragSnapToOrigin` + `dragMomentum={false}` on the
+    // card below make every release - committed or not - spring back to 0; a
+    // committed swipe is replaced by the parent (new `key`) once Skip/Connect
+    // resolves, so only the under-threshold case stays visible.
   }
 
   return (
@@ -133,6 +150,8 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
       className="w-full h-full bg-white text-left font-sans flex flex-col relative"
       style={{ x, rotate }}
       drag="x"
+      dragSnapToOrigin
+      dragMomentum={false}
       dragElastic={0.6}
       onDragEnd={handleDragEnd}
     >
