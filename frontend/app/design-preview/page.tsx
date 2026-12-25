@@ -364,7 +364,7 @@ export default function DesignPreviewPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-8">
               {/* Swipe Card Preview Container - Spacious full-height frame */}
               <div className="lg:col-span-6 flex flex-col items-center justify-center min-h-[660px] bg-slate-100/60 rounded-3xl p-3 sm:p-6 border border-slate-200/80">
-                <div className="w-full max-w-[480px] h-[640px] sm:h-[680px]">
+                <div className="relative w-full max-w-[480px] h-[640px] sm:h-[680px]">
                   <SwipeCard
                     key={currentProfile.user?.id}
                     profile={currentProfile}

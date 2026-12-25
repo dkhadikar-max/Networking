@@ -8,7 +8,9 @@ import { track } from '@/lib/analytics';
 import { goToUpgrade } from '@/lib/upgrade';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import SwipeCard, { getUncroppedImageUrl } from './SwipeCard';
+import { useMotionValue } from 'framer-motion';
+import { getPhotoUrl } from '@/lib/photos';
+import SwipeCard from './SwipeCard';
 import SwipeCardSkeleton from './SwipeCardSkeleton';
 import ContextPanel from './ContextPanel';
 import ProfileInspectOverlay from './ProfileInspectOverlay';
@@ -89,6 +91,10 @@ export default function DiscoverFeed() {
   // to fall through to the "You've seen everyone" state below.
   const [limitReached, setLimitReached] = useState(false);
   const connectsLeft = useRef<number | null>(null);
+  // Everyone already decided on. Cards leave before the server has recorded
+  // the decision, so a page fetched in between can still include them.
+  const decided = useRef(new Set<string>());
+  const topX = useMotionValue(0);
   const [showFilters, setShowFilters] = useState(false);
   // Discover -> Quick Peek — never a route change, so closing it returns
   // to exactly the card the user was on. Holds the profile object itself
@@ -123,9 +129,10 @@ export default function DiscoverFeed() {
       setFetchError(false);
       if (done) setExhausted(true);
       setProfiles(prev => {
-        if (reset) return incoming;
+        const fresh = incoming.filter(p => !decided.current.has(getUid(p)));
+        if (reset) return fresh;
         const existingIds = new Set(prev.map(getUid));
-        return [...prev, ...incoming.filter(p => !existingIds.has(getUid(p)))];
+        return [...prev, ...fresh.filter(p => !existingIds.has(getUid(p)))];
       });
       if (!reset) setPage(p => p + 1);
     } catch (e) {
@@ -172,6 +179,8 @@ export default function DiscoverFeed() {
     const uid = getUid(profile);
     if (!uid) return;
     if (!skipCheck && user && !canConnect(user)) { openFinish(profile); return; }
+    // Move on to the next person right away; the card comes back if this fails.
+    removeCard(profile);
     try {
       const res = await apiPost<{ match?: boolean; connectionId?: string | null }>('/api/connect', { userId: uid });
       track('connect_request', { source: 'discover' });
@@ -183,32 +192,36 @@ export default function DiscoverFeed() {
       } else {
         toast('Interest sent — you\'ll be notified if they connect back', 'success');
       }
-      handleSkip(profile, false); // connect already recorded in swipes table
     } catch (e) {
       const code = (e as { code?: string }).code;
+      decided.current.delete(uid);
+      if (code !== 'SWIPE_LIMIT') setProfiles(prev => [profile, ...prev.filter(p => getUid(p) !== uid)]);
       if (code === 'PROFILE_INCOMPLETE' || code === 'TRUST_TOO_LOW') { openFinish(profile); return; }
       if (code === 'SWIPE_LIMIT') { setLimitReached(true); setProfiles([]); return; }
       toast(e instanceof Error ? e.message : 'Failed to connect', 'error');
     }
   }
 
-  function handleSkip(profile: DiscoverProfile, save = true) {
+  function handleSkip(profile: DiscoverProfile) {
     const uid = getUid(profile);
-    if (save && uid) {
-      apiPost('/api/skip', { targetId: uid }).catch(() => {});
-    }
-    const next = profiles.filter(p => getUid(p) !== uid);
-    setProfiles(next);
-    if (next.length <= 3 && !exhausted && !loading) load(false);
+    if (uid) apiPost('/api/skip', { targetId: uid }).catch(() => {});
+    removeCard(profile);
   }
 
-  // Warm the browser cache with the next two cards' first photo, using the
-  // exact URL SwipeCard will request, so the next card appears with its photo
-  // instead of a blank hero while the image downloads.
+  function removeCard(profile: DiscoverProfile) {
+    const uid = getUid(profile);
+    if (uid) decided.current.add(uid);
+    setProfiles(prev => prev.filter(p => getUid(p) !== uid));
+    const left = profiles.filter(p => getUid(p) !== uid).length;
+    if (left <= 3 && !exhausted && !loading) load(false);
+  }
+
+  // The next card is already rendered under the current one; warm the cache
+  // for the two after it, so fast swiping never reaches a blank photo.
   useEffect(() => {
-    for (const p of profiles.slice(1, 3)) {
+    for (const p of profiles.slice(2, 4)) {
       const u = (p.user ?? p) as { photos?: string[] };
-      const src = getUncroppedImageUrl(u.photos?.[0]);
+      const src = getPhotoUrl(u.photos?.[0]);
       if (src) new window.Image().src = src;
     }
   }, [profiles]);
@@ -351,14 +364,27 @@ export default function DiscoverFeed() {
             </div>
           )}
 
+          {/* Current card on top, the next one ready underneath. Keyed by person,
+              so the card underneath becomes the top card without remounting. */}
           {current && (
-            <SwipeCard
-              key={getUid(current)}
-              profile={current}
-              onConnect={() => handleConnect(current)}
-              onSkip={() => handleSkip(current)}
-              onInspect={() => setPeeking(current)}
-            />
+            <div className="swipe-deck">
+              {profiles.slice(0, 2).map((p, i) => (
+                <SwipeCard
+                  key={getUid(p)}
+                  profile={p}
+                  active={i === 0}
+                  topX={topX}
+                  beforeConnect={() => {
+                    if (!user || canConnect(user)) return true;
+                    openFinish(p);
+                    return false;
+                  }}
+                  onConnect={() => handleConnect(p)}
+                  onSkip={() => handleSkip(p)}
+                  onInspect={() => setPeeking(p)}
+                />
+              ))}
+            </div>
           )}
 
         </div>

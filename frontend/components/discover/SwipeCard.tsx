@@ -1,8 +1,8 @@
-/* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useState } from 'react';
-import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
+import { useEffect, useRef } from 'react';
+import { animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from 'framer-motion';
+import PhotoFrame from '@/components/ui/PhotoFrame';
 import type { DiscoverProfile, User } from '@/lib/types';
 import { formatIntent } from '@/lib/intent';
 import {
@@ -21,26 +21,21 @@ import {
 // thresholds. Below either, the card just snaps back to center.
 const SWIPE_DISTANCE_THRESHOLD = 100;
 const SWIPE_VELOCITY_THRESHOLD = 500;
-
-export function getUncroppedImageUrl(url?: string | null): string | undefined {
-  if (!url) return undefined;
-  if (url.includes('res.cloudinary.com')) {
-    // w_1000,c_limit: never upscale, but cap the width. Uploads are stored at
-    // whatever size the phone produced (up to 8 MB), and this card is at most
-    // ~1000px wide, so without a cap every card downloaded the full original.
-    return url.replace(/\/image\/upload\/.*?\/(v\d+\/)/, '/image/upload/q_auto,f_auto,w_1000,c_limit/$1');
-  }
-  if (url.includes('images.unsplash.com')) {
-    return url.replace(/&fit=crop/g, '&fit=max');
-  }
-  return url;
-}
+// A flick still has to travel this far, so a quick nudge can't send a request.
+const FLICK_MIN_DISTANCE = 40;
 
 type Props = {
   profile: DiscoverProfile;
-  onConnect: () => Promise<void>;
+  /** Called once the card has left the screen. The parent drops the card. */
+  onConnect: () => void;
   onSkip: () => void;
   onInspect?: () => void;
+  /** Return false to keep the card (e.g. the viewer must finish their profile first). */
+  beforeConnect?: () => boolean;
+  /** False for the card waiting underneath: already rendered, not interactive. */
+  active?: boolean;
+  /** Horizontal drag of the top card, shared so the card underneath grows as it leaves. */
+  topX?: MotionValue<number>;
 };
 
 /**
@@ -57,7 +52,7 @@ type Props = {
  * full Skills/Interests, and Social Links belong on Profile only. See the
  * 2026-08-29 Profile↔Discovery IA audit for why this file was trimmed.
  */
-export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Props) {
+export default function SwipeCard({ profile, onConnect, onSkip, onInspect, beforeConnect, active = true, topX }: Props) {
   const user = (profile?.user ?? profile ?? {}) as User;
   const name = user?.name || 'Someone';
   const photos = user?.photos && user.photos.length > 0 ? user.photos : [];
@@ -74,18 +69,6 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
 
   const matchReasons: string[] = profile?.matchReasons ?? (profile?.insight ? [profile.insight] : []);
 
-  const [photoIdx, setPhotoIdx] = useState(0);
-  const [lightboxError, setLightboxError] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-
-  const initials = name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
-
-  async function triggerConnect() {
-    if (connecting) return;
-    setConnecting(true);
-    try { await onConnect(); } finally { setConnecting(false); }
-  }
-
   // Drag-to-swipe — this component's own name promised this gesture and it
   // never actually existed: Skip/Connect were tap-button-only, so a real
   // swipe on mobile did nothing. drag="x" on the card root; framer-motion
@@ -100,33 +83,58 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
   const connectStampOpacity = useTransform(x, [20, SWIPE_DISTANCE_THRESHOLD], [0, 1]);
   const skipStampOpacity = useTransform(x, [-SWIPE_DISTANCE_THRESHOLD, -20], [1, 0]);
 
-  // A right swipe has to wait for POST /api/connect before the parent drops
-  // this card. Without an exit animation the card just sat back in the middle
-  // for the whole round trip, which read as a slow swipe. Fly it out at once;
-  // if the connect doesn't remove the card (it needs profile details, or it
-  // failed) the card is still mounted afterwards, so bring it back.
-  async function connectBySwipe() {
-    if (connecting) return;
-    animate(x, window.innerWidth, { duration: 0.16, ease: 'easeIn' });
-    await triggerConnect();
-    animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+  // The card underneath rests slightly smaller and grows to full size as the
+  // top card is dragged away, so the next person is already on screen.
+  const restingX = useMotionValue(0);
+  const underScale = useTransform(topX ?? restingX, [-320, 0, 320], [1, 0.95, 1]);
+
+  useEffect(() => {
+    if (!active || !topX) return;
+    topX.set(x.get());
+    return x.on('change', v => topX.set(v));
+  }, [active, topX, x]);
+
+  // Latest callbacks: the parent can re-render while a card is flying out.
+  const callbacks = useRef({ onConnect, onSkip });
+  useEffect(() => { callbacks.current = { onConnect, onSkip }; });
+
+  const leaving = useRef(false);
+
+  // The browser fires a click when a drag ends on the element it started on,
+  // which would flip the photo or open Quick Peek after every small drag.
+  const dragged = useRef(false);
+
+  // Every decision, swipe or button, flies the card out first and only then
+  // tells the parent. The network request never holds the card on screen.
+  function flyOut(direction: 1 | -1, velocity = 0) {
+    if (leaving.current || !active) return;
+    if (direction === 1 && beforeConnect && !beforeConnect()) {
+      animate(x, 0, { type: 'spring', stiffness: 500, damping: 36 });
+      return;
+    }
+    leaving.current = true;
+    const target = direction * (window.innerWidth / 2 + 400);
+    const remaining = Math.abs(target - x.get());
+    // A hard flick leaves at the speed of the finger, within sane limits.
+    const duration = Math.min(0.26, Math.max(0.14, remaining / Math.max(Math.abs(velocity), 1)));
+    animate(x, target, { duration, ease: 'easeOut' }).then(() => {
+      if (direction === 1) callbacks.current.onConnect();
+      else callbacks.current.onSkip();
+    });
   }
 
   function handleDragEnd(_event: unknown, info: PanInfo) {
-    const pastDistance = Math.abs(info.offset.x) > SWIPE_DISTANCE_THRESHOLD;
-    const pastVelocity = Math.abs(info.velocity.x) > SWIPE_VELOCITY_THRESHOLD;
-    if (info.offset.x > 0 && (pastDistance || pastVelocity)) {
-      connectBySwipe();
-    } else if (info.offset.x < 0 && (pastDistance || pastVelocity)) {
-      onSkip();
+    const { offset, velocity } = info;
+    // A flick counts only in the direction the card was dragged, so pulling
+    // it back towards the middle cancels.
+    const flicked = Math.abs(offset.x) > FLICK_MIN_DISTANCE
+      && Math.abs(velocity.x) > SWIPE_VELOCITY_THRESHOLD
+      && Math.sign(velocity.x) === Math.sign(offset.x);
+    if (Math.abs(offset.x) > SWIPE_DISTANCE_THRESHOLD || flicked) {
+      flyOut(offset.x > 0 ? 1 : -1, velocity.x);
     }
-    // No manual reset here. framer-motion starts its release animation BEFORE
-    // it calls onDragEnd, and a bare `x.set(0)` does not stop that animation:
-    // the card kept coasting the way it was flicked (left or right) instead of
-    // returning to centre. `dragSnapToOrigin` + `dragMomentum={false}` on the
-    // card below make every release - committed or not - spring back to 0; a
-    // committed swipe is replaced by the parent (new `key`) once Skip/Connect
-    // resolves, so only the under-threshold case stays visible.
+    // Otherwise dragSnapToOrigin springs it back. Don't x.set(0) here: it does
+    // not stop framer-motion's own release animation.
   }
 
   return (
@@ -147,13 +155,24 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
     // already use correctly — the scrollable region and the fixed footer
     // are siblings, never sharing one scrolling box.
     <motion.div
-      className="w-full h-full bg-white text-left font-sans flex flex-col relative"
-      style={{ x, rotate }}
-      drag="x"
+      className={`swipe-card-shell bg-white text-left font-sans flex flex-col${active ? ' cursor-grab active:cursor-grabbing' : ''}`}
+      style={active ? { x, rotate, zIndex: 2 } : { scale: underScale, zIndex: 1 }}
+      inert={!active}
+      drag={active ? 'x' : false}
+      dragDirectionLock
       dragSnapToOrigin
       dragMomentum={false}
-      dragElastic={0.6}
+      dragElastic={1}
+      dragTransition={{ bounceStiffness: 500, bounceDamping: 36 }}
+      onPointerDownCapture={() => { dragged.current = false; }}
+      onDragStart={() => { dragged.current = true; }}
       onDragEnd={handleDragEnd}
+      onClickCapture={e => {
+        if (!dragged.current) return;
+        dragged.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
     >
       {/* Swipe-direction stamps — only visible mid-drag (opacity driven by
           x), pointer-events-none so they never intercept the gesture or a
@@ -161,111 +180,67 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
       <motion.div
         aria-hidden="true"
         style={{ opacity: connectStampOpacity }}
-        className="absolute top-8 left-6 z-40 pointer-events-none -rotate-12 border-[3px] border-[#157A6E] text-[#157A6E] text-xl font-extrabold px-3 py-1 rounded-lg bg-white/90 tracking-wide"
+        className="absolute top-12 left-6 z-40 pointer-events-none -rotate-12 border-[3px] border-[#157A6E] text-[#157A6E] text-xl font-extrabold px-3 py-1 rounded-lg bg-white/90 tracking-wide"
       >
         CONNECT
       </motion.div>
       <motion.div
         aria-hidden="true"
         style={{ opacity: skipStampOpacity }}
-        className="absolute top-8 right-6 z-40 pointer-events-none rotate-12 border-[3px] border-slate-400 text-slate-500 text-xl font-extrabold px-3 py-1 rounded-lg bg-white/90 tracking-wide"
+        className="absolute top-12 right-6 z-40 pointer-events-none rotate-12 border-[3px] border-slate-400 text-slate-500 text-xl font-extrabold px-3 py-1 rounded-lg bg-white/90 tracking-wide"
       >
         SKIP
       </motion.div>
 
-      <div className="w-full flex-1 overflow-y-auto">
+      {/* touch-action has to be repeated on the scroller and its content: a
+          scroll container resets the value inherited from the draggable root,
+          so the phone would claim a sideways swipe on the photo as a scroll
+          and cancel the drag. */}
+      <div className="w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar" style={{ touchAction: 'pan-y' }}>
+       <div className="h-full" style={{ touchAction: 'pan-y' }}>
 
-        {/* --- HERO PHOTO (420px tall) --- */}
-        <section className="relative w-full overflow-hidden shrink-0" style={{ height: '420px', backgroundColor: '#F1F5F9' }}>
-          {photos[photoIdx] && !lightboxError ? (
-            <img
-              src={getUncroppedImageUrl(photos[photoIdx])}
-              alt={name}
-              onError={() => setLightboxError(true)}
-              className="w-full h-full object-cover select-none"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 bg-slate-100">
-              <span className="text-6xl font-extrabold text-slate-400">{initials}</span>
-            </div>
-          )}
-
-          {/* Tap Navigation for Story Photos — real buttons, not bare divs:
-              this is the only way to see a candidate's other photos, so
-              keyboard/screen-reader users need a real, labeled, reachable
-              control here, not a mouse-only hit zone. */}
-          {photos.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={e => { e.stopPropagation(); setPhotoIdx(i => Math.max(0, i - 1)); }}
-                aria-label={`Previous photo (${photoIdx + 1} of ${photos.length})`}
-                disabled={photoIdx === 0}
-                className="absolute left-0 top-0 w-1/2 h-full z-10 cursor-pointer border-0 bg-transparent p-0 m-0 disabled:cursor-default"
-              />
-              <button
-                type="button"
-                onClick={e => { e.stopPropagation(); setPhotoIdx(i => Math.min(photos.length - 1, i + 1)); }}
-                aria-label={`Next photo (${photoIdx + 1} of ${photos.length})`}
-                disabled={photoIdx === photos.length - 1}
-                className="absolute right-0 top-0 w-1/2 h-full z-10 cursor-pointer border-0 bg-transparent p-0 m-0 disabled:cursor-default"
-              />
-            </>
-          )}
-
-          {/* Story Progress Bars */}
-          {photos.length > 1 && (
-            <div className="absolute top-4 inset-x-5 flex gap-1.5 z-20">
-              {photos.map((_, i) => (
-                <div
-                  key={i}
-                  className="flex-1 h-1 rounded-sm transition-all bg-white shadow-xs"
-                  style={{ opacity: i === photoIdx ? 1 : 0.4 }}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Premium perk ("Priority badge" on /upgrade). It used to render on
-              every card, which made the paid badge worthless. */}
-          {user?.premium && <div className="absolute top-4 right-5 z-20">
-            <span className="inline-flex items-center text-xs font-bold text-[#E65100] bg-[#FFF0EB]/95 backdrop-blur-md border border-[#FFCCBC] px-2.5 py-1 rounded-lg shadow-xs">
-              <IconPriority size={12} className="mr-1" />
-              Priority
-            </span>
-          </div>}
+        {/* --- PHOTO — fills the card; a sliver of the details shows below it
+            so it's clear the card scrolls. --- */}
+        <section className="relative w-full shrink-0" style={{ height: 'calc(100% - 56px)', minHeight: 300 }}>
+          <PhotoFrame
+            photos={photos}
+            name={name}
+            /* Premium perk ("Priority badge" on /upgrade): premium members only. */
+            badge={user?.premium && (
+              <span className="inline-flex items-center text-xs font-bold text-[#E65100] bg-[#FFF0EB]/95 border border-[#FFCCBC] px-2.5 py-1 rounded-lg shadow-xs">
+                <IconPriority size={12} className="mr-1" />
+                Priority
+              </span>
+            )}
+          >
+            {/* Identity: tap opens Quick Peek, not the full profile */}
+            <button
+              type="button"
+              onClick={onInspect}
+              className="card-identity-tap w-full pointer-events-auto"
+              aria-label={`View more about ${name}`}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h1 className="text-[28px] font-extrabold flex items-center gap-2 tracking-tight" style={{ lineHeight: 1.15 }}>
+                  <span className="truncate">{name}</span>
+                  {verified && <IconVerified size={20} className="shrink-0" />}
+                </h1>
+                {headline && (
+                  <p className="text-[15px] font-semibold text-white/95 mt-1 truncate" style={{ lineHeight: 1.35 }}>{headline}</p>
+                )}
+                {location && (
+                  <p className="text-[13px] text-white/85 flex items-center gap-1.5 mt-1 font-medium">
+                    <IconLocation size={14} className="shrink-0" />
+                    <span className="truncate">{location}</span>
+                  </p>
+                )}
+              </div>
+              <IconChevronRight size={20} strokeWidth={2.5} className="shrink-0 text-white/85" />
+            </button>
+          </PhotoFrame>
         </section>
 
-        {/* --- IDENTITY — tap opens Quick Peek, not the full profile --- */}
-        <section style={{ padding: '16px 20px 0 20px' }}>
-          <button
-            type="button"
-            onClick={onInspect}
-            className="card-identity-tap"
-            aria-label={`View more about ${name}`}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h1 className="text-[26px] font-extrabold text-slate-900 flex items-center gap-2 tracking-tight" style={{ lineHeight: 1.15 }}>
-                <span className="truncate">{name}</span>
-                {verified && (
-                  <IconVerified size={20} className="text-[#157A6E] shrink-0" />
-                )}
-              </h1>
-              {headline && (
-                <p className="text-[15px] font-semibold text-slate-700 mt-2 truncate" style={{ lineHeight: 1.35 }}>
-                  {headline}
-                </p>
-              )}
-              {location && (
-                <p className="text-[13px] text-slate-400 flex items-center gap-1.5 mt-2 font-medium">
-                  <IconLocation size={14} className="text-slate-400 shrink-0" />
-                  <span className="truncate">{location}</span>
-                </p>
-              )}
-            </div>
-            <IconChevronRight size={20} strokeWidth={2.5} className="card-identity-chevron" />
-          </button>
-
+        <section style={{ padding: '0 20px' }}>
           {(trustScore != null || intentText) && (
             <div className="flex flex-wrap items-center gap-2 pt-3.5">
               {trustScore != null && (
@@ -328,20 +303,23 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect }: Pro
             </p>
           </section>
         )}
+        <div className="h-6" />
+       </div>
       </div>
 
       {/* --- FLOATING ACTION CONTROLS — the final decision, not narrative content --- */}
       <div className="shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 py-3.5 flex items-center gap-3 z-30 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
         <button
-          onClick={onSkip}
+          type="button"
+          onClick={() => flyOut(-1)}
           className="flex-1 py-3 border border-slate-200 bg-white rounded-lg font-semibold text-slate-700 text-sm hover:bg-slate-50 active:scale-[0.97] transition-all cursor-pointer text-center"
         >
           Skip
         </button>
         <button
-          onClick={triggerConnect}
-          disabled={connecting}
-          className="flex-1 py-3 bg-[#157A6E] hover:bg-[#0D6E63] active:scale-[0.97] text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+          type="button"
+          onClick={() => flyOut(1)}
+          className="flex-1 py-3 bg-[#157A6E] hover:bg-[#0D6E63] active:scale-[0.97] text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
         >
           <IconConnect size={16} strokeWidth={2.5} />
           <span>Connect</span>
