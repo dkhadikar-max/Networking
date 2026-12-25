@@ -23,13 +23,14 @@ const NOINDEX_HEADER = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
 // beacon Cloudflare injects at its edge: script from static.cloudflareinsights.com,
 // reports to cloudflareinsights.com; added 2026-11-26), and Google Identity
 // Services for Sign in with Google (accounts.google.com/gsi/*: script, style,
-// button iframe and its fetches; added 2026-11-26). No external fonts/Tailwind CDN —
+// button iframe and its fetches; added 2026-11-26), and a member's own LinkedIn photo
+// (media.licdn.com, shown only to them; added 2026-12-24). No external fonts/Tailwind CDN —
 // next/font self-hosts, no CDN is used here.
 const CSP_HEADER = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/client" + (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''),
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-  "img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com https://www.google-analytics.com",
+  "img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com https://media.licdn.com https://avatars.githubusercontent.com https://www.google-analytics.com",
   "font-src 'self'",
   "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com https://accounts.google.com/gsi/",
   "frame-src https://api.razorpay.com https://checkout.razorpay.com https://accounts.google.com/gsi/",

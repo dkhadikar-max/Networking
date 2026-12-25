@@ -7,13 +7,16 @@ import { useAuth } from '@/context/AuthContext';
 import type { User } from '@/lib/types';
 import { formatIntent } from '@/lib/intent';
 import ContactSharingSettings from '@/components/profile/ContactSharingSettings';
+import ConnectedAccounts from '@/components/profile/ConnectedAccounts';
 import {
   IconBack,
   IconVerified,
   IconLocation,
   IconTrust,
   IconIntent,
+  IconGitHub,
   IconLinkedIn,
+  IconMail,
   IconWebsite,
   IconInstagram,
   IconEdit,
@@ -234,6 +237,20 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
                 <span>{location}</span>
               </p>
             )}
+            {/* Says what was checked and no more: control of an account or address isn't proof of identity. */}
+            {!!user.connected_accounts?.length && (
+              <ul className="text-[13px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1 mt-2 font-medium">
+                {user.connected_accounts.includes('linkedin') && (
+                  <li className="flex items-center gap-1.5"><IconLinkedIn size={14} className="text-[#0A66C2] shrink-0" />LinkedIn connected</li>
+                )}
+                {user.connected_accounts.includes('github') && (
+                  <li className="flex items-center gap-1.5"><IconGitHub size={14} className="text-slate-700 shrink-0" />GitHub connected</li>
+                )}
+                {user.connected_accounts.includes('work_email') && (
+                  <li className="flex items-center gap-1.5"><IconMail size={14} className="text-[#157A6E] shrink-0" />Work email confirmed{user.work_email_domain ? `: ${user.work_email_domain}` : ''}</li>
+                )}
+              </ul>
+            )}
           </div>
 
           {/* Badges: Trust Score + Intent (Subtle rectangular geometry) */}
@@ -377,6 +394,9 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
             </div>
           </section>
         )}
+
+        {/* -- CONNECTED ACCOUNTS — self only (see ConnectedAccounts). -- */}
+        {isSelf && <ConnectedAccounts />}
 
         {/* -- CONTACT SHARING — self only (see ContactSharingSettings). -- */}
         {isSelf && <ContactSharingSettings />}

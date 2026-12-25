@@ -5,6 +5,9 @@ import fs from 'fs';
 import crypto from 'crypto';
 import dns from 'dns';
 import { cleanEachIsolated, runCleanupNonFatal } from './contact-sweep.js';
+import { FLOW_TTL_S, authorizeUrl, createFlow, fetchIdentity, readFlow } from './linkedin-auth.js';
+import { fetchGithubIdentity, githubAuthorizeUrl } from './github-auth.js';
+import { isPersonalDomain, parseWorkEmail } from './work-email.js';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -4302,6 +4305,12 @@ async function adminAuth(req, res, next) {
   }
 }
 
+// While the joining rule is on (JOIN_PROOF_ON, see CONNECTED ACCOUNTS), an account that hasn't finished onboarding
+// can't browse people or post in Circles either. Without this, filling the profile through PUT /api/me would be a
+// way in that never asks for a connected account.
+const NOT_JOINED = { error: 'Finish setting up your profile first', code: 'ONBOARDING_INCOMPLETE' };
+const notJoinedYet = user => JOIN_PROOF_ON && user.onboarding_stage !== 'complete';
+
 // FIXED: Uses req.userData to avoid duplicate DB queries
 async function profileGuard(req, res, next) {
   try {
@@ -4317,6 +4326,7 @@ async function profileGuard(req, res, next) {
       req.userData = u;
       return profileGuard(req, res, next);
     }
+    if (notJoinedYet(user)) return res.status(403).json(NOT_JOINED);
     if (!isProfileComplete(user)) {
       // A photo is part of "complete": say so, so the client can ask for the right thing.
       const noPhoto = (user.photos || []).length < 1;
@@ -4466,6 +4476,7 @@ async function discoverGuard(req, res, next) {
       req.userData = u;
       return discoverGuard(req, res, next);
     }
+    if (notJoinedYet(user)) return res.status(403).json(NOT_JOINED);
     const score = calcTrust(user);
     if (score < 10) {
       return res.status(403).json({
@@ -5295,6 +5306,61 @@ async function verifyGoogleIdToken(idToken) {
   }
 }
 
+// Creates the account for an email address that Google or LinkedIn has just confirmed. The caller has already
+// checked that the person is 18+ and accepted the Terms. Returns { user }, or { error: 'RETRY' } when the
+// email was taken a moment ago, or { error: 'UNAVAILABLE' }.
+async function createVerifiedAccount({ email, rawName, refCode, tag }) {
+  let name = sanitize(String(rawName || ''));
+  if (!name || !hasDisplayableChar(name)) name = sanitize(email.split('@')[0]) || 'Member';
+  const id = uuidv4();
+  const nowIso = new Date().toISOString();
+  const newUser = {
+    id, email,
+    // Random, never-disclosed hash (NOT NULL column). The account signs in
+    // with Google or LinkedIn; "Forgot password" can set a real password later.
+    password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
+    name: name.slice(0, 120),
+    bio: '', photos: [], instagram: '', linkedin: '', website: '',
+    location: '', lat: null, lng: null, remote: false,
+    skills: [], interests: [],
+    currently_exploring: '', working_on: '', interested_in: '',
+    intent: 'explore-network', role: ADMIN_EMAILS.includes(email) ? 'admin' : 'user', premium: false,
+    trust_score: 0, profile_score: 0, is_profile_complete: false,
+    verification: { status: 'none', confidence: 0 },
+    banned: false, created_at: nowIso,
+    consent_given_at: nowIso, consent_version: 'v1.0',
+    do_not_sell: false, email_verified: true,
+    // true = no forced "set a password" step; the outside sign-in is the sign-in.
+    password_set: true,
+  };
+  newUser.trust_score   = calcTrust(newUser);
+  newUser.profile_score = calcProfileScore(newUser);
+  newUser.is_profile_complete = isProfileComplete(newUser);
+  const { data: inserted, error: insertErr } = await supabase.from('users').insert(newUser).select().single();
+  if (insertErr) {
+    if (insertErr.code === '23505') return { error: 'RETRY' };
+    console.error(`[${tag}] insert failed:`, insertErr.message);
+    return { error: 'UNAVAILABLE' };
+  }
+  const cleanCode = String(refCode || '').replace(/[^a-f0-9]/gi, '').slice(0, 8);
+  if (cleanCode.length >= 6) {
+    try {
+      const { data: referrer } = await supabase.from('users')
+        .select('id').ilike('id', `${cleanCode}%`).limit(1).maybeSingle();
+      if (referrer && referrer.id !== id) {
+        await supabase.from('users').update({ referred_by: referrer.id }).eq('id', id);
+        await supabase.from('user_acquisition').upsert(
+          { user_id: id, source: 'Friend/Referral', referral: referrer.id },
+          { onConflict: 'user_id' }
+        );
+        // Account is verified at creation, so this is the verification moment.
+        maybeGrantReferralReward(referrer.id).catch(e => console.error(`[ReferralReward] ${tag} signup hook failed:`, e.message));
+      }
+    } catch (_) {}
+  }
+  return { user: inserted };
+}
+
 app.get('/api/auth/google/config', (req, res) => {
   res.json({ clientId: GOOGLE_CLIENT_ID || null });
 });
@@ -5345,61 +5411,11 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
     } else {
       // Same consent gate as the magic-link signup: this creates an account.
       if (!age_confirmed) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
-      const fallbackName = email.split('@')[0];
-      let name = sanitize(String(claims.name || claims.given_name || ''));
-      if (!name || !hasDisplayableChar(name)) name = sanitize(fallbackName) || 'Member';
-      const id = uuidv4();
-      const nowIso = new Date().toISOString();
-      const newUser = {
-        id, email,
-        // Random, never-disclosed hash (NOT NULL column). The account signs in
-        // with Google; "Forgot password" can set a real password later.
-        password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
-        name: name.slice(0, 120),
-        bio: '', photos: [], instagram: '', linkedin: '', website: '',
-        location: '', lat: null, lng: null, remote: false,
-        skills: [], interests: [],
-        currently_exploring: '', working_on: '', interested_in: '',
-        intent: 'explore-network', role: ADMIN_EMAILS.includes(email) ? 'admin' : 'user', premium: false,
-        trust_score: 0, profile_score: 0, is_profile_complete: false,
-        verification: { status: 'none', confidence: 0 },
-        banned: false, created_at: nowIso,
-        consent_given_at: nowIso, consent_version: 'v1.0',
-        do_not_sell: false, email_verified: true,
-        // true = no forced "set a password" step; Google is the sign-in.
-        password_set: true,
-      };
-      newUser.trust_score   = calcTrust(newUser);
-      newUser.profile_score = calcProfileScore(newUser);
-      newUser.is_profile_complete = isProfileComplete(newUser);
-      const { data: inserted, error: insertErr } = await supabase.from('users').insert(newUser).select().single();
-      if (insertErr) {
-        if (insertErr.code === '23505') {
-          return res.status(409).json({ error: 'Please try again', code: 'RETRY' });
-        }
-        console.error('[google] insert failed:', insertErr.message);
-        return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
-      }
-      user = inserted;
+      const made = await createVerifiedAccount({ email, rawName: claims.name || claims.given_name, refCode: ref_code, tag: 'google' });
+      if (made.error === 'RETRY') return res.status(409).json({ error: 'Please try again', code: 'RETRY' });
+      if (made.error) return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+      user = made.user;
       isNew = true;
-      if (ref_code) {
-        const cleanCode = String(ref_code).replace(/[^a-f0-9]/gi, '').slice(0, 8);
-        if (cleanCode.length >= 6) {
-          try {
-            const { data: referrer } = await supabase.from('users')
-              .select('id').ilike('id', `${cleanCode}%`).limit(1).maybeSingle();
-            if (referrer && referrer.id !== id) {
-              await supabase.from('users').update({ referred_by: referrer.id }).eq('id', id);
-              await supabase.from('user_acquisition').upsert(
-                { user_id: id, source: 'Friend/Referral', referral: referrer.id },
-                { onConflict: 'user_id' }
-              );
-              // Account is verified at creation, so this is the verification moment.
-              maybeGrantReferralReward(referrer.id).catch(e => console.error('[ReferralReward] google signup hook failed:', e.message));
-            }
-          } catch (_) {}
-        }
-      }
     }
 
     const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
@@ -5411,6 +5427,494 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+// ── CONNECTED ACCOUNTS: LinkedIn (also a way to sign in), GitHub and a work email ──
+// Protocols: linkedin-auth.js, github-auth.js. Which addresses count: work-email.js.
+// Storage: migrations/030_connected_accounts.sql.
+//
+//   POST   /api/auth/linkedin/start | /api/auth/github/start        begins a trip; answers with the address to go to
+//   GET    /api/auth/linkedin/callback | /api/auth/github/callback  the browser comes back here; always a redirect
+//   POST   /api/work-email/start, /api/work-email/confirm           a code sent to the address, then typed in
+//   PUT    /api/work-email/visibility                               let others see the part after the @, or not
+//   GET    /api/connected-accounts                                  this member's own connections
+//   DELETE /api/connected-accounts/:provider                        disconnect
+//
+// Each kind has its own switch and is also off while its credentials are missing. Disconnecting, data export and
+// account deletion keep working while they are off.
+//
+// THE JOINING RULE (JOIN_PROOF_REQUIRED=true): a new member connects one of the three to finish onboarding, and
+// keeps at least one (users.joined_with_proof), so the same account can't be used to join again and again.
+// Members who had already joined are not affected.
+//
+// A connection shows control of that account or address, not who someone is: LinkedIn says its sign-in "does not
+// verify user identities". It must never set `verification` or be shown as "verified".
+const LINKEDIN_CLIENT_ID     = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+const LINKEDIN_CLIENT_SECRET = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
+const LINKEDIN_ON = process.env.LINKEDIN_ENABLED === 'true' && !!LINKEDIN_CLIENT_ID && !!LINKEDIN_CLIENT_SECRET;
+const GITHUB_CLIENT_ID     = String(process.env.GITHUB_CLIENT_ID || '').trim();
+const GITHUB_CLIENT_SECRET = String(process.env.GITHUB_CLIENT_SECRET || '').trim();
+const GITHUB_ON = process.env.GITHUB_ENABLED === 'true' && !!GITHUB_CLIENT_ID && !!GITHUB_CLIENT_SECRET;
+const WORK_EMAIL_ON = process.env.WORK_EMAIL_ENABLED === 'true' && !!ResendClient;
+const CONNECT_ON = { linkedin: LINKEDIN_ON, github: GITHUB_ON, work_email: WORK_EMAIL_ON };
+const ANY_CONNECT_ON = LINKEDIN_ON || GITHUB_ON || WORK_EMAIL_ON;
+// With nothing to connect the rule would shut everybody out, so it needs at least one of the three.
+const JOIN_PROOF_ON = process.env.JOIN_PROOF_REQUIRED === 'true' && ANY_CONNECT_ON;
+if (process.env.JOIN_PROOF_REQUIRED === 'true') {
+  const off = Object.keys(CONNECT_ON).filter(k => !CONNECT_ON[k]);
+  if (off.length) console.warn(`[connected] JOIN_PROOF_REQUIRED is set but these are switched off or not configured: ${off.join(', ')}${JOIN_PROOF_ON ? '' : '. The rule is NOT applied.'}`);
+}
+// Must match, character for character, the redirect address registered in the LinkedIn app.
+const LINKEDIN_SITE = (process.env.BASE_URL || 'https://buildyournetwork.online').replace(/\/+$/, '');
+const LINKEDIN_REDIRECT_URI = `${LINKEDIN_SITE}/api/auth/linkedin/callback`;
+const LINKEDIN_COOKIE = 'byn_linkedin_flow';
+const LINKEDIN_COOKIE_OPTS = { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/auth/linkedin' };
+// Likewise registered in the GitHub OAuth app.
+const GITHUB_REDIRECT_URI = `${LINKEDIN_SITE}/api/auth/github/callback`;
+const GITHUB_COOKIE = 'byn_github_flow';
+const GITHUB_COOKIE_OPTS = { ...LINKEDIN_COOKIE_OPTS, path: '/api/auth/github' };
+const GITHUB_MIN_AGE_MS = 30 * 24 * 60 * 60 * 1000; // makes a throw-away account harder to use
+const linkedinLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, message: { error: 'Too many attempts, please wait 15 minutes' } });
+// Where a trip to connect started, and so where it ends. Never taken from the request as a path.
+const connectPage = from => (from === 'onboarding' ? '/onboarding' : '/profile');
+
+app.get('/api/auth/linkedin/config', (_req, res) => res.json({ enabled: LINKEDIN_ON }));
+
+// Connecting needs a signed-in member; signing in does not.
+const authIfConnecting = (req, res, next) => (req.body?.mode === 'connect' ? auth(req, res, next) : next());
+
+app.post('/api/auth/linkedin/start', linkedinLimiter, authIfConnecting, (req, res) => {
+  if (!LINKEDIN_ON) return res.status(503).json({ error: 'LinkedIn is not available right now', code: 'LINKEDIN_OFF' });
+  const { mode, next, ref_code, age_confirmed, from } = req.body || {};
+  if (!['login', 'signup', 'connect'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
+  if (mode === 'signup' && age_confirmed !== true) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
+  const { state, cookie } = createFlow(JWT_SECRET, {
+    mode,
+    uid: mode === 'connect' ? req.user.id : undefined,
+    page: mode === 'connect' ? connectPage(from) : undefined,
+    age: mode === 'signup' ? true : undefined,
+    next: safeNextPath(next) || undefined,
+    ref: mode === 'signup' && typeof ref_code === 'string' ? ref_code.slice(0, 40) : undefined,
+  });
+  res.cookie(LINKEDIN_COOKIE, cookie, { ...LINKEDIN_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
+  res.json({ url: authorizeUrl({ clientId: LINKEDIN_CLIENT_ID, redirectUri: LINKEDIN_REDIRECT_URI, state }) });
+});
+
+const connectionRow = (userId, provider, identity) => ({
+  user_id: userId, provider, provider_user_id: identity.sub,
+  name: identity.name ?? null, email: identity.email ?? null, picture_url: identity.picture ?? null,
+  connected_at: new Date().toISOString(),
+});
+
+// Who this outside account belongs to: { userId } (null when nobody), or { error } when the lookup failed.
+// A row left behind by a deleted account (its cleanup is retried hourly) does not count and is removed here.
+async function connectionOwner(provider, sub) {
+  const { data: row, error } = await supabase.from('connected_accounts')
+    .select('user_id').eq('provider', provider).eq('provider_user_id', sub).maybeSingle();
+  if (error) return { error };
+  if (!row) return { userId: null };
+  const { data: owner, error: ownerErr } = await supabase.from('users').select('id, deleted_at').eq('id', row.user_id).maybeSingle();
+  if (ownerErr) return { error: ownerErr };
+  if (owner && !owner.deleted_at) return { userId: owner.id };
+  const { error: delErr } = await supabase.from('connected_accounts').delete().eq('user_id', row.user_id).eq('provider', provider);
+  return delErr ? { error: delErr } : { userId: null };
+}
+
+// Saves the connection. Returns null on success or the message code for the page.
+// Insert only: the database's unique rules decide a race, so nobody's connection is ever overwritten.
+async function saveConnection(userId, provider, identity) {
+  const { error } = await supabase.from('connected_accounts').insert(connectionRow(userId, provider, identity));
+  if (error) {
+    if (error.code === '23505') return 'in_use';
+    console.error(`[${provider}] saving the connection failed:`, error.message);
+    return 'unavailable';
+  }
+  // Race guard, as for contact sharing: an account deleted while this was in flight must keep nothing.
+  if (!(await contactWriteStillLive([userId]))) { await deleteConnectedAccounts(userId); return 'account'; }
+  return null;
+}
+
+// Connects an outside account the member has just shown they control. Null on success, else the message code.
+async function connectAccount(userId, provider, identity) {
+  const { data: user, error } = await supabase.from('users').select('id, banned, deleted_at').eq('id', userId).maybeSingle();
+  if (error) return 'unavailable';
+  if (!user || user.deleted_at || user.banned) return 'account';
+
+  const owner = await connectionOwner(provider, identity.sub);
+  if (owner.error) return 'unavailable';
+  if (owner.userId && owner.userId !== user.id) return 'in_use';
+  if (owner.userId === user.id) return null; // already connected
+  const { data: mine, error: mineErr } = await supabase.from('connected_accounts')
+    .select('provider_user_id').eq('user_id', user.id).eq('provider', provider).maybeSingle();
+  if (mineErr) return 'unavailable';
+  if (mine) return 'other_account'; // disconnect the current one first
+  return saveConnection(user.id, provider, identity);
+}
+
+// The member who started a trip must still be the one signed in when it ends.
+function sameMember(flow, sessionToken) {
+  try { return !!flow.uid && jwt.verify(String(sessionToken || ''), JWT_SECRET).id === flow.uid; } catch { return false; }
+}
+
+// Whether this member has connected anything: { yes } or { error }.
+async function hasConnection(userId) {
+  const { data, error } = await supabase.from('connected_accounts').select('provider').eq('user_id', userId).limit(1);
+  if (error) console.error('[connected] lookup failed:', error.message);
+  return error ? { error } : { yes: data.length > 0 };
+}
+
+// Finds or creates the account. Returns { user, isNew } or { code }.
+async function linkedinSignIn(flow, identity) {
+  const owner = await connectionOwner('linkedin', identity.sub);
+  if (owner.error) { console.error('[linkedin] connection lookup failed:', owner.error.message); return { code: 'unavailable' }; }
+
+  const emailOk = !!identity.email && EMAIL_REGEX.test(identity.email);
+  const lookup = owner.userId ? ['id', owner.userId] : (emailOk ? ['email', identity.email] : null);
+  if (!lookup) return { code: 'no_email' };
+  // Without LinkedIn's word that the email is theirs, it proves nothing: neither sign in nor create.
+  if (!owner.userId && !identity.emailVerified) return { code: 'email_unverified' };
+
+  const { data: user, error } = await supabase.from('users').select('*').eq(...lookup).maybeSingle();
+  if (error) { console.error('[linkedin] user lookup failed:', error.message); return { code: 'unavailable' }; }
+
+  if (!user) {
+    // An administrator account is never created or entered on the strength of LinkedIn's email alone.
+    if (ADMIN_EMAILS.includes(identity.email)) return { code: 'connect_first' };
+    if (flow.mode !== 'signup' || !flow.age) return { code: 'no_account' };
+    const made = await createVerifiedAccount({ email: identity.email, rawName: identity.name, refCode: flow.ref, tag: 'linkedin' });
+    if (made.error) return { code: made.error === 'RETRY' ? 'failed' : 'unavailable' };
+    // Not fatal: the account exists and is theirs; the next LinkedIn sign-in matches the email and tries again.
+    await saveConnection(made.user.id, 'linkedin', identity);
+    return { user: made.user, isNew: true };
+  }
+
+  if (user.deleted_at || user.banned) return { code: 'account' };
+  const updates = { failed_login_attempts: 0, lockout_until: null };
+  if (!owner.userId) {
+    if (user.role === 'admin' || ADMIN_EMAILS.includes(user.email)) return { code: 'connect_first' };
+    const { data: mine, error: mineErr } = await supabase.from('connected_accounts')
+      .select('provider_user_id').eq('user_id', user.id).eq('provider', 'linkedin').maybeSingle();
+    if (mineErr) return { code: 'unavailable' };
+    if (mine) return { code: 'other_account' };
+    if (!user.email_verified) {
+      // Whoever opened this account never proved they own the email. LinkedIn just did that for this person,
+      // so shut out any password or session set up before now. Whole seconds: a session's own issue time has
+      // no finer resolution, and the one created below must stay valid.
+      updates.email_verified = true;
+      updates.password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+      updates.password_changed_at = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+    }
+    const code = await saveConnection(user.id, 'linkedin', identity);
+    if (code) return { code };
+  }
+  const { error: updErr } = await supabase.from('users').update(updates).eq('id', user.id);
+  if (updErr) {
+    console.error('[linkedin] login update failed:', updErr.message);
+    if (updates.password) { await deleteConnectedAccounts(user.id); return { code: 'unavailable' }; }
+  }
+  authCacheInvalidate(user.id);
+  if (updates.email_verified && user.referred_by) {
+    maybeGrantReferralReward(user.referred_by).catch(e => console.error('[ReferralReward] linkedin hook failed:', e.message));
+  }
+  return { user: { ...user, ...updates }, isNew: false };
+}
+
+app.get('/api/auth/linkedin/callback', linkedinLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const flow = readFlow(JWT_SECRET, req.cookies?.[LINKEDIN_COOKIE], req.query.state);
+  res.clearCookie(LINKEDIN_COOKIE, LINKEDIN_COOKIE_OPTS); // one use
+  // Redirects are built only from fixed paths, fixed codes and a `next` already checked by safeNextPath.
+  const go = (page, params = {}) => {
+    const q = new URLSearchParams(Object.entries({ ...params, next: flow?.next }).filter(([, v]) => v));
+    res.redirect(303, `${LINKEDIN_SITE}${page}${q.size ? `?${q}` : ''}`);
+  };
+  const back = code => {
+    if (flow?.mode === 'connect') return go(flow.page, { linkedin: code });
+    if (code === 'no_account') return go('/signup', { linkedin: code });
+    // `ref`: a referred person who cancels must still be credited to their referrer if they join after all.
+    return go(flow?.mode === 'signup' ? '/signup' : '/login', { linkedin: code, ref: flow?.ref });
+  };
+  try {
+    if (!LINKEDIN_ON) return back('unavailable');
+    if (!flow) return back('expired');
+    if (req.query.error) return back(/cancel|denied/i.test(String(req.query.error)) ? 'cancelled' : 'failed');
+    const code = req.query.code;
+    if (typeof code !== 'string' || !code || code.length > 4096) return back('failed');
+
+    let identity;
+    try {
+      identity = await fetchIdentity({ code, clientId: LINKEDIN_CLIENT_ID, clientSecret: LINKEDIN_CLIENT_SECRET, redirectUri: LINKEDIN_REDIRECT_URI });
+    } catch (e) {
+      console.error('[linkedin] could not reach LinkedIn:', e.message);
+      return back('unavailable');
+    }
+    if (!identity) return back('failed');
+
+    if (flow.mode === 'connect') {
+      if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
+      return back((await connectAccount(flow.uid, 'linkedin', identity)) || 'connected');
+    }
+
+    const { user, code: problem } = await linkedinSignIn(flow, identity);
+    if (!user) return back(problem);
+    const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+    res.cookie('byn_token', token, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
+    if (user.onboarding_stage !== 'complete') return go('/onboarding');
+    return res.redirect(303, LINKEDIN_SITE + (flow.next || '/discover'));
+  } catch (e) {
+    console.error('LinkedIn callback error:', e);
+    return back('failed');
+  }
+});
+
+// ── GitHub: connect only, never a way to sign in ──
+app.post('/api/auth/github/start', linkedinLimiter, auth, (req, res) => {
+  if (!GITHUB_ON) return res.status(503).json({ error: 'GitHub is not available right now', code: 'GITHUB_OFF' });
+  const { next, from } = req.body || {};
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const { state, cookie } = createFlow(JWT_SECRET, { uid: req.user.id, page: connectPage(from), next: safeNextPath(next) || undefined, verifier }, 'github');
+  res.cookie(GITHUB_COOKIE, cookie, { ...GITHUB_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
+  res.json({ url: githubAuthorizeUrl({ clientId: GITHUB_CLIENT_ID, redirectUri: GITHUB_REDIRECT_URI, state, verifier }) });
+});
+
+app.get('/api/auth/github/callback', linkedinLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const flow = readFlow(JWT_SECRET, req.cookies?.[GITHUB_COOKIE], req.query.state, 'github');
+  res.clearCookie(GITHUB_COOKIE, GITHUB_COOKIE_OPTS); // one use
+  const back = code => {
+    const q = new URLSearchParams({ github: code, ...(flow?.next ? { next: flow.next } : {}) });
+    res.redirect(303, `${LINKEDIN_SITE}${flow?.page || '/profile'}?${q}`);
+  };
+  try {
+    if (!GITHUB_ON) return back('unavailable');
+    if (!flow) return back('expired');
+    if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
+    if (req.query.error) return back(req.query.error === 'access_denied' ? 'cancelled' : 'failed');
+    const code = req.query.code;
+    if (typeof code !== 'string' || !code || code.length > 4096) return back('failed');
+
+    let identity;
+    try {
+      identity = await fetchGithubIdentity({ code, clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, redirectUri: GITHUB_REDIRECT_URI, verifier: flow.verifier });
+    } catch (e) {
+      console.error('[github] could not reach GitHub:', e.message);
+      return back('unavailable');
+    }
+    if (!identity) return back('failed');
+    // Written so that a missing or unreadable date counts as too new.
+    if (!(Date.now() - identity.createdAt >= GITHUB_MIN_AGE_MS)) return back('too_new');
+    return back((await connectAccount(flow.uid, 'github', identity)) || 'connected');
+  } catch (e) {
+    console.error('GitHub callback error:', e);
+    return back('failed');
+  }
+});
+
+// ── Work email: a code sent to the address and typed in here ──
+const WORK_CODE_TRIES = 5;
+const workCodeHash = (userId, email, code) =>
+  crypto.createHmac('sha256', String(JWT_SECRET)).update(`byn-work-email|${userId}|${email}|${code}`).digest('hex');
+const CONNECT_PROBLEMS = {
+  in_use:        [409, 'That address is already connected to another BYN account.'],
+  other_account: [409, 'You already have a work email connected. Disconnect it first.'],
+  account:       [403, 'This account is no longer available.'],
+  unavailable:   [503, 'Service temporarily unavailable. Please try again shortly.'],
+};
+const sendConnectProblem = (res, code) => {
+  const [status, error] = CONNECT_PROBLEMS[code] || CONNECT_PROBLEMS.unavailable;
+  res.status(status).json({ error, code: code.toUpperCase() });
+};
+
+// Stores a new code for this member, within the same limits as sign-in codes (1 a minute, 3 an hour, 5 a day).
+// Returns { code } to send, or { problem }.
+async function issueWorkCode(userId, email) {
+  const { data: row, error } = await supabase.from('work_email_codes').select('*').eq('user_id', userId).maybeSingle();
+  if (error) { console.error('[work_email] code lookup failed:', error.message); return { problem: 'ERROR' }; }
+  const now = Date.now(), nowIso = new Date(now).toISOString();
+  if (row && now - Date.parse(row.last_sent_at) < OTP_COOLDOWN_MS) return { problem: 'COOLDOWN' };
+  const newHour = !row || now - Date.parse(row.hour_window_start) >= 60 * 60 * 1000;
+  const newDay  = !row || now - Date.parse(row.day_window_start) >= 24 * 60 * 60 * 1000;
+  if ((!newHour && row.hour_count >= OTP_HOUR_LIMIT) || (!newDay && row.day_count >= OTP_DAY_LIMIT)) return { problem: 'LIMIT' };
+  if (!claimGlobalOtpBudget()) { console.error('[work_email] global email budget exhausted'); return { problem: 'EMAIL_DOWN' }; }
+
+  const code = generateOtp();
+  const next = {
+    email, code_hash: workCodeHash(userId, email, code), expires_at: new Date(now + 10 * 60 * 1000).toISOString(), attempts: 0, last_sent_at: nowIso,
+    hour_count: newHour ? 1 : row.hour_count + 1, hour_window_start: newHour ? nowIso : row.hour_window_start,
+    day_count: newDay ? 1 : row.day_count + 1, day_window_start: newDay ? nowIso : row.day_window_start,
+  };
+  // Two requests at once: only one can insert the row, or change it from the exact state both of them read.
+  const write = row
+    ? supabase.from('work_email_codes').update(next).eq('user_id', userId).eq('last_sent_at', row.last_sent_at).select('user_id')
+    : supabase.from('work_email_codes').insert({ user_id: userId, ...next }).select('user_id');
+  const { data: claimed, error: writeErr } = await write;
+  if (writeErr && writeErr.code !== '23505') { console.error('[work_email] saving a code failed:', writeErr.message); return { problem: 'ERROR' }; }
+  return claimed?.length ? { code } : { problem: 'COOLDOWN' };
+}
+
+app.post('/api/work-email/start', otpIpBlockGate, otpIpLimiter, auth, async (req, res) => {
+  try {
+    if (!WORK_EMAIL_ON) return res.status(503).json({ error: 'Work email is not available right now', code: 'WORK_EMAIL_OFF' });
+    const address = parseWorkEmail(req.body?.email);
+    if (!address) return res.status(400).json({ error: 'Enter a full email address, like name@company.com', code: 'INVALID_EMAIL' });
+    if (isPersonalDomain(address.domain)) return res.status(400).json({ error: 'That is a personal email service. Use your company or university address.', code: 'PERSONAL_EMAIL' });
+    const { data: user, error } = await supabase.from('users').select('email, email_verified').eq('id', req.user.id).maybeSingle();
+    if (error || !user) return sendConnectProblem(res, error ? 'unavailable' : 'account');
+    if (user.email_verified !== true) return res.status(403).json({ error: 'Verify your email first', code: 'EMAIL_NOT_VERIFIED' });
+    const { data: mine, error: mineErr } = await supabase.from('connected_accounts').select('user_id').eq('user_id', req.user.id).eq('provider', 'work_email').maybeSingle();
+    if (mineErr || mine) return sendConnectProblem(res, mineErr ? 'unavailable' : 'other_account');
+
+    // They already proved they receive mail at their own sign-in address; a second code would prove nothing new.
+    if (address.email === String(user.email).toLowerCase()) {
+      const problem = await connectAccount(req.user.id, 'work_email', { sub: address.key, email: address.email });
+      return problem ? sendConnectProblem(res, problem) : res.json({ connected: true });
+    }
+
+    const issued = await issueWorkCode(req.user.id, address.email);
+    if (issued.problem === 'COOLDOWN') return res.status(429).json({ error: 'Please wait a minute before asking for another code', code: 'COOLDOWN' });
+    if (issued.problem === 'LIMIT') return res.status(429).json({ error: 'Too many codes requested. Please try again later.', code: 'TOO_MANY_ATTEMPTS' });
+    if (issued.problem === 'ERROR') return sendConnectProblem(res, 'unavailable');
+    // No name in this one: the address may be a stranger's, and the name is whatever the sender chose.
+    const sent = issued.code ? await sendOtpEmail(address.email, issued.code, null) : { ok: false };
+    if (!sent.ok) {
+      if (sent.reason === 'suppressed') return res.status(422).json({ error: 'That address can\'t receive our email. Check it, or use another option.', code: 'EMAIL_UNREACHABLE' });
+      return res.status(503).json({ error: 'We can\'t send email right now. Please try again later or use another option.', code: 'EMAIL_SERVICE_DOWN' });
+    }
+    res.json({ sent: true });
+  } catch (e) {
+    console.error('Work email start error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/work-email/confirm', verifyLimiter, auth, async (req, res) => {
+  try {
+    if (!WORK_EMAIL_ON) return res.status(503).json({ error: 'Work email is not available right now', code: 'WORK_EMAIL_OFF' });
+    const code = String(req.body?.code ?? '').trim();
+    if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Enter the 6-digit code', code: 'INCORRECT_CODE' });
+    const { data: row, error } = await supabase.from('work_email_codes').select('*').eq('user_id', req.user.id).maybeSingle();
+    if (error) return sendConnectProblem(res, 'unavailable');
+    if (!row?.code_hash || row.attempts >= WORK_CODE_TRIES || Date.now() > Date.parse(row.expires_at))
+      return res.status(400).json({ error: 'That code has expired. Ask for a new one.', code: 'CODE_EXPIRED' });
+    // The try is counted before the code is compared, and only from the state just read, so sending many guesses
+    // at once gives no extra tries.
+    const { data: counted, error: countErr } = await supabase.from('work_email_codes').update({ attempts: row.attempts + 1 })
+      .eq('user_id', req.user.id).eq('attempts', row.attempts).eq('code_hash', row.code_hash).select('user_id');
+    if (countErr) return sendConnectProblem(res, 'unavailable');
+    if (!counted.length) return res.status(409).json({ error: 'Please try that again', code: 'RETRY' });
+    if (!crypto.timingSafeEqual(Buffer.from(workCodeHash(req.user.id, row.email, code)), Buffer.from(row.code_hash)))
+      return res.status(400).json({ error: 'Incorrect code', code: 'INCORRECT_CODE' });
+
+    const address = parseWorkEmail(row.email);
+    const problem = await connectAccount(req.user.id, 'work_email', { sub: address.key, email: address.email });
+    if (problem) return sendConnectProblem(res, problem);
+    // Used up. The row stays a day for its send limits; a failure here only leaves a code that expires by itself.
+    const { error: usedErr } = await supabase.from('work_email_codes').update({ code_hash: null }).eq('user_id', req.user.id);
+    if (usedErr) console.error('[work_email] clearing a used code failed:', usedErr.message);
+    res.json({ connected: true });
+  } catch (e) {
+    console.error('Work email confirm error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Express 4 doesn't catch an async handler's error, and an uncaught one stops the whole server.
+const answerErrors = handler => (req, res) => handler(req, res).catch(e => {
+  console.error(`${req.method} ${req.path} error:`, e);
+  if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });
+});
+
+app.put('/api/work-email/visibility', auth, answerErrors(async (req, res) => {
+  const show = req.body?.show_domain;
+  if (typeof show !== 'boolean') return res.status(400).json({ error: 'show_domain must be true or false' });
+  const { data, error } = await supabase.from('connected_accounts').update({ show_domain: show })
+    .eq('user_id', req.user.id).eq('provider', 'work_email').select('user_id');
+  if (error) return sendConnectProblem(res, 'unavailable');
+  if (!data.length) return res.status(404).json({ error: 'No work email is connected' });
+  res.json({ show_domain: show });
+}));
+
+// ── The member's own connections ──
+app.get('/api/connected-accounts', auth, answerErrors(async (req, res) => {
+  if (!ANY_CONNECT_ON) return res.json({ enabled: false });
+  const [{ data: rows, error }, { data: user, error: userErr }] = await Promise.all([
+    supabase.from('connected_accounts').select('provider, name, email, picture_url, show_domain').eq('user_id', req.user.id),
+    supabase.from('users').select('email, email_verified, joined_with_proof').eq('id', req.user.id).maybeSingle(),
+  ]);
+  if (error || userErr || !user) {
+    console.error('[connected] status failed:', (error || userErr)?.message);
+    return sendConnectProblem(res, 'unavailable');
+  }
+  const accounts = {};
+  for (const provider of Object.keys(CONNECT_ON)) {
+    const row = rows.find(r => r.provider === provider);
+    accounts[provider] = { enabled: CONNECT_ON[provider], connected: !!row, ...(row ? { name: row.name, email: row.email, picture_url: row.picture_url, show_domain: row.show_domain } : {}) };
+  }
+  const own = user.email_verified === true ? parseWorkEmail(user.email) : null;
+  res.json({
+    enabled: true, accounts,
+    // They joined by connecting one, and this is the only one left.
+    keep_one: JOIN_PROOF_ON && user.joined_with_proof === true && rows.length === 1,
+    // Their sign-in address, when it counts as a work email: it can be connected without a code.
+    own_work_email: own && !isPersonalDomain(own.domain) ? own.email : null,
+  });
+}));
+
+app.delete('/api/connected-accounts/:provider', auth, answerErrors(async (req, res) => {
+  const { provider } = req.params, id = req.user.id;
+  if (!Object.hasOwn(CONNECT_ON, provider)) return res.status(404).json({ error: 'Not found' });
+  const failed = (what, error) => { console.error(`[${provider}] ${what} failed:`, error.message); res.status(503).json({ error: 'Could not disconnect it. Please try again.' }); };
+  const lastOne = () => res.status(409).json({ error: 'BYN members keep at least one connected. Connect another one first, then disconnect this one.', code: 'KEEP_ONE' });
+
+  let mustKeepOne = false;
+  if (JOIN_PROOF_ON) {
+    const { data: user, error } = await supabase.from('users').select('joined_with_proof').eq('id', id).maybeSingle();
+    if (error) return failed('disconnect check', error);
+    mustKeepOne = user?.joined_with_proof === true;
+  }
+  if (mustKeepOne) {
+    const { data: rows, error } = await supabase.from('connected_accounts').select('provider').eq('user_id', id);
+    if (error) return failed('disconnect check', error);
+    if (rows.length === 1 && rows[0].provider === provider) return lastOne();
+  }
+  const { data: removed, error } = await supabase.from('connected_accounts').delete().eq('user_id', id).eq('provider', provider).select('*');
+  if (error) return failed('disconnect', error);
+  if (mustKeepOne && removed.length) {
+    // Two disconnects at the same moment can both pass the check above. Whichever finishes last puts its own back.
+    const left = await hasConnection(id);
+    if (left.error || !left.yes) {
+      const { error: backErr } = await supabase.from('connected_accounts').insert(removed[0]);
+      if (backErr) console.error(`[${provider}] could not put back the last connection of ${id}:`, backErr.message);
+      return left.error ? failed('disconnect check', left.error) : lastOne();
+    }
+  }
+  res.json({ ok: true });
+}));
+
+// Account deletion (all three paths), called after deleted_at is set. Not fatal, so a database still missing
+// migration 030 cannot block a deletion; a failure is logged and retried by reconcileConnectedAccounts().
+async function deleteConnectedAccounts(id) {
+  return runCleanupNonFatal(id, async () => {
+    const { error } = await supabase.from('connected_accounts').delete().eq('user_id', id);
+    if (error) console.error(`[account deletion] connected_accounts cleanup FAILED for ${id} (will be retried):`, error.message);
+    // A pending work email code. If this fails, the row goes within a day anyway (reconcileConnectedAccounts).
+    const { error: codeErr } = await supabase.from('work_email_codes').delete().eq('user_id', id);
+    if (codeErr) console.error(`[account deletion] work_email_codes cleanup FAILED for ${id}:`, codeErr.message);
+    return !error;
+  });
+}
+
+// Removes connections still held by deleted accounts (cleanup that failed at the time) and work email codes older
+// than a day, when their send limits no longer matter.
+async function reconcileConnectedAccounts() {
+  const { error: oldErr } = await supabase.from('work_email_codes').delete().lt('last_sent_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+  if (oldErr) console.error('[work_email] removing old codes failed:', oldErr.message);
+  const rows = await readAllRows('connected_accounts', 'user_id', 'user_id');
+  if (!rows.length) return;
+  const deletedIds = (await selectUsersByIds([...new Set(rows.map(r => r.user_id))], 'id, deleted_at')).filter(u => u.deleted_at).map(u => u.id);
+  if (!deletedIds.length) return;
+  const { cleaned, failed } = await cleanEachIsolated(deletedIds, deleteConnectedAccounts);
+  console.log(`[linkedin] connections owed by deleted accounts: ${deletedIds.length}, cleaned: ${cleaned}, still failing: ${failed}`);
+}
 
 // ── SET PASSWORD (magic-link signup completion) ──
 // Magic link is scoped to signup only, per explicit product direction —
@@ -5926,6 +6430,7 @@ app.delete('/api/me', auth, async (req, res) => {
     if (selfDelErr) { console.error('Self-delete error:', selfDelErr); return res.status(500).json({ error: 'Failed to delete account' }); }
     authCacheInvalidate(id); // deleted_at just changed
     await deleteContactSharingData(id); // AFTER deleted_at is set - see the race note on the helper
+    await deleteConnectedAccounts(id);
     await auditLog(id, 'self_delete', id);
     res.clearCookie('byn_token', { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
     res.json({ ok: true });
@@ -5953,6 +6458,7 @@ app.get('/api/me/export', auth, async (req, res) => {
       { data: works },
       { data: contactSettings },
       { data: contactRequests },
+      { data: connectedAccounts },
     ] = await Promise.all([
       supabase.from('messages').select('id,text,created_at,connection_id').eq('sender_id', id).order('created_at'),
       exportConnIds.length > 0
@@ -5965,6 +6471,7 @@ app.get('/api/me/export', auth, async (req, res) => {
       // The requests this user made or received - which fields, and what was granted. No values: the
       // other side's contact details are theirs, not part of this user's export.
       supabase.from('contact_requests').select('id,connection_id,requester_id,recipient_id,want_phone,want_email,granted_phone,granted_email,status,created_at,responded_at').or(`requester_id.eq.${id},recipient_id.eq.${id}`),
+      supabase.from('connected_accounts').select('provider,provider_user_id,name,email,picture_url,show_domain,connected_at').eq('user_id', id),
     ]);
 
     const payload = {
@@ -6000,6 +6507,7 @@ app.get('/api/me/export', auth, async (req, res) => {
       works: works || [],
       contact_sharing: contactSettings || null,
       contact_requests: contactRequests || [],
+      connected_accounts: connectedAccounts || [],
     };
 
     res.setHeader('Content-Type', 'application/json');
@@ -6871,10 +7379,12 @@ app.get('/api/profiles/:id', auth, profileViewLimiter, async (req, res) => {
     // always view your own. user.id comes from the database, so it is safe in the filter.
     if (user.id !== req.user.id && await isBlockedEitherWay(req.user.id, user.id)) return res.status(404).json({ error: 'Not found' });
 
-    const [{ data: worksData }, { data: userConns }, { data: reviews }] = await Promise.all([
+    const [{ data: worksData }, { data: userConns }, { data: reviews }, { data: connectedRows }] = await Promise.all([
       supabase.from('works').select('*').eq('user_id', user.id),
       supabase.from('connections').select('user1,user2,active,expires_at').or(`user1.eq.${user.id},user2.eq.${user.id}`),
       supabase.from('user_reviews').select('rating,tags').eq('reviewed_id', user.id),
+      // Only which kinds are connected; the details behind them are never public. A failed lookup shows no labels.
+      ANY_CONNECT_ON ? supabase.from('connected_accounts').select('provider, email, show_domain').eq('user_id', user.id) : { data: null },
     ]);
 
     // A23: connections_count and mutual_count used to count EVERY row in `connections`, including a
@@ -6894,6 +7404,10 @@ app.get('/api/profiles/:id', auth, profileViewLimiter, async (req, res) => {
     const liveUserConns = (userConns || []).filter(isLiveConn);
     u.connections_count = liveUserConns.length;
     u.review_summary   = buildReviewSummary(reviews || []);
+    u.connected_accounts = (connectedRows || []).map(r => r.provider);
+    // The part after the @, and only if the member chose to show it.
+    const workRow = (connectedRows || []).find(r => r.provider === 'work_email' && r.show_domain === true);
+    u.work_email_domain = workRow?.email ? workRow.email.split('@').pop() : null;
 
     // Viewer-relative fields — is_connected, mutual_count, my_review. The viewer is req.user, which auth()
     // set from the Authorization header (mobile) OR the byn_token cookie (web, which sends no header). This
@@ -8533,6 +9047,7 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     if (adminDelErr) { console.error('Admin delete error:', adminDelErr); return res.status(500).json({ error: 'Failed to delete user' }); }
     authCacheInvalidate(id); // deleted_at just changed
     await deleteContactSharingData(id); // AFTER deleted_at is set - see the race note on the helper
+    await deleteConnectedAccounts(id);
     if (!(await auditAdminAction(res, req.user.id, 'delete_user', id))) return;
     res.json({ ok: true });
   } catch(e) {
@@ -9715,7 +10230,12 @@ app.get('/api/onboarding/stage', auth, async (req, res) => {
       if (!fresh) return res.status(404).json({ error: 'Not found' });
       user = fresh;
     }
-    res.json({ stage: user.onboarding_stage || 'acquisition' });
+    const stage = user.onboarding_stage || 'acquisition';
+    if (!JOIN_PROOF_ON || stage === 'complete') return res.json({ stage });
+    const proof = await hasConnection(user.id);
+    if (proof.error) return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.' });
+    // proof_required: the rule is on. proof_missing: this member still has to connect something.
+    res.json({ stage, proof_required: true, proof_missing: !proof.yes });
   } catch(e) {
     console.error('Onboarding stage error:', e);
     res.status(500).json({ error: 'Internal server error' });
@@ -9863,6 +10383,12 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     if (!user.email_verified) return res.status(403).json({ error: 'Verify your email first', code: 'EMAIL_NOT_VERIFIED' });
     const stage = user.onboarding_stage || 'acquisition';
     if (stage !== 'profile') return res.status(409).json({ error: 'Wrong onboarding stage', stage });
+    // The joining rule. The message names the site because the mobile apps have no screen for this step.
+    if (JOIN_PROOF_ON) {
+      const proof = await hasConnection(user.id);
+      if (proof.error) return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.' });
+      if (!proof.yes) return res.status(403).json({ error: 'To join BYN, connect LinkedIn, GitHub or a work email at buildyournetwork.online first.', code: 'JOIN_PROOF_REQUIRED' });
+    }
 
     const { headline, bio, profession, industry, experience_level, location, interests, working_on, skills, education, work, social_links } = req.body;
 
@@ -9938,11 +10464,21 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     if (qualifies) {
       userUpdates.onboarding_stage = 'complete';
       userUpdates.onboarding_completed_at = new Date().toISOString();
+      if (JOIN_PROOF_ON) userUpdates.joined_with_proof = true; // from here on they must keep one
     }
 
     const { error: updateErr } = await supabase.from('users')
       .update(userUpdates).eq('id', user.id);
     if (updateErr) throw new Error(updateErr.message);
+    if (qualifies && JOIN_PROOF_ON) {
+      // Disconnected between the check above and joining: they haven't joined after all.
+      const still = await hasConnection(user.id);
+      if (still.yes === false) {
+        const { error: undoErr } = await supabase.from('users').update({ onboarding_stage: 'profile', onboarding_completed_at: null, joined_with_proof: false }).eq('id', user.id);
+        if (undoErr) throw new Error(undoErr.message);
+        return res.status(403).json({ error: 'Connect LinkedIn, GitHub or a work email first.', code: 'JOIN_PROOF_REQUIRED' });
+      }
+    }
 
     // Education entries
     if (Array.isArray(education) && education.length) {
@@ -11521,6 +12057,7 @@ app.listen(PORT, () => {
         }
         authCacheInvalidate(id); // deleted_at just changed
         await deleteContactSharingData(id); // AFTER deleted_at is set - see the race note on the helper
+        await deleteConnectedAccounts(id);
         deleted++;
         console.log(`[Retention] Deleted inactive account ${id}`);
       }
@@ -11541,6 +12078,11 @@ app.listen(PORT, () => {
   const runContactReconcile = () => reconcileContactSharing().catch(e => console.error('[ContactReconcile] Sweep error:', e.message));
   runContactReconcile();
   setInterval(runContactReconcile, contactReconcileMs);
+  if (ANY_CONNECT_ON) {
+    const runConnectedReconcile = () => reconcileConnectedAccounts().catch(e => console.error('[connected] Sweep error:', e.message));
+    runConnectedReconcile();
+    setInterval(runConnectedReconcile, contactReconcileMs);
+  }
 
   // Conversation nudge: run daily
   sendConversationNudges();

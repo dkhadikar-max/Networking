@@ -234,7 +234,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
 
     // (endpoint, how to get its "other user" objects, keys the endpoint itself adds to them)
     const ENDPOINTS = [
-      { name: 'GET /api/profiles/:id',     path: `/api/profiles/${IDS.target}`,   users: b => [b],                          added: ['works', 'connections_count', 'review_summary', 'is_connected', 'mutual_count', 'my_review'], full: true },
+      { name: 'GET /api/profiles/:id',     path: `/api/profiles/${IDS.target}`,   users: b => [b],                          added: ['works', 'connections_count', 'review_summary', 'is_connected', 'mutual_count', 'my_review', 'connected_accounts', 'work_email_domain'], full: true },
       { name: 'GET /api/search',           path: '/api/search?q=pat',             users: b => b,                            added: [], full: true },
       { name: 'GET /api/liked-me',         path: '/api/liked-me',                 users: b => b.profiles,                   added: [], full: true },
       { name: 'GET /api/connections/:id',  path: '/api/connections/c1',           users: b => [b.user],                     added: [], full: true },
