@@ -10,7 +10,7 @@ import {
   IconSearch,
   IconClear,
   IconEmptySearch,
-  IconPriority,
+  IconPriorityMessage,
   IconTimer,
 } from '@/components/ui/BynIcons';
 
@@ -147,7 +147,7 @@ export default function ConversationList({ connections, activeId, onSelect }: Pr
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1 mb-1 min-w-0">
                     <span className="font-sans font-semibold text-[15px] text-slate-900 tracking-tight truncate flex items-center gap-1.5 min-w-0">
-                      {is_priority && <IconPriority size={12} className="text-[#E65100] shrink-0" />}
+                      {is_priority && <IconPriorityMessage size={14} className="text-[#E65100] shrink-0" />}
                       <span className="truncate">{user.name}</span>
                     </span>
                     {lastMessage && (
