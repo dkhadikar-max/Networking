@@ -19,7 +19,7 @@ import {
   IconBack,
   IconVerified,
   IconIntent,
-  IconPriority,
+  IconPriorityMessage,
   IconMore,
   IconReceiptDelivered,
   IconAttach,
@@ -367,12 +367,11 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
             <button
               type="button"
               onClick={() => setShowPriority(true)}
-              className="text-[10px] font-bold text-[#E65100] bg-[#FFF0EB] border border-[#FFCCBC] px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs hover:bg-[#FFE0D6] cursor-pointer"
-              title="Priority connection"
-              aria-label="Priority connection"
+              className="w-8 h-8 flex items-center justify-center text-[#E65100] hover:bg-[#FFF0EB] active:scale-90 transition-all cursor-pointer rounded-full"
+              title="Send a priority message"
+              aria-label="Send a priority message"
             >
-              <IconPriority size={11} />
-              <span>Priority</span>
+              <IconPriorityMessage size={19} />
             </button>
             <span className="text-[9px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
               18h left

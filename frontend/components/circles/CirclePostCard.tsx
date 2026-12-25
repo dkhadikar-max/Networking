@@ -13,6 +13,7 @@ import LinkPreviewCard from './LinkPreviewCard';
 import {
   IconVerified,
   IconPriority,
+  IconPriorityMessage,
   IconEdit,
   IconTrash,
   IconBuilding,
@@ -309,7 +310,7 @@ export default function CirclePostCard({ post, onDelete, onEdit }: Props) {
             onClick={handleCollaborateClick}
             title="Send collaboration priority message"
           >
-            <IconPriority size={13} className="text-white" />
+            <IconPriorityMessage size={14} className="text-white" />
             <span>Collaborate</span>
           </button>
         )}
