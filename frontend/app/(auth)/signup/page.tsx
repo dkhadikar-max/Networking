@@ -192,7 +192,7 @@ function SignupInner() {
 
         {/* Next to both ways of signing up, so it is on screen whichever one raised it. */}
         {magicError && <p className="auth-error" role="alert">{magicError}</p>}
-        <button type="submit" disabled={magicSubmitting || magicCooldown > 0} className="auth-submit auth-join">
+        <button type="submit" disabled={magicSubmitting || magicCooldown > 0} className="auth-submit">
           {magicSubmitting ? 'Sending…' : 'Continue with email'}
         </button>
       </form>

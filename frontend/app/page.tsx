@@ -5,6 +5,7 @@ import AuthRedirect from '@/components/public/AuthRedirect';
 import Pairing from '@/components/public/Pairing';
 import PublicFooter from '@/components/public/PublicFooter';
 import PublicHeader from '@/components/public/PublicHeader';
+import { pubClass } from '@/components/public/font';
 import '@/components/public/public.css';
 
 export const metadata: Metadata = {
@@ -45,7 +46,7 @@ const FAQS = [
 
 export default function HomePage() {
   return (
-    <div className="pub">
+    <div className={pubClass}>
       <a href="#main" className="pub-skip">Skip to main content</a>
       <AuthRedirect />
       <PublicHeader />
