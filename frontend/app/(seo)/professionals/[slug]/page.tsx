@@ -4,6 +4,7 @@ import { ROLES, APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
 import { webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
+import { ROLE_GOALS } from '@/lib/seo/roleGoals';
 
 // /professionals/[slug] maps to the same role data as /roles/[role]
 // Provides an alternate URL pattern that matches common search intent:
@@ -40,7 +41,7 @@ export default async function ProfessionalPage({ params }: Props) {
 
   const faqs = [
     ...data.faqs,
-    { q: `Is Build Your Network free for ${data.name}s?`, a: `Yes. BYN is free to join and use. ${data.name}s can create a profile, discover people, and start connecting at no cost. A premium tier is available for power users who want more daily swipes and advanced filters.` },
+    { q: `Is Build Your Network free for ${data.name}s?`, a: `Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free. There is an optional paid plan with extras.` },
   ];
 
   return (
@@ -49,12 +50,13 @@ export default async function ProfessionalPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Where ${data.name}s build their network in India`}
-        subheadline={`${data.description}, connected by shared intent and complementary skills on Build Your Network.`}
-        body={`India has millions of talented ${data.name}s. The challenge is not finding people. It is finding the right ones. Build Your Network (BYN) solves this with intent-based matching: every person you see is actively looking for ${data.lookingFor.slice(0, 2).join(' or ').toLowerCase()}. No noise. No cold messages to strangers. Just relevant, high-quality professional connections that move your career or business forward.`}
-        tags={data.lookingFor}
+        subheadline={`Say what you're looking for and what you're working on, and meet people who fit.`}
+        body={`India has many talented ${data.name}s. The hard part is finding the ones who want to work on the same thing as you. On Build Your Network people choose their goals and say what they're working on, so you know why a conversation makes sense before you start it.`}
+        topics={{ title: `What ${data.name}s often look for`, items: data.lookingFor }}
+        goal={ROLE_GOALS[slug]}
         faqs={faqs}
-        cta={`Join India's ${data.name} network`}
-        breadcrumb={[{ label: 'Professionals', href: `${APP_URL}/professionals` }, { label: data.name, href: `${APP_URL}/professionals/${slug}` }]}
+        cta={`Meet the people your work needs.`}
+        breadcrumb={[{ label: 'Roles', href: `${APP_URL}/roles` }, { label: data.name, href: `${APP_URL}/professionals/${slug}` }]}
       />
     </>
   );

@@ -15,11 +15,11 @@ export const metadata: Metadata = buildMetadata({
 });
 
 const faqs = [
-  { q: 'How does BYN help freelancers find clients?', a: 'On BYN, startups and founders set their intent to "Hiring" and discover freelancers by skill and location. Freelancers set their intent to "Open to Work" or "Freelancing" so they surface in those searches. Matching is mutual. Both sides express interest before messaging opens, so every conversation is warm.' },
-  { q: 'Is BYN only for tech freelancers?', a: 'No. BYN has designers, writers, marketers, videographers, photographers, consultants, and domain experts alongside engineers and developers. Set your skills accurately and you will match with clients looking for exactly your background.' },
-  { q: 'How is BYN different from Upwork or Freelancer.com?', a: 'Upwork and Freelancer are marketplace platforms with fees, bidding wars, and algorithm-ranked profiles. BYN is a professional network. You connect directly with founders and teams, build relationships, and work without platform commissions or gig fees.' },
-  { q: 'Can I find long-term clients through BYN?', a: 'Yes. Many freelancers use BYN specifically to find anchor clients: startups that need ongoing design, development, or marketing support. Because you are connecting with founders directly, conversations about retainers and longer engagements happen naturally.' },
-  { q: 'Is BYN free for freelancers?', a: 'Yes. 30 daily connections, mutual messaging, and location-based discovery are free. Premium (₹249/mo) gives you 200 daily connections and priority messages so you can reach clients directly without waiting for a match.' },
+  { q: "How does BYN help freelancers find clients?", a: "Choose “Find Clients” as a goal, add your skills and describe the client you want. BYN shows you people whose goals and work fit, and says when someone’s work lines up with what you’re looking for." },
+  { q: "Is BYN only for tech freelancers?", a: "No. Designers, writers, marketers, photographers and consultants can use it in the same way as developers. Add your skills so people can see what you do." },
+  { q: "How is BYN different from Upwork or Freelancer.com?", a: "Those are marketplaces, where you bid for jobs and pay fees. BYN is a network: you meet people and agree the work yourselves. BYN does not handle contracts or payments, and takes no commission." },
+  { q: "Can I find long-term clients through BYN?", a: "You can look for them. Say in your profile that you want ongoing work, so people looking for longer help know before they write." },
+  { q: "Is BYN free for freelancers?", a: "Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free. There is an optional paid plan with extras." },
 ];
 
 export default function NetworkingForFreelancersPage() {
@@ -33,11 +33,11 @@ export default function NetworkingForFreelancersPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline="Find freelance clients without platform fees or bidding wars"
-        subheadline="Connect directly with startups and founders actively hiring freelancers, matched by your skills and what they need right now."
-        body="Upwork takes 20%. Freelancer.com buries you in bids. BYN works differently. Freelancers join a professional network where startups and founders actively look for skilled people by name. Set your freelancing intent and skills, and appear directly in searches by the exact type of client you want to work with, without commissions, bidding, or middlemen. Every conversation starts because both sides are genuinely interested."
-        tags={['Direct client access', 'No platform fees', 'Startup clients', 'Skill-based matching', 'Freelance community']}
+        subheadline="Meet founders and teams who have said what they need, and talk to them directly."
+        body="Freelance marketplaces ask you to bid, then take a share of what you earn. Build Your Network is a professional network instead. You say what you do and what kind of client you want, and see people whose goals and work fit. You agree the work and the price between you, and BYN takes no commission."
+        goal="Clients"
         faqs={faqs}
-        cta="Find your next client on BYN, free"
+        cta="Meet your next client."
         breadcrumb={[{ label: 'Networking for Freelancers', href: url }]}
       />
     </>

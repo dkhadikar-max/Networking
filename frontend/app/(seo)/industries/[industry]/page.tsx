@@ -33,8 +33,8 @@ export default async function IndustryPage({ params }: Props) {
   if (!data) notFound();
 
   const defaultFaqs = [
-    { q: `How do I find ${data.name} co-founders on Build Your Network?`, a: `Create a free profile, add ${data.name} and related skills, set your intent to "Find Co-founder", and enable discovery. BYN matches you with complementary ${data.name} builders based on your goals.` },
-    { q: `Can I find ${data.name} investors on BYN?`, a: `Yes. Set intent to "Investment Opportunities" on BYN to surface angel investors and VCs actively looking for ${data.name} deals in India.` },
+    { q: `How do I find ${data.name} co-founders on Build Your Network?`, a: `Create a free profile, add ${data.name} and related skills, and choose "Find Co-founder" as a goal. BYN uses your goals, skills and interests to decide who you see first.` },
+    { q: `Can I find ${data.name} investors on BYN?`, a: `You can look for them. Choose "Investment Opportunities" as a goal, say what you are raising for, and look for people who say they invest.` },
   ];
 
   const faqs = data.faqs.length > 0 ? data.faqs : defaultFaqs;
@@ -45,11 +45,11 @@ export default async function IndustryPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Connect with ${data.name} founders and professionals`}
-        subheadline={`Build Your Network connects ${data.description} across India. Find co-founders, collaborators, and investors, matched by intent, not just keywords.`}
-        body={`Build Your Network (BYN) shows you people in ${data.name} who have said what they are looking for, so you can find those who want what you offer. You can be building in ${data.name}, investing in it, or looking for a co-founder with complementary skills.`}
-        tags={data.tags}
+        subheadline={`Meet ${data.description} who say what they're looking for, in India and beyond.`}
+        body={`Whether you are building in ${data.name}, investing in it, or looking for a co-founder with different skills, it helps to talk to people who already know the field. On Build Your Network you add your industry and skills, choose your goals, and see people whose goals and work fit yours.`}
+        topics={{ title: `Common areas in ${data.name}`, items: data.tags }}
         faqs={faqs}
-        cta={`Join the ${data.name} community on BYN`}
+        cta={`Meet people working in ${data.name}.`}
         breadcrumb={[{ label: 'Industries', href: `${APP_URL}/industries` }, { label: data.name, href: `${APP_URL}/industries/${industry}` }]}
       />
     </>

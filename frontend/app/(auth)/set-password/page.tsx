@@ -4,7 +4,6 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
-import Button from '@/components/ui/Button';
 import { safeNext, withNext } from '@/lib/authRedirect';
 
 // Mandatory step after a magic-link signup, before onboarding continues —
@@ -40,55 +39,54 @@ function SetPasswordInner() {
   }
 
   return (
-    <div style={{ fontFamily: 'var(--font-sans)', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '28px 20px' }}>
-      <div style={{ width: '100%', maxWidth: 420 }}>
-        <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 space-y-6">
+            <div className="auth-stack">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--text)]">Set a password</h1>
-            <p className="text-sm text-[var(--sub)] mt-1">
+            <h1 className="auth-title">Set a password</h1>
+            <p className="auth-intro">
               You signed up with an email link. Set a password now so you can sign in directly next time.
             </p>
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">{error}</div>
+            <p className="auth-error" role="alert">{error}</p>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <input
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--sur2)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent"
-            />
-            <input
-              type="password"
-              value={confirm}
-              onChange={e => setConfirm(e.target.value)}
-              placeholder="Confirm password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--sur2)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent"
-            />
-            <Button type="submit" loading={loading} fullWidth>Continue</Button>
+          <form onSubmit={handleSubmit}>
+            <div className="auth-field">
+              <label htmlFor="set-password-new">New password</label>
+              <input
+                id="set-password-new"
+                type="password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="set-password-confirm">Confirm password</label>
+              <input
+                id="set-password-confirm"
+                type="password"
+                value={confirm}
+                onChange={e => setConfirm(e.target.value)}
+                    autoComplete="new-password"
+                minLength={8}
+                required
+              />
+            </div>
+            <button type="submit" disabled={loading} aria-busy={loading} className="auth-submit">Continue</button>
           </form>
         </div>
-      </div>
-    </div>
   );
 }
 
 export default function SetPasswordPage() {
   return (
     <Suspense fallback={
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
-      </div>
+      <div className="auth-loading" role="status" aria-label="Loading"><span /></div>
     }>
       <SetPasswordInner />
     </Suspense>

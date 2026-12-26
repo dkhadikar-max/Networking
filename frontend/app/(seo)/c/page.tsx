@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import PublicPage, { Crumbs } from '@/components/public/PublicPage';
 import type { Metadata } from 'next';
 import { APP_URL, APP_NAME } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
@@ -60,82 +61,29 @@ export default async function CirclesIndexPage() {
         ) }} />
       )}
 
-      <div style={{ minHeight: '100vh', background: '#FFF4EC', fontFamily: "'Inter', -apple-system, sans-serif", color: '#1F2937' }}>
-        <nav style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-          background: 'rgba(255,244,236,0.95)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
-          borderBottom: '1px solid rgba(253,232,215,0.6)',
-        }}>
-          <div style={{ maxWidth: 680, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Link href="/" style={{ fontWeight: 800, fontSize: 18, color: '#0F766E', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/logo.png" alt={APP_NAME} width={26} height={26} style={{ borderRadius: 6 }} />
-              {APP_NAME}
-            </Link>
-            <Link href="/signup" style={{ background: '#0F766E', color: '#fff', padding: '9px 18px', borderRadius: 8, fontWeight: 600, fontSize: 13, textDecoration: 'none' }}>
-              Join Free
-            </Link>
+      <PublicPage>
+        <section className="pub-section">
+          <div className="pub-wrap">
+            <div className="pub-narrow">
+              <Crumbs items={[{ label: 'Circles', href: '/c' }]} />
+              <h1 className="pub-h1">Public Circles</h1>
+              <p className="pub-text">Circles are groups around one topic. These are posts from {APP_NAME} members about what they&apos;re building, hiring for and need help with. Join free to reply.</p>
+              <div className="circle-list">
+                {posts.length === 0 ? (
+                  <p className="circle-empty">No public posts right now. Join free to see the Circles inside {APP_NAME}.</p>
+                ) : posts.map(post => (
+                  <Link key={post.id} href={`/c/${post.id}`}>
+                    <strong>{post.excerpt}</strong>
+                    <p className="circle-meta">
+                      {post.author_first_name ? `${post.author_first_name} in ` : 'In '}{post.group_name}{post.tags.length > 0 && `, about ${post.tags[0]}`}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
-        </nav>
-
-        <div style={{ maxWidth: 640, margin: '0 auto', padding: '100px 24px 80px' }}>
-          <p style={{ fontSize: 13, color: '#9CA3AF', marginBottom: 12 }}>
-            <Link href="/" style={{ color: '#0F766E', textDecoration: 'none' }}>Home</Link> › Circles
-          </p>
-          <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', fontWeight: 800, letterSpacing: -0.5, marginBottom: 10 }}>
-            Public Circles
-          </h1>
-          <p style={{ fontSize: 15, color: '#6B7280', lineHeight: 1.6, marginBottom: 40, maxWidth: 520 }}>
-            Real posts from builders on {APP_NAME}: what they&apos;re building, hiring for, and looking to collaborate on. Join free to reply and connect.
-          </p>
-
-          {posts.length === 0 ? (
-            <div style={{ background: '#fff', borderRadius: 16, padding: '32px 28px', textAlign: 'center', color: '#6B7280', fontSize: 14 }}>
-              No public posts yet. Check back soon.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {posts.map(post => (
-                <Link
-                  key={post.id}
-                  href={`/c/${post.id}`}
-                  style={{
-                    display: 'block', background: '#fff', borderRadius: 14,
-                    padding: '18px 20px', textDecoration: 'none', color: 'inherit',
-                    border: '1px solid rgba(226,232,240,.8)',
-                  }}
-                >
-                  {post.tags.length > 0 && (
-                    <span style={{
-                      display: 'inline-block', background: '#CCFBF1', color: '#0F766E',
-                      fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 100,
-                      marginBottom: 8, letterSpacing: '0.02em', textTransform: 'uppercase',
-                    }}>
-                      {post.tags[0]}
-                    </span>
-                  )}
-                  <p style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.5, marginBottom: 8, color: '#1F2937' }}>
-                    {post.excerpt}
-                  </p>
-                  <p style={{ fontSize: 12.5, color: '#9CA3AF' }}>
-                    {post.author_first_name ? `${post.author_first_name} in ` : 'In '}
-                    <strong style={{ color: '#6B7280' }}>{post.group_name}</strong>
-                  </p>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <footer style={{ borderTop: '1px solid #FDE8D7', padding: '32px 24px', textAlign: 'center' }}>
-          <p style={{ fontSize: 13, color: '#9CA3AF' }}>
-            © {new Date().getFullYear()} buildyournetwork.online ·{' '}
-            <Link href="/privacy" style={{ color: '#0F766E', textDecoration: 'none' }}>Privacy</Link>
-            {' · '}
-            <Link href="/terms" style={{ color: '#0F766E', textDecoration: 'none' }}>Terms</Link>
-          </p>
-        </footer>
-      </div>
+        </section>
+      </PublicPage>
     </>
   );
 }

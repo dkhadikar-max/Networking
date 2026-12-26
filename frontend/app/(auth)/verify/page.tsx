@@ -4,7 +4,6 @@ import { Suspense, useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
-import Button from '@/components/ui/Button';
 import { safeNext, withNext } from '@/lib/authRedirect';
 
 const RESEND_COOLDOWN_S = 60;
@@ -99,22 +98,22 @@ function VerifyForm() {
   // unverified while the context settles) falls through to the normal form.
   if (user?.email_verified) {
     return (
-      <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 space-y-4 text-center">
-        <h1 className="text-2xl font-bold text-[var(--text)]">Your email is already verified</h1>
-        <p className="text-sm text-[var(--sub)]">There&apos;s nothing left to confirm here.</p>
-        <Button type="button" onClick={() => router.replace(safeNext(next))} fullWidth>Continue →</Button>
+      <div className="auth-stack">
+        <h1 className="auth-title">Your email is already verified</h1>
+        <p className="auth-intro">There&apos;s nothing left to confirm here.</p>
+        <button type="button" onClick={() => router.replace(safeNext(next))} className="auth-submit">Continue</button>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 space-y-6">
+    <div className="auth-stack">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--text)]">Verify your email</h1>
-        <p className="text-sm text-[var(--sub)] mt-1">
+        <h1 className="auth-title">Verify your email</h1>
+        <p className="auth-intro">
           We sent a 6-digit code to{' '}
           {targetEmail ? (
-            <strong className="font-semibold text-[var(--text)]">{targetEmail}</strong>
+            <strong>{targetEmail}</strong>
           ) : (
             'your email'
           )}
@@ -123,19 +122,20 @@ function VerifyForm() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">{error}</div>
+        <p className="auth-error" role="alert">{error}</p>
       )}
       {resent && (
-        <div className="p-3 rounded-xl bg-green-50 border border-green-200 text-green-700 text-sm">Email sent. Check your inbox.</div>
+        <p className="auth-notice" role="status">Email sent. Check your inbox.</p>
       )}
       {resendError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">{resendError}</div>
+        <p className="auth-error" role="alert">{resendError}</p>
       )}
 
-      <form onSubmit={handleVerify} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-[var(--text)] mb-1.5">Verification code</label>
+      <form onSubmit={handleVerify}>
+        <div className="auth-field">
+          <label htmlFor="verify-verification-code">Verification code</label>
           <input
+            id="verify-verification-code"
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
@@ -144,18 +144,18 @@ function VerifyForm() {
             onChange={e => setOtp(e.target.value.replace(/\D/g, ''))}
             required
             placeholder="123456"
-            className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--sur2)] text-sm text-center tracking-[0.4em] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent"
+            className="auth-code"
           />
         </div>
-        <Button type="submit" loading={loading} fullWidth>Verify email</Button>
+        <button type="submit" disabled={loading} aria-busy={loading} className="auth-submit">Verify email</button>
       </form>
 
-      <p className="text-center text-sm text-[var(--sub)]">
+      <p className="auth-switch">
         Didn&apos;t get the code?{' '}
         <button
           onClick={handleResend}
           disabled={resending || cooldown > 0}
-          className="text-[var(--primary)] font-semibold hover:underline disabled:opacity-40"
+         
         >
           {resending ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend'}
         </button>
@@ -166,16 +166,10 @@ function VerifyForm() {
 
 export default function VerifyPage() {
   return (
-    <div style={{ fontFamily: 'var(--font-sans)', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '28px 20px' }}>
-      <div style={{ width: '100%', maxWidth: 420 }}>
-        <Suspense fallback={
-          <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 text-center text-sm text-[var(--sub)]">
-            Loading verification…
-          </div>
+            <Suspense fallback={
+          <div className="auth-loading" role="status" aria-label="Loading"><span /></div>
         }>
           <VerifyForm />
         </Suspense>
-      </div>
-    </div>
   );
 }

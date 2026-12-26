@@ -15,11 +15,11 @@ export const metadata: Metadata = buildMetadata({
 });
 
 const faqs = [
-  { q: 'Is BYN only for startup founders?', a: 'No. BYN is built for everyone building something: founders, engineers, designers, investors, mentors, and creators. But intent-based matching makes it especially effective for founders who need co-founders, early hires, or investors fast.' },
-  { q: 'How do I find a co-founder on BYN?', a: 'Set your intent to "Find Co-founder", add your skills and what you are building, and BYN surfaces founders with complementary backgrounds in your city or nationwide. Matching is mutual. Both parties must show interest before messaging opens.' },
-  { q: 'Can I network with investors on BYN?', a: 'Yes. Investors set their intent to "Investing" and discover founders seeking funding. Founders set their intent to "Looking for Investment" to surface in investor searches. No cold emails required.' },
-  { q: 'How is BYN different from LinkedIn for founders?', a: 'LinkedIn is a resume network built for employers and recruiters. BYN is an action network. Everyone states what they are actively looking for right now. You only connect with people who want the same thing, cutting through noise.' },
-  { q: 'Is BYN free for founders?', a: 'Yes. BYN is free: 30 daily swipes, direct messaging after matching, and location-based discovery. Premium (₹249/mo) gives you 200 daily swipes and priority messages that reach anyone directly.' },
+  { q: "Is BYN only for startup founders?", a: "No. Engineers, designers, investors, mentors, freelancers and creators can all join. Founders use it to meet possible co-founders, early hires and investors in one place." },
+  { q: "How do I find a co-founder on BYN?", a: "Choose “Find Co-founder” as a goal, add your skills, and say what you’re building and who you’re looking for. BYN shows you people whose goals and work fit yours, and tells you why. Search near you, among remote workers, or worldwide." },
+  { q: "Can I network with investors on BYN?", a: "Yes. Choose “Investment Opportunities” as a goal, whether you are raising or investing. Then say what you’re raising for, so investors who see your profile know why to connect." },
+  { q: "How is BYN different from LinkedIn for founders?", a: "LinkedIn profiles describe a career. BYN profiles say what someone is looking for and working on now, so you know why a conversation makes sense before you start it." },
+  { q: "Is BYN free for founders?", a: "Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free. There is an optional paid plan with extras." },
 ];
 
 export default function NetworkingForFoundersPage() {
@@ -33,11 +33,11 @@ export default function NetworkingForFoundersPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline="The networking app built for startup founders"
-        subheadline="Connect with founders actively building. Find your co-founder, first investor, or early team, matched by intent, not algorithm."
-        body="Founders don't have time for LinkedIn noise. Build Your Network shows you professionals who are actively looking to collaborate, co-found, or invest, right now. Set your intent (co-founder search, hiring, investment), add your skills, and discover the right people in your city or nationwide. Unlike traditional networking apps, BYN requires mutual interest before messaging opens, so every conversation starts with genuine alignment."
-        tags={['Co-founder search', 'Startup networking', 'Investor access', 'Founder community', 'Early hiring']}
+        subheadline="Find a co-founder, a first investor or an early teammate who has said they’re looking for someone like you."
+        body="Founders need particular people at particular moments. On Build Your Network you choose your goals, say what you’re building, and see people whose goals and work fit. You can stay near your city, look for people who work remotely, or go worldwide. Chat opens when you both connect."
+        goal="Co-founder"
         faqs={faqs}
-        cta="Join India's founder network, free"
+        cta="Find the person your startup is missing."
         breadcrumb={[{ label: 'Networking for Founders', href: url }]}
       />
     </>

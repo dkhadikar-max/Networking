@@ -12,23 +12,24 @@ import {
 export default function FeedbackWidget() {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  function close() { setOpen(false); setDone(false); }
+  function close() { setOpen(false); setDone(false); setFailed(false); }
 
   return (
     <>
-      <button className="feedback-tab" onClick={() => setOpen(true)}>
+      <button type="button" className="feedback-link" onClick={() => setOpen(true)}>
         <IconFeedback size={18} strokeWidth={2.2} />
-        <span>Feedback</span>
+        Give feedback
       </button>
 
       {open && (
         <>
           <div className="feedback-overlay" onClick={close} />
-          <div className="feedback-modal">
+          <div className="feedback-modal" role="dialog" aria-modal="true" aria-label="Give feedback">
             <div className="feedback-header">
-              <h3>Share Your Thoughts</h3>
-              <button className="feedback-close" onClick={close}>
+              <h3>Give feedback</h3>
+              <button className="feedback-close" aria-label="Close" onClick={close}>
                 <IconClose size={20} strokeWidth={2} />
               </button>
             </div>
@@ -38,8 +39,8 @@ export default function FeedbackWidget() {
                   <div className="success-icon flex items-center justify-center">
                     <IconSuccess size={32} strokeWidth={2.2} />
                   </div>
-                  <h4 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '8px', color: 'var(--text)' }}>Thank You</h4>
-                  <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: '1.6' }}>Your feedback has been received. We review every submission personally.</p>
+                  <h4 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '8px', color: 'var(--text)' }}>Thank you</h4>
+                  <p style={{ fontSize: '14px', color: 'var(--text-soft)', marginBottom: '24px', lineHeight: '1.6' }}>Your feedback has been received.</p>
                   <button className="feedback-done" onClick={close}>Close</button>
                 </div>
               ) : (
@@ -50,13 +51,13 @@ export default function FeedbackWidget() {
                   const message = (form.elements.namedItem('message') as HTMLTextAreaElement).value;
                   const emailInput = form.elements.namedItem('email') as HTMLInputElement | null;
                   const email = emailInput?.value?.trim() || undefined;
-                  try { await apiPost('/api/feedback', { category, message, ...(email ? { email } : {}) }); } catch {}
-                  setDone(true);
+                  try { await apiPost('/api/feedback', { category, message, ...(email ? { email } : {}) }); setDone(true); }
+                  catch { setFailed(true); }
                 }}>
                   <p className="feedback-intro">Help us improve Build Your Network. Your feedback shapes the product.</p>
                   <div className="feedback-field">
-                    <label>What is this about?</label>
-                    <select name="category" defaultValue="" required>
+                    <label htmlFor="fb-topic">What is this about?</label>
+                    <select id="fb-topic" name="category" defaultValue="" required>
                       <option value="" disabled>Select a topic</option>
                       <option value="bug">Bug or issue</option>
                       <option value="feature">Feature request</option>
@@ -66,17 +67,18 @@ export default function FeedbackWidget() {
                     </select>
                   </div>
                   <div className="feedback-field">
-                    <label>Your feedback</label>
-                    <textarea name="message" rows={5} required placeholder="Describe what you experienced, what you expected, and what happened instead..." />
+                    <label htmlFor="fb-message">Your feedback</label>
+                    <textarea id="fb-message" name="message" rows={5} required placeholder="Describe what you experienced, what you expected, and what happened instead..." />
                   </div>
                   <div className="feedback-field">
-                    <label>Email (optional)</label>
-                    <input type="email" name="email" placeholder="you@example.com" />
+                    <label htmlFor="fb-email">Email (optional)</label>
+                    <input id="fb-email" type="email" name="email" placeholder="you@example.com" />
                     <span className="field-hint">Only if you&apos;d like us to follow up</span>
                   </div>
+                  {failed && <p className="feedback-error" role="alert">That didn&apos;t send. Try again, or email support@buildyournetwork.online.</p>}
                   <button type="submit" className="feedback-submit">
                     <IconSend size={16} strokeWidth={2} />
-                    Send Feedback
+                    Send feedback
                   </button>
                 </form>
               )}
