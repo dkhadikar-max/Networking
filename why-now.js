@@ -126,13 +126,18 @@ function updateAgeDays(date, now) {
 }
 
 // ── WHO GETS IT ──
-// Members who joined on or after a date, plus a few named accounts (emails or ids). No rule at all: everyone.
+// On unless switched off by name, so new members get it without anyone setting anything.
+export const switchedOn = v => !/^(false|off|no|0)$/i.test(String(v ?? '').trim());
+// Members who joined on or after a date (NEW_SINCE unless another is given), plus a few named accounts
+// (emails or ids). The date can also be the word "all": everyone.
+export const NEW_SINCE = '2026-12-26';
 export function trialFrom(joinedSince, members) {
-  const date = String(joinedSince ?? '').trim();
+  const date = String(joinedSince ?? '').trim() || NEW_SINCE;
+  const everyone = date.toLowerCase() === 'all';
   const named = new Set(String(members ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
   const since = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date + 'T00:00:00+05:30') : NaN; // the day starts in India
-  const badDate = !!date && Number.isNaN(since);
-  return { everyone: !date && !named.size, since, named, badDate };
+  const badDate = !everyone && Number.isNaN(since);
+  return { everyone, since, named, badDate };
 }
 export function inTrial(trial, user) {
   if (!user) return false;

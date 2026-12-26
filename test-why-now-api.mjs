@@ -213,9 +213,9 @@ async function main() {
     const T = makeTranslator(pool), T0 = makeTranslator(before); translators.push(T.server, T0.server);
     for (const t of translators) await new Promise(r => t.listen(0, '127.0.0.1', r));
     const [on, off, trial] = await Promise.all([
-      startServer(T.server.address().port, { WHY_NOW_ENABLED: 'true' }, KEEP ? 4555 : undefined),
-      startServer(T0.server.address().port, {}),
-      startServer(T.server.address().port, { WHY_NOW_ENABLED: 'true', WHY_NOW_JOINED_SINCE: '2026-12-01', WHY_NOW_MEMBERS: 'tester@example.test' }),
+      startServer(T.server.address().port, { WHY_NOW_JOINED_SINCE: 'all' }, KEEP ? 4555 : undefined),
+      startServer(T0.server.address().port, { WHY_NOW_ENABLED: 'false' }),
+      startServer(T.server.address().port, { WHY_NOW_JOINED_SINCE: '2026-12-01', WHY_NOW_MEMBERS: 'tester@example.test' }),
     ]);
     check('both servers booted', on.exited === null && off.exited === null && /Server on port/.test(on.out) && /Server on port/.test(off.out), on.out.slice(-300) + off.out.slice(-300));
 
@@ -378,7 +378,7 @@ async function main() {
       check('so does deletion by an admin', r.status === 200 && await gone(victim), r);
       // Third path: the inactivity cycle, which runs at server start.
       const idle = await mk('Idle', { company_name: 'X', right_now: 'y', deletion_scheduled_at: new Date(Date.now() - 1000).toISOString() });
-      const third = await startServer(T.server.address().port, { WHY_NOW_ENABLED: 'true' });
+      const third = await startServer(T.server.address().port, { WHY_NOW_JOINED_SINCE: 'all' });
       check('and so does the inactivity clean-up', await waitFor(() => gone(idle), 90000), third.out.slice(-500));
     }
 
