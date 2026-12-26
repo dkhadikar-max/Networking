@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, faqSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
@@ -29,8 +29,8 @@ export default function LinkedinAlternativePage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'Intent-based professional networking, not LinkedIn noise.', [{ name: 'LinkedIn Alternative', url }])) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPageSchema(title, url, 'Intent-based professional networking, not LinkedIn noise.', [{ name: 'LinkedIn Alternative', url }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline="A LinkedIn alternative for finding people to work with"
         subheadline="LinkedIn shows you who people are. Build Your Network shows you what they’re looking for."

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { INDUSTRIES, APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { faqSchema, webPageSchema } from '@/lib/seo/schema';
+import { jsonLd, faqSchema, webPageSchema } from '@/lib/seo/schema';
 import SeoHub from '@/components/seo/SeoHub';
 
 export const metadata: Metadata = buildMetadata({
@@ -35,8 +35,8 @@ export default function IndustriesHubPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoHub
         headline="Industry-Specific Professional Networking in India"
         intro="People in your industry already understand your problems. Find founders, engineers and investors in your field who have said what they’re looking for."

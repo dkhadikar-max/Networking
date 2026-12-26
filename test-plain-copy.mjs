@@ -80,5 +80,8 @@ let appFiles = 0;
 })(path.join(root, 'NetworkApp/src'));
 check(`no long dashes in the phone app (${appFiles} files)`, appFiles > 20 && !app.length, app);
 
+const joined = fs.readFileSync(path.join(root, 'server.js'), 'utf8').match(/\b(?:Please|Try again)(?!d)[a-z]+[^'"`]{0,30}/g) || [];
+check('no words run together in server messages', !joined.length, joined);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

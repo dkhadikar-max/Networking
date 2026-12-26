@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { jsonLd } from '@/lib/seo/schema';
 import type { Metadata } from 'next';
 import AuthRedirect from '@/components/public/AuthRedirect';
 import Pairing from '@/components/public/Pairing';
@@ -169,7 +170,7 @@ export default function HomePage() {
       {/* JSON-LD schema */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        dangerouslySetInnerHTML={{ __html: jsonLd({
           '@context': 'https://schema.org',
           '@type': 'WebPage',
           '@graph': [
