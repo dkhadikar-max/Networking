@@ -13,7 +13,7 @@ export default function AboutPage() {
       <p className="text-[var(--muted)] text-sm mb-8">Founded 2024 &middot; India</p>
 
       <Section title="Our mission">
-        <p>Most professional networks show you who people are &mdash; their title, their company, their headline. Build Your Network (BYN) shows you what people want. Every profile declares a clear intent: looking for a co-founder, open to freelance work, available to mentor, raising or investing. We built BYN because the most useful professional connections start with a shared purpose, not a shared job title.</p>
+        <p>Most professional networks show you who people are &mdash; their title, their company, their headline. Build Your Network (BYN) shows you what people want. People choose their goals when they join: looking for a co-founder, open to freelance work, available to mentor, raising or investing. We built BYN because the most useful professional connections start with a shared purpose, not a shared job title.</p>
       </Section>
 
       <Section title="What we believe">
@@ -27,7 +27,7 @@ export default function AboutPage() {
       <Section title="What makes BYN different">
         <ul>
           <li><strong>Intent-based discovery.</strong> You discover people based on shared purpose, not shared connections or job titles.</li>
-          <li><strong>Trust score.</strong> Every profile carries a transparent trust score based on verification depth, connection quality, and community feedback.</li>
+          <li><strong>Trust score.</strong> Every profile carries a trust score out of 100. It goes up as someone completes their profile, adds photos and links, and gets verified.</li>
           <li><strong>Relevance over volume.</strong> We optimize for the quality of a connection, not the size of a network.</li>
         </ul>
       </Section>
@@ -37,7 +37,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="Where we operate">
-        <p>BYN launched India-first and supports founders and entrepreneurs across every major Indian city, with GPS-based discovery from 10 km to nationwide. We&apos;ve since expanded to international hubs across the United States, United Kingdom, Europe, and beyond, for founders connecting with India-based technical co-founders and operators.</p>
+        <p>BYN started in India and is open to people worldwide. You can look for people within 200 km of your city, people who work remotely, or everyone, wherever they are.</p>
       </Section>
 
       <Section title="Get in touch">

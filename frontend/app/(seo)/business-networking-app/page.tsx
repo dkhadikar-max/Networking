@@ -15,11 +15,11 @@ export const metadata: Metadata = buildMetadata({
 });
 
 const faqs = [
-  { q: 'What makes BYN different from other business networking apps?', a: 'Most networking apps are passive directories — you build a profile and wait. BYN is an action network. Every user states their current intent (hiring, fundraising, co-founder search, partnerships, mentorship), and the app matches you with people who have the complementary intent. You only connect with people who want the same thing you do.' },
-  { q: 'Who uses BYN for business networking?', a: 'Founders, investors, freelancers, startup employees, operators, consultants, creators, and senior professionals all use BYN. The common thread is that everyone on the platform is actively building something and looking to connect with the right people to move faster.' },
-  { q: 'How does BYN prevent spam and low-quality connections?', a: 'BYN uses mutual-interest matching — messaging only opens after both parties express interest. Combined with trust scoring, email verification, and intent signals, the platform naturally filters for genuine connection intent. There is no mass cold-messaging.' },
-  { q: 'Can I network with people outside my city on BYN?', a: 'Yes. BYN has city-based discovery by default (for in-person meetups and local collaborations) but also offers nationwide search. You can filter by location, intent, industry, and skills to find exactly the type of professional you are looking for anywhere in India.' },
-  { q: 'Is BYN free to use for business networking?', a: 'Yes — 30 daily connections, mutual messaging, and city/nationwide discovery are all free. Premium (₹249/mo) gives 200 daily connections, priority messages, and advanced filters for higher-velocity networking.' },
+  { q: "What makes BYN different from other business networking apps?", a: "Members choose up to three goals and say what they’re working on. BYN uses that to decide who you see first, and shows you the reasons on each person’s card." },
+  { q: "Who uses BYN for business networking?", a: "It is made for founders, investors, freelancers, consultants, creators and people working in startups, and it is open to anyone with a professional goal." },
+  { q: "How does BYN prevent spam and low-quality connections?", a: "Chat opens when you both connect. Connects are limited each day, and messages sent before a match are limited too, so nobody can write to everyone at once." },
+  { q: "Can I network with people outside my city on BYN?", a: "Yes. You can switch between people within 200 km, people who work remotely, and everyone worldwide." },
+  { q: "Is BYN free to use for business networking?", a: "Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free. There is an optional paid plan with extras." },
 ];
 
 export default function BusinessNetworkingAppPage() {
@@ -33,11 +33,11 @@ export default function BusinessNetworkingAppPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline="The business networking app that matches by intent"
-        subheadline="Stop collecting connections. Start making them count. BYN matches professionals by what they're actively looking for — founder, investor, or collaborator."
-        body="Most business networking apps let you connect with anyone and leave you to work out why. On Build Your Network, both people have stated what they are looking for before a connection is made. If you are building a startup, growing a business or looking for a new opportunity, BYN shows you professionals who want what you offer."
-        tags={['Intent-based networking', 'No spam connections', 'Verified professionals', 'City + nationwide', 'Startup-first']}
+        subheadline="Know what someone is looking for before you connect, whether that’s a partner, a client, a hire or an investor."
+        body="Most business networking apps let you connect with anyone and leave you to work out why. On Build Your Network, people say what they’re looking for and what they’re working on. If you are starting a company, growing a business or looking for your next project, you see people whose goals and work fit yours."
+        goal="Hiring"
         faqs={faqs}
-        cta="Start networking with intent — free"
+        cta="Network with a reason."
         breadcrumb={[{ label: 'Business Networking App', href: url }]}
       />
     </>

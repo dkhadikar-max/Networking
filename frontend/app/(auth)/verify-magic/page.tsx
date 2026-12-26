@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
-import Button from '@/components/ui/Button';
 import type { User } from '@/lib/types';
 import { safeNext, withNext } from '@/lib/authRedirect';
 
@@ -162,9 +161,9 @@ function VerifyMagicInner() {
 
   if (linkStatus === 'checking') {
     return (
-      <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 text-center space-y-3">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin mx-auto" />
-        <p className="text-sm text-[var(--sub)]">Signing you in…</p>
+      <div className="auth-stack">
+        <div className="auth-loading"><span /></div>
+        <p className="auth-intro">Signing you in…</p>
       </div>
     );
   }
@@ -176,60 +175,67 @@ function VerifyMagicInner() {
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 space-y-6">
+    <div className="auth-stack">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--text)]">
+        <h1 className="auth-title">
           {fbStage === 'code' ? 'Enter your code' : 'Use a verification code'}
         </h1>
-        <p className="text-sm text-[var(--sub)] mt-1">
+        <p className="auth-intro">
           {linkStatus === 'error'
             ? `${linkError} — you can request a fresh sign-in code below instead.`
             : fbStage === 'code'
-              ? <>We sent a 6-digit code to <strong className="font-semibold text-[var(--text)]">{fbEmail}</strong>.</>
+              ? <>We sent a 6-digit code to <strong>{fbEmail}</strong>.</>
               : 'Enter your email and we\'ll send you a 6-digit code.'}
         </p>
       </div>
 
       {fbError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">{fbError}</div>
+        <p className="auth-error" role="alert">{fbError}</p>
       )}
       {fbSent && !fbError && fbStage === 'code' && (
-        <div className="p-3 rounded-xl bg-green-50 border border-green-200 text-green-700 text-sm">Email sent — check your inbox.</div>
+        <p className="auth-notice" role="status">Email sent — check your inbox.</p>
       )}
 
       {fbStage === 'email' ? (
-        <form onSubmit={handleFbSendCode} className="space-y-4">
-          <input
-            type="email"
-            value={fbEmail}
-            onChange={e => setFbEmail(e.target.value)}
-            required
-            placeholder="you@example.com"
-            className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--sur2)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent"
-          />
-          <Button type="submit" loading={fbSending} fullWidth>Send code</Button>
+        <form onSubmit={handleFbSendCode}>
+          <div className="auth-field">
+            <label htmlFor="magic-email">Email</label>
+            <input
+              id="magic-email"
+              type="email"
+              value={fbEmail}
+              onChange={e => setFbEmail(e.target.value)}
+              required
+              placeholder="you@example.com"
+            />
+          </div>
+          <button type="submit" disabled={fbSending} aria-busy={fbSending} className="auth-submit">Send code</button>
         </form>
       ) : (
-        <form onSubmit={handleFbVerifyCode} className="space-y-4">
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={6}
-            value={fbCode}
-            onChange={e => setFbCode(e.target.value.replace(/\D/g, ''))}
-            required
-            placeholder="123456"
-            className="w-full px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--sur2)] text-sm text-center tracking-[0.4em] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent"
-          />
-          <Button type="submit" loading={fbVerifying} fullWidth>Verify</Button>
-          <p className="text-center text-sm text-[var(--sub)]">
+        <form onSubmit={handleFbVerifyCode}>
+          <div className="auth-field">
+            <label htmlFor="magic-code">Verification code</label>
+            <input
+              id="magic-code"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              value={fbCode}
+              onChange={e => setFbCode(e.target.value.replace(/\D/g, ''))}
+              required
+              placeholder="123456"
+              className="auth-code"
+            />
+          </div>
+          <button type="submit" disabled={fbVerifying} aria-busy={fbVerifying} className="auth-submit">Verify</button>
+          <p className="auth-switch">
             Didn&apos;t get the code?{' '}
             <button
               type="button"
               onClick={handleFbResend}
               disabled={fbSending || fbCooldown > 0}
-              className="text-[var(--primary)] font-semibold hover:underline disabled:opacity-40"
+             
             >
               {fbSending ? 'Sending…' : fbCooldown > 0 ? `Resend in ${fbCooldown}s` : 'Resend'}
             </button>
@@ -242,16 +248,10 @@ function VerifyMagicInner() {
 
 export default function VerifyMagicPage() {
   return (
-    <div style={{ fontFamily: 'var(--font-sans)', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '28px 20px' }}>
-      <div style={{ width: '100%', maxWidth: 420 }}>
-        <Suspense fallback={
-          <div className="bg-white rounded-2xl shadow-[var(--shadow-md)] p-8 text-center text-sm text-[var(--sub)]">
-            Loading…
-          </div>
+            <Suspense fallback={
+          <div className="auth-loading" role="status" aria-label="Loading"><span /></div>
         }>
           <VerifyMagicInner />
         </Suspense>
-      </div>
-    </div>
   );
 }

@@ -1,6 +1,6 @@
 export const APP_URL = 'https://buildyournetwork.online';
 export const APP_NAME = 'Build Your Network';
-export const APP_DESCRIPTION = 'The professional networking app built for founders, builders, and ambitious professionals in India.';
+export const APP_DESCRIPTION = 'The professional networking app built for founders, builders, and ambitious professionals.';
 export const OG_IMAGE = `${APP_URL}/assets/logo.png`;
 
 export interface CityData {
@@ -50,8 +50,8 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'Software-as-a-Service founders, product managers, and engineers',
     tags: ['Product', 'Engineering', 'Growth', 'Sales', 'Customer Success'],
     faqs: [
-      { q: 'How do I find SaaS co-founders on BYN?', a: 'Set your intent to "Find Co-founder", add SaaS and your tech stack as skills, and enable discovery. BYN surfaces SaaS founders with complementary skills near you or nationwide.' },
-      { q: 'Can I find SaaS investors on Build Your Network?', a: 'Yes. Filter by intent "Investment Opportunities" to connect with angel investors and VCs actively looking for SaaS deals in India.' },
+      { q: 'How do I find SaaS co-founders on BYN?', a: 'Choose "Find Co-founder" as a goal, add SaaS and your tech stack to your profile, and say what you are building. BYN shows you people whose goals and work fit, near you or worldwide.' },
+      { q: 'Can I find SaaS investors on Build Your Network?', a: 'You can look for them. Choose "Investment Opportunities" as a goal and say what you are raising for, so investors who see your profile know why to connect.' },
     ],
   },
   fintech: {
@@ -59,8 +59,8 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'Fintech founders, engineers, compliance experts, and investors',
     tags: ['Payments', 'Lending', 'WealthTech', 'InsurTech', 'Compliance'],
     faqs: [
-      { q: 'Where can fintech founders network in India?', a: 'Build Your Network is the best place for fintech founders to connect with engineers, compliance advisors, and investors. Filter by Fintech interest to find the right people.' },
-      { q: 'How do I find a fintech co-founder?', a: 'Create a BYN profile, set your skills (payments, lending, regulatory), and set intent to "Find Co-founder". BYN matches you with complementary fintech builders.' },
+      { q: 'Where can fintech founders network in India?', a: 'On Build Your Network, fintech founders can look for engineers, compliance advisors and investors. Add Fintech to your interests so people who share it can see that.' },
+      { q: 'How do I find a fintech co-founder?', a: 'Choose "Find Co-founder" as a goal, add your skills, such as payments, lending or regulation, and say who you need. BYN shows you people whose goals and work fit.' },
     ],
   },
   'ai-ml': {
@@ -68,8 +68,8 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'AI researchers, ML engineers, and applied AI product builders',
     tags: ['Machine Learning', 'Deep Learning', 'NLP', 'Computer Vision', 'MLOps'],
     faqs: [
-      { q: 'How do I network with AI engineers in India?', a: 'BYN has a growing community of AI/ML engineers and researchers. Add AI / ML to your interests and set your intent to find the collaborators you need.' },
-      { q: 'Where can AI founders find technical co-founders?', a: 'Build Your Network matches AI founders with ML engineers based on shared skills and intent. Filter by location or search nationwide.' },
+      { q: 'How do I network with AI engineers in India?', a: 'Add AI / ML to your interests, choose your goals and say what you are working on. BYN shows you when you share skills or interests with someone.' },
+      { q: 'Where can AI founders find technical co-founders?', a: 'On Build Your Network. Choose "Find Co-founder" as a goal, describe what you are building and the skills you need, and search near you, among remote workers or worldwide.' },
     ],
   },
   ecommerce: {
@@ -77,8 +77,8 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'D2C founders, marketplace builders, and e-commerce operators',
     tags: ['D2C', 'Marketplace', 'Logistics', 'Supply Chain', 'Growth'],
     faqs: [
-      { q: 'How do I find e-commerce collaborators on BYN?', a: 'Set E-commerce as your interest on BYN and set your intent. You will be matched with D2C founders, logistics experts, and growth marketers building in the space.' },
-      { q: 'Can I find investors for my D2C brand on Build Your Network?', a: 'Yes. Many angel investors on BYN are actively looking for D2C investment opportunities. Set your intent to "Find Investors" to surface them.' },
+      { q: 'How do I find e-commerce collaborators on BYN?', a: 'Add E-commerce to your interests, choose your goals and say what you are working on. You will see people whose goals, skills or interests fit yours.' },
+      { q: 'Can I find investors for my D2C brand on Build Your Network?', a: 'You can look for them. Choose "Investment Opportunities" as a goal, describe your brand, and say what you are raising for.' },
     ],
   },
   healthtech: {
@@ -86,7 +86,7 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'Health tech founders, doctors-turned-entrepreneurs, and med-tech builders',
     tags: ['Digital Health', 'MedTech', 'Telemedicine', 'Health Data', 'Pharma'],
     faqs: [
-      { q: 'How do I network with healthtech founders in India?', a: 'Add HealthTech to your BYN profile interests and enable discovery. You will be matched with doctors, health tech engineers, and investors focused on healthcare.' },
+      { q: 'How do I network with healthtech founders in India?', a: 'Add HealthTech to your interests and say what you are working on. BYN tells you when you share skills or interests with someone, or when their work fits what you are looking for.' },
     ],
   },
   edtech: {
@@ -94,7 +94,7 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'EdTech founders, educators, and learning product builders',
     tags: ['Online Learning', 'Skill Development', 'K-12', 'Higher Education', 'Assessment'],
     faqs: [
-      { q: 'Where can EdTech founders network in India?', a: 'Build Your Network has a strong EdTech community. Add EdTech to your interests and connect with founders, educators, and EdTech investors.' },
+      { q: 'Where can EdTech founders network in India?', a: 'On Build Your Network. Add EdTech to your interests, choose your goals, and look for founders, educators and investors near you or across the country.' },
     ],
   },
   agritech: {
@@ -102,7 +102,7 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'AgriTech founders, agronomists, and rural tech builders',
     tags: ['Precision Farming', 'Agri-Fintech', 'Cold Chain', 'Farm-to-Market', 'Crop Tech'],
     faqs: [
-      { q: 'How do I find AgriTech co-founders in India?', a: 'BYN matches AgriTech founders with agronomists, engineers, and rural market experts based on shared interests and location — including Tier 2 cities.' },
+      { q: 'How do I find AgriTech co-founders in India?', a: 'Choose "Find Co-founder" as a goal, add AgriTech to your interests and say who you need. You can join from any city, including Tier 2 cities.' },
     ],
   },
   'web3': {
@@ -110,7 +110,7 @@ export const INDUSTRIES: Record<string, IndustryData> = {
     description: 'Web3 founders, blockchain developers, and DeFi builders',
     tags: ['Blockchain', 'DeFi', 'NFT', 'Smart Contracts', 'DAO'],
     faqs: [
-      { q: 'Where can Web3 builders network in India?', a: 'Build Your Network has an active Web3 community. Add Web3 / Crypto to your interests and connect with blockchain developers, DeFi founders, and crypto investors.' },
+      { q: 'Where can Web3 builders network in India?', a: 'On Build Your Network. Add Web3 / Crypto to your interests, choose your goals, and look for developers, founders and investors near you or worldwide.' },
     ],
   },
 };
@@ -128,8 +128,8 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Product managers, CPOs, and product-led founders',
     lookingFor: ['Engineers', 'Designers', 'Co-founders', 'Mentors', 'Investors'],
     faqs: [
-      { q: 'How can product managers network in India?', a: 'Build Your Network matches PMs with engineers, designers, and other product leaders based on intent. Add "Product Management" as a skill and start discovering.' },
-      { q: 'Where do PMs find co-founders to build startups?', a: 'BYN is the best place for PMs to find technical co-founders. Set intent to "Find Co-founder" and specify your skills — BYN surfaces matched engineers and designers.' },
+      { q: 'How can product managers network in India?', a: 'Add "Product Management" as a skill, choose your goals and say what you are working on. BYN uses these to decide who you see first.' },
+      { q: 'Where do PMs find co-founders to build startups?', a: 'On Build Your Network. Choose "Find Co-founder" as a goal, add your skills, and describe the engineer or designer you need.' },
     ],
   },
   founder: {
@@ -137,8 +137,8 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Startup founders at every stage, from idea to Series B+',
     lookingFor: ['Co-founders', 'Engineers', 'Investors', 'Advisors', 'Early customers'],
     faqs: [
-      { q: 'What is the best networking app for startup founders in India?', a: 'Build Your Network (BYN) is purpose-built for founders. Unlike LinkedIn, BYN matches you with co-founders, investors, and advisors based on your startup stage and intent.' },
-      { q: 'How do I find a co-founder in India?', a: 'Create a BYN profile, set intent to "Find Co-founder", add your skills, and enable discovery. BYN surfaces founders with complementary skills within your radius or nationwide.' },
+      { q: 'What is the best networking app for startup founders in India?', a: 'It depends on what you need. Build Your Network is made for meeting co-founders, investors and advisors: members choose their goals and say what they are building, so you know why a conversation makes sense.' },
+      { q: 'How do I find a co-founder in India?', a: 'Create a free BYN profile, choose "Find Co-founder" as a goal, and add your skills and what you are building. Look at people within 200 km first, or search worldwide.' },
     ],
   },
   engineer: {
@@ -146,7 +146,7 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Developers and engineers looking to build, collaborate, or co-found',
     lookingFor: ['Co-founders', 'PMs', 'Designers', 'Interesting projects', 'Startup roles'],
     faqs: [
-      { q: 'How can software engineers find startup co-founders?', a: 'Add your tech stack to BYN skills, set intent to "Find Co-founder" or "Find Opportunities", and enable discovery. BYN matches you with non-technical founders who need your expertise.' },
+      { q: 'How can software engineers find startup co-founders?', a: 'Add your tech stack as skills and choose "Find Co-founder" or "Find Opportunities" as a goal. Say what kind of product you want to build, so founders can see it.' },
     ],
   },
   designer: {
@@ -154,7 +154,7 @@ export const ROLES: Record<string, RoleData> = {
     description: 'UX/UI designers, design leads, and design-focused founders',
     lookingFor: ['Engineers', 'Co-founders', 'Freelance clients', 'Design-led startups'],
     faqs: [
-      { q: 'How do designers network with startup founders on BYN?', a: 'Add Design as a skill, set intent to "Find Clients" or "Find Co-founder", and BYN will surface startup founders actively looking for design talent and collaboration.' },
+      { q: 'How do designers network with startup founders on BYN?', a: 'Add Design as a skill and choose "Find Clients" or "Find Co-founder" as a goal. Say what kind of team you want to design for, so founders can see it.' },
     ],
   },
   'growth-marketer': {
@@ -162,7 +162,7 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Growth hackers, performance marketers, and CMOs',
     lookingFor: ['Startups to join', 'Co-founders', 'Consulting clients', 'Marketing tools'],
     faqs: [
-      { q: 'How do growth marketers find startups to work with on BYN?', a: 'Set your skills to Growth, Marketing, and SEO, and intent to "Find Clients" or "Find Opportunities". BYN matches you with founders actively looking for growth expertise.' },
+      { q: 'How do growth marketers find startups to work with on BYN?', a: 'Add skills such as Growth, Marketing and SEO, and choose "Find Clients" or "Find Opportunities" as a goal. Say what kind of startup you want to work with.' },
     ],
   },
   investor: {
@@ -170,8 +170,8 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Angel investors, VCs, and family offices looking for deals',
     lookingFor: ['Founders', 'Deal flow', 'Co-investors', 'Sector experts'],
     faqs: [
-      { q: 'How do investors find startups on Build Your Network?', a: 'Set intent to "Investment Opportunities" on BYN and filter by sector interests. Founders actively seeking investment will appear in your discovery feed.' },
-      { q: 'Can investors use BYN to source deals?', a: 'Yes. BYN\'s intent-based matching surfaces founders who are explicitly looking for investment, reducing cold outreach noise.' },
+      { q: 'How do investors find startups on Build Your Network?', a: 'Choose "Investment Opportunities" as a goal, add your sectors as interests, and read what each founder is building and looking for.' },
+      { q: 'Can investors use BYN to source deals?', a: 'Yes, as one of several sources. Founders who are raising can say so in their profile. BYN is still young, so expect to browse people rather than a long list of deals.' },
     ],
   },
   mentor: {
@@ -179,7 +179,7 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Experienced operators and founders offering mentorship',
     lookingFor: ['Early-stage founders to guide', 'Advisory board roles', 'Community'],
     faqs: [
-      { q: 'How do mentors connect with founders on BYN?', a: 'Set intent to "Mentorship" on BYN. Founders actively looking for mentors will appear in your feed, and you can connect with those whose stage and sector match your expertise.' },
+      { q: 'How do mentors connect with founders on BYN?', a: 'Choose "Mentorship" as a goal and say what you can help with. Use the Mentorship filter in Discover to see others with that goal, and connect with those you can help.' },
     ],
   },
   freelancer: {
@@ -187,7 +187,7 @@ export const ROLES: Record<string, RoleData> = {
     description: 'Freelance developers, designers, writers, and consultants',
     lookingFor: ['Startup clients', 'Long-term projects', 'Referral networks'],
     faqs: [
-      { q: 'How do freelancers find startup clients on BYN?', a: 'Set intent to "Find Clients" and add your skills. BYN surfaces startup founders who need freelance help — without the competition of traditional freelance platforms.' },
+      { q: 'How do freelancers find startup clients on BYN?', a: 'Choose "Find Clients" as a goal and add your skills. Say what kind of client you want, then agree the work directly with them. BYN takes no commission.' },
     ],
   },
 };
