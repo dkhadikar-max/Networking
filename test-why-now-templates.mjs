@@ -124,13 +124,15 @@ check('clearing an update works', v({ company_update: { text: '', source_url: ''
 console.log('\n--- who gets it ---');
 const member = (created_at, extra = {}) => ({ id: 'ID-1', email: 'New@Example.test', created_at, ...extra });
 const t = W.trialFrom('2026-12-26', ' tester@example.test, ID-9 ');
-check('with no rule, everyone', W.inTrial(W.trialFrom('', undefined), member('2020-01-01T00:00:00Z')));
+check('with nothing set, new members only', W.inTrial(W.trialFrom('', undefined), member('2026-12-27T00:00:00Z')) && !W.inTrial(W.trialFrom(undefined, ''), member('2026-12-01T00:00:00Z')));
+check('"all" is everyone', W.inTrial(W.trialFrom(' All ', ''), member('2020-01-01T00:00:00Z')) && !W.trialFrom('all', '').badDate);
+check('on unless switched off', [undefined, '', 'true'].every(W.switchedOn) && ['false', ' False', 'off', '0', 'no'].every(v => !W.switchedOn(v)));
 check('joined on the day, from midnight in India', W.inTrial(t, member('2026-12-25T18:30:00Z')) && !W.inTrial(t, member('2026-12-25T18:29:59Z')));
 check('joined later is in, long ago is out', W.inTrial(t, member('2027-01-05T10:00:00+00:00')) && !W.inTrial(t, member('2026-05-01T00:00:00Z')));
 check('named accounts are in, by email or id, whatever the case', W.inTrial(t, member('2020-01-01', { email: 'TESTER@example.test' })) && W.inTrial(t, member('2020-01-01', { id: 'id-9' })));
 check('no join date is out', !W.inTrial(t, member(null)) && !W.inTrial(t, null));
 check('an unreadable date lets nobody in by date, and says so', ['26-12-2026', 'soon', '2026-13-40'].every(d => { const b = W.trialFrom(d, ''); return b.badDate && !b.everyone && !W.inTrial(b, member('2027-01-01T00:00:00Z')); }));
-check('only named accounts', !W.inTrial(W.trialFrom('', 'a@b.c'), member('2027-01-01T00:00:00Z')) && W.inTrial(W.trialFrom('', 'a@b.c'), member('2020-01-01', { email: 'a@b.c' })));
+check('naming accounts keeps new members in', W.inTrial(W.trialFrom('', 'a@b.c'), member('2027-01-01T00:00:00Z')) && W.inTrial(W.trialFrom('', 'a@b.c'), member('2020-01-01', { email: 'a@b.c' })));
 check('domain', W.domainOf('https://www.Tally.example.com/x') === 'tally.example.com' && W.domainOf('nope') === null);
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -99,11 +99,12 @@ const uuidv4 = () => crypto.randomUUID();
 const SLACK_SIGNUP_WEBHOOK_URL   = process.env.SLACK_SIGNUP_WEBHOOK_URL   || null;
 const SLACK_FEEDBACK_WEBHOOK_URL = process.env.SLACK_FEEDBACK_WEBHOOK_URL || null;
 
-// Why Now (the seven-day match insight). Off unless set to exactly "true"; needs migrations/029_why_now.sql.
-const WHY_NOW_ENABLED = process.env.WHY_NOW_ENABLED === 'true';
-// Who gets it while it is on (why-now.js trialFrom): members who joined on or after WHY_NOW_JOINED_SINCE
-// (YYYY-MM-DD), plus anyone named in WHY_NOW_MEMBERS (account emails or ids, comma-separated). With neither
-// set, everyone. A date that can't be read lets nobody in by date.
+// Why Now (the seven-day match insight). On by default for new members; WHY_NOW_ENABLED=false switches it
+// off for everyone. Needs migrations/029_why_now.sql.
+const WHY_NOW_ENABLED = whyNow.switchedOn(process.env.WHY_NOW_ENABLED);
+// Who gets it (why-now.js trialFrom): members who joined on or after WHY_NOW_JOINED_SINCE (YYYY-MM-DD, or
+// "all" for everyone; NEW_SINCE in why-now.js when not set), plus anyone named in WHY_NOW_MEMBERS (account
+// emails or ids, comma-separated). A date that can't be read lets nobody in by date.
 const WHY_NOW_TRIAL = whyNow.trialFrom(process.env.WHY_NOW_JOINED_SINCE, process.env.WHY_NOW_MEMBERS);
 if (WHY_NOW_ENABLED && WHY_NOW_TRIAL.badDate) console.error('[WhyNow] WHY_NOW_JOINED_SINCE is not a YYYY-MM-DD date: no member gets Why Now by join date');
 const whyNowOnFor = u => WHY_NOW_ENABLED && whyNow.inTrial(WHY_NOW_TRIAL, u);
