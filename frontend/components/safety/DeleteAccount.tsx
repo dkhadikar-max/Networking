@@ -44,10 +44,10 @@ export default function DeleteAccount({ premium }: { premium?: boolean }) {
         <SafetyDialog title="Delete your account?" busy={busy} onClose={() => setOpen(false)}>
           <form onSubmit={submit}>
             <ul className="mb-3 pl-5 list-disc flex flex-col gap-1.5 text-[14px] leading-relaxed text-slate-600">
-              <li>Your profile, photos and the messages you sent are deleted, and your Circle posts stop showing.</li>
+              <li>Your profile, photos, Circle posts and the messages you sent are deleted.</li>
               <li>People you talked to keep their own messages, from a chat with &quot;Deleted User&quot;.</li>
               {premium && <li>Your Premium ends now, including any time you have left.</li>}
-              <li>We keep payment records and reports. See our <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#157A6E] underline">Privacy Policy</a>.</li>
+              <li>We keep some records, such as payments and reports. See our <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#157A6E] underline">Privacy Policy</a>.</li>
             </ul>
             <p className="mb-3 text-[14px] font-semibold text-slate-900">This happens right away and cannot be undone.</p>
             <label className="block mb-4">

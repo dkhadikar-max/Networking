@@ -649,7 +649,7 @@ async function act(action,uid,btn){
 // ── DELETE USER
 async function delUser(uid,btn){
   btn.disabled=true;
-  if(!confirm('Permanently delete this user?\n\nRemoves their profile, messages and blocks. Reports are kept. Cannot be undone.')){btn.disabled=false;return}
+  if(!confirm('Permanently delete this user?\n\nRemoves their profile, messages, Circle posts and blocks. Reports are kept. Cannot be undone.')){btn.disabled=false;return}
   try{
     await apiCall('DELETE','/api/admin/users/'+uid);
     const row=document.getElementById('row-'+uid);if(row)row.remove();

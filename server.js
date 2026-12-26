@@ -6444,7 +6444,7 @@ app.delete('/api/me', auth, async (req, res) => {
     // for the published period -> eligible for controlled expiry afterwards. The expiry job is a
     // defined follow-up (docs/payments-refund-chargeback-retention-spec-2026-10-08.md), not built yet;
     // migrations/026 makes the payments->users FK ON DELETE RESTRICT so nothing can erase them by accident.
-    if (!(await clearWhyNowData(id))) return res.status(500).json({ error: 'Failed to delete account' });
+    if (!(await clearWhyNowData(id)) || !(await eraseCirclePosts(id))) return res.status(500).json({ error: 'Failed to delete account' });
     const { error: selfDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (selfDelErr) { console.error('Self-delete error:', selfDelErr); return res.status(500).json({ error: 'Failed to delete account' }); }
     authCacheInvalidate(id); // deleted_at just changed
@@ -8414,6 +8414,29 @@ async function clearWhyNowData(id) {
   return failed.length === 0;
 }
 
+// Account deletion (all three paths): erases what the member wrote in Circles, including the copies of it in
+// their own notifications. The emptied rows stay, hidden like every post of a deleted account: deleting them
+// would cascade to circle_post_reports (migration 018), and reports are kept as evidence. revoked_at makes a
+// public post's address answer 410 (gone). Returns false (after logging) if anything may be left; the caller
+// must then stop.
+async function eraseCirclePosts(id) {
+  const steps = [
+    () => supabase.from('circle_posts').update({ revoked_at: new Date().toISOString() }).eq('user_id', id).not('indexed_at', 'is', null),
+    () => supabase.from('circle_posts').update({ text: '', tags: [], structured_meta: {}, links: [], public_excerpt: null,
+      public_opt_in: false, public_opt_in_at: null, indexed_at: null }).eq('user_id', id),
+    () => supabase.from('notifications').update({ ref_text: null }).eq('user_id', id),
+  ];
+  for (const step of steps) {
+    const { error } = await step();
+    // A database without the table has nothing to erase. A missing column is a failure: the text would stay.
+    if (error && !['PGRST205', '42P01'].includes(error.code)) {
+      console.error(`[account deletion] Circle posts cleanup FAILED for ${id}:`, error.message);
+      return false;
+    }
+  }
+  return true;
+}
+
 // The one daily job (see why_now_daily in the migration). Also runs with the flag off, so reports still expire.
 async function runWhyNowDaily() {
   try {
@@ -9246,7 +9269,7 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     await supabase.from('user_acquisition').delete().eq('user_id', id);
     await supabase.from('push_subscriptions').delete().eq('user_id', id);
     // payments: retained, see the note in DELETE /api/me.
-    if (!(await clearWhyNowData(id))) return res.status(500).json({ error: 'Failed to delete user' });
+    if (!(await clearWhyNowData(id)) || !(await eraseCirclePosts(id))) return res.status(500).json({ error: 'Failed to delete user' });
     const { error: adminDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (adminDelErr) { console.error('Admin delete error:', adminDelErr); return res.status(500).json({ error: 'Failed to delete user' }); }
     authCacheInvalidate(id); // deleted_at just changed
@@ -9386,7 +9409,7 @@ app.get('/api/admin/reports', adminAuth, async (req, res) => {
       })),
       ...postReports.data.map(r => ({
         id: r.id, kind: 'post', reason: r.reason, created_at: r.created_at, from: r.from_user,
-        about: posts.get(r.post_id)?.user_id, post_text: posts.get(r.post_id)?.text ?? null,
+        about: posts.get(r.post_id)?.user_id, post_text: posts.get(r.post_id)?.text || null, // '' = erased with its account
       })),
     ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
@@ -12369,7 +12392,7 @@ app.listen(PORT, () => {
         await supabase.from('user_acquisition').delete().eq('user_id', id);
         await supabase.from('push_subscriptions').delete().eq('user_id', id);
         // payments: retained, see the note in DELETE /api/me.
-        if (!(await clearWhyNowData(id))) continue; // logged there; the account stays due and is retried next cycle
+        if (!(await clearWhyNowData(id)) || !(await eraseCirclePosts(id))) continue; // logged there; the account stays due and is retried next cycle
         const { error: anonymizeErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
         if (anonymizeErr) {
           console.error(`[Retention] FAILED to anonymize ${id} (its related data was already removed):`, anonymizeErr.message);
