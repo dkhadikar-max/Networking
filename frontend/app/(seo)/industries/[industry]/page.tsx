@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = INDUSTRIES[industry];
   if (!data) return {};
   return buildMetadata({
-    title: `${data.name} Networking — Connect with ${data.name} Professionals`,
+    title: `${data.name} Networking: Connect with ${data.name} Professionals`,
     description: `Build Your Network connects ${data.description} in India. Find co-founders, collaborators, and investors in ${data.name}.`,
     canonical: `/industries/${industry}`,
     keywords: [
@@ -45,7 +45,7 @@ export default async function IndustryPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Connect with ${data.name} founders and professionals`}
-        subheadline={`Build Your Network connects ${data.description} across India. Find co-founders, collaborators, and investors — matched by intent, not just keywords.`}
+        subheadline={`Build Your Network connects ${data.description} across India. Find co-founders, collaborators, and investors, matched by intent, not just keywords.`}
         body={`Build Your Network (BYN) shows you people in ${data.name} who have said what they are looking for, so you can find those who want what you offer. You can be building in ${data.name}, investing in it, or looking for a co-founder with complementary skills.`}
         tags={data.tags}
         faqs={faqs}

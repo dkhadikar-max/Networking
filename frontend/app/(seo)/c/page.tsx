@@ -39,8 +39,8 @@ async function fetchIndex(): Promise<PublicCirclePost[]> {
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({
-    title: 'Public Circles — Real Conversations from Builders',
-    description: `Browse public posts from ${APP_NAME}'s Circles — builders sharing what they're working on, hiring for, and looking to collaborate on. Join to reply and connect.`,
+    title: 'Public Circles: Real Conversations from Builders',
+    description: `Browse public posts from ${APP_NAME}'s Circles: builders sharing what they're working on, hiring for, and looking to collaborate on. Join to reply and connect.`,
     canonical: '/c',
     keywords: ['circles', 'builder community', 'startup community', 'founder conversations'],
   });
@@ -86,12 +86,12 @@ export default async function CirclesIndexPage() {
             Public Circles
           </h1>
           <p style={{ fontSize: 15, color: '#6B7280', lineHeight: 1.6, marginBottom: 40, maxWidth: 520 }}>
-            Real posts from builders on {APP_NAME} — what they&apos;re building, hiring for, and looking to collaborate on. Join free to reply and connect.
+            Real posts from builders on {APP_NAME}: what they&apos;re building, hiring for, and looking to collaborate on. Join free to reply and connect.
           </p>
 
           {posts.length === 0 ? (
             <div style={{ background: '#fff', borderRadius: 16, padding: '32px 28px', textAlign: 'center', color: '#6B7280', fontSize: 14 }}>
-              No public posts yet — check back soon.
+              No public posts yet. Check back soon.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

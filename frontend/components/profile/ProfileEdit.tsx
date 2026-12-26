@@ -283,7 +283,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
             )}
           </div>
           <p style={{ fontSize: 12, color: 'var(--dim)' }}>
-            Upload up to 6 photos — at least 1 is required.
+            Upload up to 6 photos. At least 1 is required.
           </p>
         </div>
 

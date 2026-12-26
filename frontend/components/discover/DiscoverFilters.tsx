@@ -80,7 +80,7 @@ export default function DiscoverFilters({ open, current, onApply, onClose, isPre
   const intentHint = draft.intents.length === 0
     ? 'Select up to 3'
     : draft.intents.length === 1
-      ? '1 of 3 — add up to 2 more to broaden'
+      ? '1 of 3. Add up to 2 more to broaden'
       : `${draft.intents.length} selected`;
 
   return (

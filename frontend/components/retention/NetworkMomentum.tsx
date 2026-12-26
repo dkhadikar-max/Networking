@@ -73,7 +73,7 @@ export default function NetworkMomentum({ score, connections, activeConversation
             ? 'Add a photo and make your first connection to get started.'
             : score < 55
             ? 'Message your connections regularly to keep momentum growing.'
-            : 'Keep it up — strong networks compound over time.'}
+            : 'Keep it up. Strong networks compound over time.'}
         </p>
       )}
     </div>

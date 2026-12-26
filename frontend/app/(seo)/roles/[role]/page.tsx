@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = ROLES[role];
   if (!data) return {};
   return buildMetadata({
-    title: `Networking for ${data.name}s in India — Build Your Network`,
+    title: `Networking for ${data.name}s in India | Build Your Network`,
     description: `Build Your Network is the best professional networking platform for ${data.name}s in India. ${data.description}. Find the right people based on intent.`,
     canonical: `/roles/${role}`,
     keywords: [
@@ -38,8 +38,8 @@ export default async function RolePage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(data.faqs)) }} />
       <SeoPage
         headline={`The professional network built for ${data.name}s`}
-        subheadline={`${data.description} — matched by intent, skills, and shared goals on Build Your Network.`}
-        body={`As a ${data.name}, the connections that matter most are with people who understand your context and are actively looking for what you bring. Build Your Network (BYN) is the only Indian professional network built on intent-based matching. Unlike LinkedIn — where everyone is present but few are relevant — BYN shows you people who are actively looking to ${data.lookingFor.slice(0, 3).join(', ').toLowerCase()}, and more. Set your role, add your skills, choose your intent, and start discovering the right people today.`}
+        subheadline={`${data.description}, matched by intent, skills, and shared goals on Build Your Network.`}
+        body={`As a ${data.name}, the connections that matter most are with people who understand your context and are actively looking for what you bring. Build Your Network (BYN) is the only Indian professional network built on intent-based matching. Unlike LinkedIn, where everyone is present but few are relevant, BYN shows you people who are actively looking to ${data.lookingFor.slice(0, 3).join(', ').toLowerCase()}, and more. Set your role, add your skills, choose your intent, and start discovering the right people today.`}
         tags={data.lookingFor}
         faqs={data.faqs}
         cta={`Join thousands of ${data.name}s on BYN`}

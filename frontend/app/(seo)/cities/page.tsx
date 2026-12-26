@@ -5,7 +5,7 @@ import { webPageSchema } from '@/lib/seo/schema';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Professional Networking in Indian Cities',
-  description: 'Discover and connect with founders, freelancers, and professionals in your city. Build Your Network covers 25+ Indian cities with intent-based matching — Bengaluru, Mumbai, Hyderabad, Delhi, Pune, and more.',
+  description: 'Discover and connect with founders, freelancers, and professionals in your city. Build Your Network covers 25+ Indian cities with intent-based matching: Bengaluru, Mumbai, Hyderabad, Delhi, Pune, and more.',
   canonical: '/cities',
   keywords: [
     'professional networking India',
@@ -23,7 +23,7 @@ const faqs = [
   },
   {
     q: 'Can I network with professionals in multiple cities?',
-    a: 'Yes. You can set your discovery to Nationwide or Worldwide to connect with professionals across all Indian cities, or narrow to a specific radius (10–200 km) around your current city.',
+    a: 'Yes. You can set your discovery to Nationwide or Worldwide to connect with professionals across all Indian cities, or narrow to a specific radius (10 to 200 km) around your current city.',
   },
   {
     q: 'Is Build Your Network available in Tier 2 cities?',
@@ -69,7 +69,7 @@ export default function CitiesHubPage() {
             Professional Networking Across Indian Cities
           </h1>
           <p className="text-lg text-[var(--sub)] leading-relaxed">
-            Build Your Network connects founders, freelancers, engineers, mentors, and investors in 25+ Indian cities through intent-based matching. Find the right professionals in your city — or go nationwide.
+            Build Your Network connects founders, freelancers, engineers, mentors, and investors in 25+ Indian cities through intent-based matching. Find the right professionals in your city, or go nationwide.
           </p>
         </section>
 

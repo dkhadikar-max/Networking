@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'About — Build Your Network',
+  title: 'About | Build Your Network',
   description: 'Build Your Network (BYN) is a free, intent-based professional networking platform founded in India in 2024, connecting founders, freelancers, and creators by what they’re looking for.',
 };
 
@@ -13,12 +13,12 @@ export default function AboutPage() {
       <p className="text-[var(--muted)] text-sm mb-8">Founded 2024 &middot; India</p>
 
       <Section title="Our mission">
-        <p>Most professional networks show you who people are &mdash; their title, their company, their headline. Build Your Network (BYN) shows you what people want. Every profile declares a clear intent: looking for a co-founder, open to freelance work, available to mentor, raising or investing. We built BYN because the most useful professional connections start with a shared purpose, not a shared job title.</p>
+        <p>Most professional networks show you who people are: their title, their company, their headline. Build Your Network (BYN) shows you what people want. Every profile declares a clear intent: looking for a co-founder, open to freelance work, available to mentor, raising or investing. We built BYN because the most useful professional connections start with a shared purpose, not a shared job title.</p>
       </Section>
 
       <Section title="What we believe">
         <ul>
-          <li><strong>No spam.</strong> No bulk outreach, no random connection requests &mdash; only intentional, relevant ones.</li>
+          <li><strong>No spam.</strong> No bulk outreach, no random connection requests, only intentional, relevant ones.</li>
           <li><strong>No ads.</strong> Your attention isn&apos;t our product. We don&apos;t sell impressions.</li>
           <li><strong>No data selling.</strong> Your profile data stays yours. We don&apos;t share, sell, or monetize it. See our <Link href="/privacy" className="text-[var(--primary)]">Privacy Policy</Link> for details.</li>
         </ul>
@@ -41,7 +41,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="Get in touch">
-        <p>Questions, feedback, or partnership enquiries &mdash; visit our <Link href="/contact" className="text-[var(--primary)]">Contact page</Link>.</p>
+        <p>For questions, feedback, or partnership enquiries, visit our <Link href="/contact" className="text-[var(--primary)]">Contact page</Link>.</p>
       </Section>
     </article>
   );

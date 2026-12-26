@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — Build Your Network',
+  title: 'Terms of Service | Build Your Network',
   description: 'Terms and conditions for using Build Your Network.',
 };
 
@@ -51,7 +51,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="7. Premium subscriptions">
-        <p>Premium plans are billed in advance on a monthly or quarterly basis. Payments are processed by Razorpay. Prices are listed on the upgrade page and may change with 30 days&apos; notice. Subscriptions automatically expire at the end of the billing period — there is no auto-renewal without your action. We do not offer refunds for partial billing periods except where required by law.</p>
+        <p>Premium plans are billed in advance on a monthly or quarterly basis. Payments are processed by Razorpay. Prices are listed on the upgrade page and may change with 30 days&apos; notice. Subscriptions automatically expire at the end of the billing period. There is no auto-renewal without your action. We do not offer refunds for partial billing periods except where required by law.</p>
       </Section>
 
       <Section title="8. Intellectual property">

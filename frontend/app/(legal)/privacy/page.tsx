@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — Build Your Network',
+  title: 'Privacy Policy | Build Your Network',
   description: 'How Build Your Network collects, uses, and protects your personal data.',
 };
 
@@ -30,8 +30,8 @@ export default function PrivacyPage() {
           <li><strong>Work email:</strong> only if you connect one: the address, and for up to a day a scrambled copy of the code we sent to it. Other users see only the words &ldquo;Work email confirmed&rdquo;, plus the company part of the address if you choose to show it.</li>
           <li><strong>Location data:</strong> approximate GPS coordinates (rounded to ~1 km) if you enable location-based discovery. We never collect precise real-time location.</li>
           <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
-          <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral) — collected once during onboarding.</li>
-          <li><strong>Payment data:</strong> plan type, currency, and Razorpay order/payment IDs. We do not store card numbers — Razorpay handles card processing.</li>
+          <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral), collected once during onboarding.</li>
+          <li><strong>Payment data:</strong> plan type, currency, and Razorpay order/payment IDs. We do not store card numbers. Razorpay handles card processing.</li>
           <li><strong>Device data:</strong> push notification tokens (if you enable notifications). We do not collect device fingerprints or advertising IDs.</li>
         </ul>
       </Section>
@@ -50,12 +50,12 @@ export default function PrivacyPage() {
               ['Verify your email address', 'Contract (Art. 6.1.b)'],
               ['Sign you in with LinkedIn, if you choose to use it', 'Consent (Art. 6.1.a)'],
               ['Check that a real person is joining, by asking new members to connect LinkedIn, GitHub or a work email, and show which one is connected', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
-              ['Share your phone number or contact email with a match who asks for it — only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
+              ['Share your phone number or contact email with a match who asks for it, only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
               ['Send transactional emails (OTP, receipts, deletion warnings)', 'Contract (Art. 6.1.b)'],
               ['Process payments and prevent fraud', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
               ['Analyse aggregate platform usage to improve the product', 'Legitimate interest (Art. 6.1.f)'],
-              ['Analytics tracking (Google Analytics) — only with consent', 'Consent (Art. 6.1.a)'],
-              ['Send marketing emails — only with consent', 'Consent (Art. 6.1.a)'],
+              ['Analytics tracking (Google Analytics), only with consent', 'Consent (Art. 6.1.a)'],
+              ['Send marketing emails, only with consent', 'Consent (Art. 6.1.a)'],
               ['Comply with legal obligations', 'Legal obligation (Art. 6.1.c)'],
             ].map(([p, b]) => (
               <tr key={p} className="border-b border-[var(--border)]">
@@ -76,17 +76,17 @@ export default function PrivacyPage() {
       <Section title="5. Who we share your data with">
         <p>We share data only with the vendors listed below, each under a data processing agreement:</p>
         <ul>
-          <li><strong>Supabase</strong> (database hosting, EU/US region) — stores all user data.</li>
-          <li><strong>Cloudinary</strong> (media storage) — stores profile photos.</li>
-          <li><strong>Resend</strong> (transactional email) — sends OTP, receipts, and system emails.</li>
-          <li><strong>Razorpay</strong> (payments, India) — processes premium subscriptions.</li>
-          <li><strong>Expo</strong> (push notifications) — delivers in-app notifications.</li>
-          <li><strong>Google Analytics</strong> (analytics, consent-gated) — aggregated usage stats.</li>
-          <li><strong>Cloudflare</strong> (network delivery and Cloudflare Web Analytics) — cookieless, aggregated page-view and performance statistics.</li>
-          <li><strong>Google Sign-In</strong> (optional) — if you choose &ldquo;Sign in with Google&rdquo;, Google confirms your identity and shares your name, email address and whether that email is verified. We do not receive your Google password or access your Google account.</li>
-          <li><strong>LinkedIn</strong> (optional) — if you choose &ldquo;Continue with LinkedIn&rdquo; or &ldquo;Connect with LinkedIn&rdquo;, LinkedIn shares your LinkedIn account ID, name, email address, whether that email is confirmed, and photo. We do not receive your LinkedIn password, read your connections or post for you.</li>
-          <li><strong>GitHub</strong> (optional) — if you connect GitHub, GitHub shares your public profile. We do not ask for your GitHub email, code or private data.</li>
-          <li><strong>Railway</strong> (hosting) — runs the application server.</li>
+          <li><strong>Supabase</strong> (database hosting, EU/US region): stores all user data.</li>
+          <li><strong>Cloudinary</strong> (media storage): stores profile photos.</li>
+          <li><strong>Resend</strong> (transactional email): sends OTP, receipts, and system emails.</li>
+          <li><strong>Razorpay</strong> (payments, India): processes premium subscriptions.</li>
+          <li><strong>Expo</strong> (push notifications): delivers in-app notifications.</li>
+          <li><strong>Google Analytics</strong> (analytics, consent-gated): aggregated usage stats.</li>
+          <li><strong>Cloudflare</strong> (network delivery and Cloudflare Web Analytics): cookieless, aggregated page-view and performance statistics.</li>
+          <li><strong>Google Sign-In</strong> (optional): if you choose &ldquo;Sign in with Google&rdquo;, Google confirms your identity and shares your name, email address and whether that email is verified. We do not receive your Google password or access your Google account.</li>
+          <li><strong>LinkedIn</strong> (optional): if you choose &ldquo;Continue with LinkedIn&rdquo; or &ldquo;Connect with LinkedIn&rdquo;, LinkedIn shares your LinkedIn account ID, name, email address, whether that email is confirmed, and photo. We do not receive your LinkedIn password, read your connections or post for you.</li>
+          <li><strong>GitHub</strong> (optional): if you connect GitHub, GitHub shares your public profile. We do not ask for your GitHub email, code or private data.</li>
+          <li><strong>Railway</strong> (hosting): runs the application server.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>
         <p><strong>Why Now.</strong> For seven days after you match with someone, each of you sees a short insight about the other. It can use the goal you chose, what you wrote about yourself, interests you share, and your company{'’'}s name and update. Only the two of you can open it. It is put together when one of you opens the match and is not stored on our servers. A copy is kept on the viewer{'’'}s device until it expires or they sign out. We count how often insights are used as daily totals, without recording who used them.</p>
@@ -121,7 +121,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="8. Security">
-        <p>Passwords are hashed with bcrypt (cost factor 12). Connections use HTTPS/TLS. API endpoints are rate-limited. We conduct security reviews before major releases. Despite these measures, no system is 100% secure — please use a strong, unique password.</p>
+        <p>Passwords are hashed with bcrypt (cost factor 12). Connections use HTTPS/TLS. API endpoints are rate-limited. We conduct security reviews before major releases. Despite these measures, no system is 100% secure. Please use a strong, unique password.</p>
       </Section>
 
       <Section title="9. Children">

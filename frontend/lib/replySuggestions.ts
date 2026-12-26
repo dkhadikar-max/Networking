@@ -140,7 +140,7 @@ function buildContextualChip(message: string, me: User, other: User): Chip | nul
   const mineMatch = findVocabularyMatch(trimmed, myVocab);
   if (mineMatch) {
     const term = truncField(mineMatch, 40);
-    return { label: 'Shared ground', text: `I've been exploring ${term} too — what are you building around it?` };
+    return { label: 'Shared ground', text: `I've been exploring ${term} too. What are you building around it?` };
   }
 
   // 2. Link-shaped message — name what's being shared rather than a bare
@@ -174,8 +174,8 @@ function buildContextualChip(message: string, me: User, other: User): Chip | nul
   // conversational move than "picking a fresh thread to pull on".
   if (isQuestion) {
     return topic
-      ? { label: 'Answer it', text: `Happy to dig into ${topic} — where should I start?` }
-      : { label: 'Answer it', text: 'Good question — let me think about the best way to answer that.' };
+      ? { label: 'Answer it', text: `Happy to dig into ${topic}. Where should I start?` }
+      : { label: 'Answer it', text: 'Good question. Let me think about the best way to answer that.' };
   }
 
   // 5. Plain statement with an extractable topic — the dominant real-world
@@ -192,7 +192,7 @@ function buildContextualChip(message: string, me: User, other: User): Chip | nul
   // deliberately doesn't presuppose they've already described something,
   // since a bare greeting is the most common thing to land here.
   if (trimmed.length < 20) {
-    return { label: 'Say hi back', text: "Good to hear from you — what have you been up to?" };
+    return { label: 'Say hi back', text: "Good to hear from you. What have you been up to?" };
   }
 
   return null;

@@ -355,7 +355,7 @@ export default function DiscoverFeed() {
                 <IconEmptyDiscover size={26} />
               </div>
               <h3>You&apos;ve seen everyone available right now</h3>
-              <p>Check back later or widen your filters — new members join every day.</p>
+              <p>Check back later or widen your filters. New members join every day.</p>
               <button
                 className="retry-btn"
                 style={{ marginBottom: 10 }}
