@@ -108,6 +108,10 @@ const WHY_NOW_TRIAL = whyNow.trialFrom(process.env.WHY_NOW_JOINED_SINCE, process
 if (WHY_NOW_ENABLED && WHY_NOW_TRIAL.badDate) console.error('[WhyNow] WHY_NOW_JOINED_SINCE is not a YYYY-MM-DD date: no member gets Why Now by join date');
 const whyNowOnFor = u => WHY_NOW_ENABLED && whyNow.inTrial(WHY_NOW_TRIAL, u);
 
+// Stops new orders and turns the pay button into "Notify me". Payments already made still go through:
+// verify and the webhook ignore it.
+const PAYMENTS_PAUSED = process.env.PAYMENTS_PAUSED === 'true';
+
 // ── FIXED: multer fallback returns correct object shape with .single(), .array(), etc. ──
 const multer = multerPkg || (() => {
   const handler = (req, res, next) => res.status(503).json({ error: 'File uploads are temporarily unavailable on this server.' });
@@ -9665,10 +9669,14 @@ app.get('/api/admin/agents', adminAuth, (req, res) => {
 // rule-based diagnosis. Read-only and needs no ANTHROPIC_API_KEY.
 app.get('/api/admin/growth/snapshot', adminAuth, async (req, res) => {
   try {
-    const { collectGrowthSnapshot, diagnose, listWaitingMembers } = await import('./agents/growth-metrics.js');
-    // `waiting` has names and emails for the founder to write to; the agent only ever gets `snapshot`.
-    const [snapshot, waiting] = await Promise.all([collectGrowthSnapshot(supabase), listWaitingMembers(supabase)]);
-    res.json({ snapshot, diagnosis: diagnose(snapshot), waiting });
+    const { collectGrowthSnapshot, diagnose, listWaitingMembers, listInterestedMembers } = await import('./agents/growth-metrics.js');
+    // `waiting` and `interested` have names and emails for the founder to write to; the agent only ever gets `snapshot`.
+    const [snapshot, waiting, interested] = await Promise.all([
+      collectGrowthSnapshot(supabase), listWaitingMembers(supabase),
+      // null = unknown, never an empty list: a failed read must not look like "nobody wants it".
+      listInterestedMembers(supabase).catch(e => { console.error('Premium interest list error:', e.message); return null; }),
+    ]);
+    res.json({ snapshot, diagnosis: diagnose(snapshot), waiting, interested });
   } catch (e) {
     console.error('Growth snapshot error:', e);
     res.status(500).json({ error: 'Internal server error' });
@@ -10009,7 +10017,7 @@ app.post('/api/payments/session', auth, (req, res) => {
 app.get('/api/payments/config', (req, res) => {
   res.json({
     key_id:  process.env.RAZORPAY_KEY_ID || '',
-    enabled: !!razorpay,
+    enabled: !!razorpay && !PAYMENTS_PAUSED,
     plans: {
       monthly:   { INR: PLANS.monthly.INR,   USD: PLANS.monthly.USD   },
       quarterly: { INR: PLANS.quarterly.INR, USD: PLANS.quarterly.USD },
@@ -10017,9 +10025,46 @@ app.get('/api/payments/config', (req, res) => {
   });
 });
 
+// ── PREMIUM INTEREST: "Notify me" on the upgrade page while checkout is off ──
+// Stored in the existing feedback table, one row per member. The admin sees the list with the revenue
+// snapshot (agents/growth-metrics.js listInterestedMembers); nothing is sent automatically.
+const PREMIUM_INTEREST_CATEGORY = 'Premium interest'; // must match agents/growth-metrics.js
+async function hasPremiumInterest(userId) {
+  const { data, error } = await supabase.from('feedback').select('id')
+    .eq('user_id', userId).eq('category', PREMIUM_INTEREST_CATEGORY).limit(1);
+  if (error) throw new Error(error.message);
+  return !!data?.length;
+}
+app.get('/api/premium-interest', auth, async (req, res) => {
+  try { res.json({ interested: await hasPremiumInterest(req.user.id) }); }
+  catch (e) {
+    console.error('Premium interest read error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+app.post('/api/premium-interest', auth, eventsLimiter, async (req, res) => {
+  try {
+    const plan = req.body?.plan;
+    if (!Object.hasOwn(PLANS, plan)) return res.status(400).json({ error: 'Invalid plan. Choose monthly or quarterly' });
+    const cur = req.body.currency === 'USD' ? 'USD' : 'INR';
+    if (!(await hasPremiumInterest(req.user.id))) {
+      const { error } = await supabase.from('feedback').insert({
+        user_id: req.user.id, category: PREMIUM_INTEREST_CATEGORY,
+        message: PLANS[plan][cur].label, created_at: new Date().toISOString(),
+      });
+      if (error) throw new Error(error.message);
+    }
+    res.json({ ok: true, interested: true });
+  } catch (e) {
+    console.error('Premium interest save error:', e.message);
+    res.status(500).json({ error: 'Could not save that. Please try again.' });
+  }
+});
+
 // ── CREATE ORDER ──
 app.post('/api/payments/create-order', auth, async (req, res) => {
   try {
+    if (PAYMENTS_PAUSED) return res.status(503).json({ error: 'Premium is not on sale yet' });
     if (!razorpay) return res.status(503).json({ error: 'Payments not configured on this server' });
     // Must be called with a payment-scoped token (not the full auth JWT)
     if (req.user.scope !== 'payment') return res.status(403).json({ error: 'Use a payment session token — call POST /api/payments/session first' });
