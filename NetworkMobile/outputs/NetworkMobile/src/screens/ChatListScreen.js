@@ -50,7 +50,7 @@ export default function ChatListScreen({ navigation }) {
           {unread > 0 && <View style={s.dot} />}
         </View>
         <View style={s.info}>
-          <Text style={s.name}>{u.name||'—'}</Text>
+          <Text style={s.name}>{u.name||'Member'}</Text>
           <Text style={[s.preview, unread>0 && {fontWeight:'700', color:C.text}]} numberOfLines={1}>{preview}</Text>
         </View>
         <View style={s.meta}>

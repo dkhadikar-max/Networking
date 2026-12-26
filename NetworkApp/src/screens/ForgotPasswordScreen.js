@@ -20,7 +20,7 @@ export default function ForgotPasswordScreen({ navigation }) {
       await api.post('/api/auth/forgot-password', { email: trimmed });
       navigation.navigate('ResetPassword', { email: trimmed });
     } catch (e) {
-      setErr(e.response?.data?.error || 'Could not send reset code — try again');
+      setErr(e.response?.data?.error || 'Could not send reset code. Try again');
     } finally {
       setLoading(false);
     }

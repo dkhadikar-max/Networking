@@ -37,7 +37,7 @@ const SECTIONS = [
   },
   {
     title: 'Who we share with',
-    body: 'We share limited data with: service providers who help us operate the App (hosting, analytics, push notifications) — bound by strict confidentiality obligations; law enforcement when legally required; other users — only what you choose to display on your public profile.',
+    body: 'We share limited data with: service providers who help us operate the App (hosting, analytics, push notifications), bound by strict confidentiality obligations; law enforcement when legally required; other users, only what you choose to display on your public profile.',
   },
   {
     title: 'Your rights',
@@ -45,7 +45,7 @@ const SECTIONS = [
   },
   {
     title: 'Data security',
-    body: 'All data is encrypted in transit (TLS) and at rest. We use industry-standard security practices and regularly review our systems. However, no method of transmission over the internet is 100% secure — we cannot guarantee absolute security.',
+    body: 'All data is encrypted in transit (TLS) and at rest. We use industry-standard security practices and regularly review our systems. However, no method of transmission over the internet is 100% secure. We cannot guarantee absolute security.',
   },
   {
     title: 'Data retention',

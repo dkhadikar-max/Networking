@@ -19,7 +19,7 @@ const SECTIONS = [
   },
   {
     title: '3. Your Account',
-    body: 'You are responsible for safeguarding your login credentials and all activity under your account. Provide accurate, current information. Notify us immediately at support@buildyournetwork.online of any unauthorized use. One account per person — multiple accounts to evade restrictions will result in permanent suspension.',
+    body: 'You are responsible for safeguarding your login credentials and all activity under your account. Provide accurate, current information. Notify us immediately at support@buildyournetwork.online of any unauthorized use. One account per person. Multiple accounts to evade restrictions will result in permanent suspension.',
   },
   {
     title: '4. User Conduct',
@@ -55,7 +55,7 @@ const SECTIONS = [
   },
   {
     title: '12. Governing Law',
-    body: 'These Terms are governed by the laws of India. Disputes shall be submitted to binding arbitration after a 30-day informal resolution period. Class actions are waived — disputes must be resolved individually.',
+    body: 'These Terms are governed by the laws of India. Disputes shall be submitted to binding arbitration after a 30-day informal resolution period. Class actions are waived. Disputes must be resolved individually.',
   },
   {
     title: '13. Contact',

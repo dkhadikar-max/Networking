@@ -58,7 +58,7 @@ export default function PriorityScreen({ navigation }) {
         </View>
         <View style={s.info}>
           <View style={s.nameRow}>
-            <Text style={s.name} numberOfLines={1}>{sender.name || '—'}</Text>
+            <Text style={s.name} numberOfLines={1}>{sender.name || 'Member'}</Text>
             <Text style={s.time}>{fmtTime(item.created_at)}</Text>
           </View>
           {sender.location ? <Text style={s.loc} numberOfLines={1}>📍 {sender.location}</Text> : null}
@@ -78,7 +78,7 @@ export default function PriorityScreen({ navigation }) {
         </View>
         <View style={s.info}>
           <View style={s.nameRow}>
-            <Text style={s.name} numberOfLines={1}>To: {item.to || item.to_user || '—'}</Text>
+            <Text style={s.name} numberOfLines={1}>To: {item.to || item.to_user || 'Member'}</Text>
             <Text style={s.time}>{fmtTime(item.created_at)}</Text>
           </View>
           <Text style={s.msgTxt} numberOfLines={2}>{item.text}</Text>
@@ -91,7 +91,7 @@ export default function PriorityScreen({ navigation }) {
 
   const received = data?.received || [];
   const sent     = data?.sent     || [];
-  const remaining = data?.remaining ?? '—';
+  const remaining = data?.remaining ?? '…';
   const limit     = data?.limit    ?? 3;
 
   const listData = tab === 'received' ? received : sent;

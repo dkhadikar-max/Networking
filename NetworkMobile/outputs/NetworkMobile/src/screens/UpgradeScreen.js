@@ -68,7 +68,7 @@ export default function UpgradeScreen({ navigation }) {
         <TouchableOpacity style={s.payBtn} onPress={handleUpgrade} disabled={loading}>
           {loading
             ? <ActivityIndicator color={C.bg} />
-            : <Text style={s.payTxt}>Pay with Razorpay — ₹399/month</Text>
+            : <Text style={s.payTxt}>Pay with Razorpay: ₹399/month</Text>
           }
         </TouchableOpacity>
         <Text style={s.note}>Cancel anytime · Secure payment · Instant activation</Text>

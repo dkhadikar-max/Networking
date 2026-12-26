@@ -254,7 +254,7 @@ export default function ProfileScreen({ navigation }) {
           <Text style={s.label}>Full Name</Text>
           <TextInput style={s.input} value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={C.dim} />
 
-          <Text style={s.label}>Bio <Text style={s.pts}>(+10 trust pts — write at least 10 chars)</Text></Text>
+          <Text style={s.label}>Bio <Text style={s.pts}>(+10 trust pts: write at least 10 chars)</Text></Text>
           <TextInput style={[s.input, { height: 90, textAlignVertical: 'top' }]}
             value={bio} onChangeText={setBio} placeholder="What drives you professionally…"
             placeholderTextColor={C.dim} multiline />
@@ -346,7 +346,7 @@ export default function ProfileScreen({ navigation }) {
 
         {/* ── Links ───────────────────────────────────────────────────────── */}
         <View style={s.panel}>
-          <SectionHeader title="Links  (+10 trust pts — add at least one)" />
+          <SectionHeader title="Links  (+10 trust pts: add at least one)" />
           {[
             ['LinkedIn URL', linkedin, setLinkedin, 'https://linkedin.com/in/…'],
             ['Instagram handle', instagram, setInstagram, '@yourhandle'],

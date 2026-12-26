@@ -173,7 +173,7 @@ export default function ProfileScreen({ navigation }) {
 
       {!me?.premium && (
         <TouchableOpacity style={s.upgradeBtn} onPress={()=>navigation.navigate('Upgrade')}>
-          <Text style={s.upgradeTxt}>⬡ Upgrade to Premium — ₹399/month</Text>
+          <Text style={s.upgradeTxt}>⬡ Upgrade to Premium: ₹399/month</Text>
         </TouchableOpacity>
       )}
 

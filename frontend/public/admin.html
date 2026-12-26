@@ -324,7 +324,7 @@ function toast(m,t='ok'){const e=document.getElementById('toast');e.textContent=
 function showErr(m){const e=document.getElementById('l-err');e.textContent=m;e.style.display='block'}
 function hideMsgs(){document.getElementById('l-err').style.display='none';document.getElementById('l-ok').style.display='none'}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function timeAgo(iso){if(!iso)return'—';const d=Date.now()-new Date(iso).getTime(),m=Math.floor(d/6e4);if(m<1)return'just now';if(m<60)return m+'m ago';const h=Math.floor(m/60);if(h<24)return h+'h ago';return Math.floor(h/24)+'d ago'}
+function timeAgo(iso){if(!iso)return'n/a';const d=Date.now()-new Date(iso).getTime(),m=Math.floor(d/6e4);if(m<1)return'just now';if(m<60)return m+'m ago';const h=Math.floor(m/60);if(h<24)return h+'h ago';return Math.floor(h/24)+'d ago'}
 
 // ── BACKEND CHECK — GET /api/health returns {ok:true} only from real Railway backend
 (async()=>{
@@ -334,7 +334,7 @@ function timeAgo(iso){if(!iso)return'—';const d=Date.now()-new Date(iso).getTi
     const d=await r.json();
     if(d&&d.ok===true){dot.style.background='#22c55e';txt.style.color='#22c55e';txt.textContent='Backend online'}
     else throw 0;
-  }catch(e){dot.style.background='#ef4444';txt.style.color='#ef4444';txt.textContent='Backend unreachable — check Railway'}
+  }catch(e){dot.style.background='#ef4444';txt.style.color='#ef4444';txt.textContent='Backend unreachable. Check Railway'}
 })();
 
 // ── LOGIN TAB TOGGLE
@@ -359,7 +359,7 @@ async function doLogin(){
     const r=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
     const d=await r.json();
     if(!r.ok){showErr(d.error||'Login failed.');return}
-    if(d.user&&d.user.role!=='admin'){showErr('Access denied — admin only.');return}
+    if(d.user&&d.user.role!=='admin'){showErr('Access denied: admin only.');return}
     enterApp(d.token,d.user);
   }catch(e){showErr('Network error: '+e.message)}
   finally{btn.textContent='Sign In';btn.disabled=false}
@@ -382,7 +382,7 @@ async function doSignup(){
       try{
         const lr=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
         const ld=await lr.json();
-        if(!lr.ok){showErr(ld.error||'Auto-login failed — use Sign In tab.');ok.style.display='none';return}
+        if(!lr.ok){showErr(ld.error||'Auto-login failed. Use Sign In tab.');ok.style.display='none';return}
         if(ld.user&&ld.user.role!=='admin'){showErr('Account created but this email is not on the admin whitelist.');ok.style.display='none';return}
         enterApp(ld.token,ld.user);
       }catch(e){showErr('Auto-login error: '+e.message);document.getElementById('l-ok').style.display='none'}
@@ -493,7 +493,7 @@ async function loadFunnel(){
     if(f.gate_failures){
       html+=`<div style="margin-top:14px;padding:12px 14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:8px;font-size:13px">
         <span style="color:var(--amber);font-weight:600">⚠ ${f.gate_failures}</span>
-        <span style="color:var(--muted)"> completed onboarding but blocked — profile_score &lt; 70</span>
+        <span style="color:var(--muted)"> completed onboarding but blocked: profile_score &lt; 70</span>
       </div>`;
     }
 
@@ -543,8 +543,8 @@ async function loadFunnel(){
       pct:total?Math.round(((r[st.key]||0)-(r[STAGES[i+1].key]||0))/total*100):0,
     })).sort((a,b)=>b.n-a.n);
     let diag='';
-    if(drops[0]&&drops[0].n>0) diag+=`<span style="color:var(--muted)">Biggest drop-off: </span><strong style="color:var(--amber)">${drops[0].label} — ${drops[0].n} users (${drops[0].pct}%)</strong>`;
-    if(f.best_source){const bv=(f.source_breakdown||{})[f.best_source];diag+=`${diag?'<span style="margin:0 12px;color:var(--border)">|</span>':''}` +`<span style="color:var(--muted)">Best source: </span><strong style="color:var(--green)">${f.best_source}${bv?` — ${bv.rate}% CVR`:''}</strong>`;}
+    if(drops[0]&&drops[0].n>0) diag+=`<span style="color:var(--muted)">Biggest drop-off: </span><strong style="color:var(--amber)">${drops[0].label}: ${drops[0].n} users (${drops[0].pct}%)</strong>`;
+    if(f.best_source){const bv=(f.source_breakdown||{})[f.best_source];diag+=`${diag?'<span style="margin:0 12px;color:var(--border)">|</span>':''}` +`<span style="color:var(--muted)">Best source: </span><strong style="color:var(--green)">${f.best_source}${bv?`, ${bv.rate}% CVR`:''}</strong>`;}
     const diagHtml=diag?`<div style="background:rgba(99,102,241,.07);border:1px solid rgba(99,102,241,.2);border-radius:8px;padding:10px 14px;font-size:12px;margin-bottom:14px;">${diag}</div>`:'';
 
     wrap.innerHTML=`
@@ -641,7 +641,7 @@ async function loadSeo(){
         <div class="stat-card"><div class="lbl">Indexed Pages</div><div class="val ct">${d.total_pages}</div><div class="sub">in sitemap.xml</div></div>
         <div class="stat-card"><div class="lbl">Page Views</div><div class="val cg">${(d.total_views||0).toLocaleString()}</div><div class="sub">since last deploy</div></div>
         <div class="stat-card"><div class="lbl">SEO Signups</div><div class="val ca">${d.total_signups||0}</div><div class="sub">landing page attributed</div></div>
-        <div class="stat-card"><div class="lbl">Overall CVR</div><div class="val cp">${d.overall_cvr||'—'}</div><div class="sub">views → signups</div></div>
+        <div class="stat-card"><div class="lbl">Overall CVR</div><div class="val cp">${d.overall_cvr||'n/a'}</div><div class="sub">views → signups</div></div>
         <div class="stat-card"><div class="lbl">IndexNow</div><div class="val ${on('indexnow')?'cg':'cr'}">${on('indexnow')?'✓ ON':'✗ OFF'}</div><div class="sub">Bing/Yandex pings</div></div>
         <div class="stat-card"><div class="lbl">GSC</div><div class="val ${on('gsc')?'cg':'cr'}">${on('gsc')?'✓ ON':'✗ OFF'}</div><div class="sub">Search Console</div></div>
         <div class="stat-card"><div class="lbl">Bing WMT</div><div class="val ${on('bing')?'cg':'cr'}">${on('bing')?'✓ ON':'✗ OFF'}</div><div class="sub">Webmaster Tools</div></div>
@@ -667,7 +667,7 @@ async function loadSeo(){
         <td style="text-align:right;font-size:12px">${c.signups}</td>
         <td style="text-align:right;font-size:12px;font-weight:600;color:${c.views>0?'var(--green)':'var(--muted)'}">${c.cvr}</td>
       </tr>`).join('')
-    :'<tr><td colspan="5" class="empty" style="padding:20px">No city traffic yet — pages need visits after deploy</td></tr>';
+    :'<tr><td colspan="5" class="empty" style="padding:20px">No city traffic yet. Pages need visits after deploy</td></tr>';
     const citiesSection=`
       <div class="sh"><span class="st">Top Cities</span></div>
       <div class="tw" style="margin-bottom:24px"><table>
@@ -768,8 +768,8 @@ async function loadTaskQueue(){
         <td><span class="val ${STATUS_COLORS[t.status]||'cw'}" style="font-size:12px;font-weight:600">${STATUS_LABELS[t.status]||t.status}</span></td>
         <td><span class="badge ba">${esc(t.agent)}</span></td>
         <td style="font-size:12px;color:var(--muted)">${esc(t.type)}</td>
-        <td style="font-size:12px;color:var(--muted)">${t.tokens_used!=null?t.tokens_used.toLocaleString():'—'}</td>
-        <td style="font-size:12px;color:var(--muted)">${t.duration_ms!=null?Math.round(t.duration_ms/100)/10+'s':'—'}</td>
+        <td style="font-size:12px;color:var(--muted)">${t.tokens_used!=null?t.tokens_used.toLocaleString():'n/a'}</td>
+        <td style="font-size:12px;color:var(--muted)">${t.duration_ms!=null?Math.round(t.duration_ms/100)/10+'s':'n/a'}</td>
         <td style="font-size:11px;color:var(--muted)">${timeAgo(t.created_at)}</td>
         <td class="actions">
           ${t.status==='pending'?`<button class="ab a-ver" onclick="execTask('${esc(t.id)}',this)">Execute</button>`:''}
@@ -811,7 +811,7 @@ async function doRunDirect(){
     out.textContent=d.result.output;
     out.style.display='block';
     out.style.color='var(--text)';
-    toast(`Done — ${d.result.tokens_in+d.result.tokens_out} tokens in ${Math.round(d.result.duration_ms/100)/10}s`);
+    toast(`Done: ${d.result.tokens_in+d.result.tokens_out} tokens in ${Math.round(d.result.duration_ms/100)/10}s`);
   }catch(e){
     out.textContent='Error: '+e.message;out.style.display='block';out.style.color='var(--red)';
     toast(e.message,'err');
@@ -892,8 +892,8 @@ async function loadAgents(){
   try{
     const d=await apiCall('GET','/api/admin/agents');
     bar.innerHTML=d.anthropic_configured
-      ?'<div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--green);margin-bottom:0">Anthropic API configured — agents ready</div>'
-      :'<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--amber);margin-bottom:0">ANTHROPIC_API_KEY not set — set in Railway environment variables to enable agent execution</div>';
+      ?'<div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--green);margin-bottom:0">Anthropic API configured. Agents ready</div>'
+      :'<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--amber);margin-bottom:0">ANTHROPIC_API_KEY not set. Add it in Railway environment variables to enable agent execution</div>';
     reg.innerHTML=d.agents.map(a=>`
       <div class="stat-card">
         <div class="lbl">${esc(a.name)}</div>
@@ -976,7 +976,7 @@ async function advanceWorkflow(id,btn){
 
 async function runAllWorkflow(id,btn){
   btn.disabled=true;btn.textContent='Running…';
-  toast('Running all steps — this may take 1-2 minutes…');
+  toast('Running all steps. This may take 1-2 minutes…');
   try{const d=await apiCall('POST',`/api/admin/agents/workflow/${id}/run-all`);toast('Workflow '+d.workflow.status);await loadWorkflows();}
   catch(e){toast(e.message,'err')}finally{btn.disabled=false;btn.textContent='Run All'}
 }
@@ -1036,11 +1036,11 @@ async function loadLgStatus(){
   try{
     const d=await apiCall('GET','/api/admin/langgraph/status');
     if(!d.enabled){
-      bar.innerHTML='<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--amber)">LangGraph not enabled — set LANGGRAPH_URL in Railway environment to activate</div>';
+      bar.innerHTML='<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--amber)">LangGraph not enabled. Set LANGGRAPH_URL in Railway environment to activate</div>';
     }else if(d.reachable===false){
-      bar.innerHTML=`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:#ef4444">LangGraph service unreachable${d.error?' — '+esc(d.error):''}</div>`;
+      bar.innerHTML=`<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:#ef4444">LangGraph service unreachable${d.error?': '+esc(d.error):''}</div>`;
     }else{
-      bar.innerHTML=`<div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--green)">LangGraph service connected — ${esc(d.service||'byn-ai-orchestrator')} v${esc(d.version||'1.0.0')}</div>`;
+      bar.innerHTML=`<div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--green)">LangGraph service connected: ${esc(d.service||'byn-ai-orchestrator')} v${esc(d.version||'1.0.0')}</div>`;
     }
   }catch(e){
     bar.innerHTML=`<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--amber)">Status check failed: ${esc(e.message)}</div>`;
@@ -1072,10 +1072,10 @@ async function loadLgExecutions(){
     tb.innerHTML=d.executions.map(ex=>`<tr>
       <td><span class="val ${LG_STATUS_COLOR[ex.status]||'cw'}" style="font-size:12px;font-weight:600">${esc(ex.status)}</span></td>
       <td style="font-size:12px">${esc(ex.task_type)}</td>
-      <td>${ex.critic_score!=null?`<span class="val ${ex.critic_score>=.75?'cg':'ca'}" style="font-size:12px;font-weight:600">${Math.round(ex.critic_score*100)}%</span>`:'—'}</td>
-      <td style="font-size:12px;color:var(--muted)">${ex.tokens_total!=null?ex.tokens_total.toLocaleString():'—'}</td>
+      <td>${ex.critic_score!=null?`<span class="val ${ex.critic_score>=.75?'cg':'ca'}" style="font-size:12px;font-weight:600">${Math.round(ex.critic_score*100)}%</span>`:'n/a'}</td>
+      <td style="font-size:12px;color:var(--muted)">${ex.tokens_total!=null?ex.tokens_total.toLocaleString():'n/a'}</td>
       <td style="font-size:11px;color:var(--muted)">${timeAgo(ex.created_at)}</td>
-      <td style="font-size:11px;color:var(--muted)">${ex.completed_at?timeAgo(ex.completed_at):'—'}</td>
+      <td style="font-size:11px;color:var(--muted)">${ex.completed_at?timeAgo(ex.completed_at):'n/a'}</td>
       <td class="actions"><button class="ab a-ver" onclick="viewLgExecution('${esc(ex.id)}')">View</button></td>
     </tr>`).join('');
   }catch(e){tb.innerHTML=`<tr class="lr"><td colspan="7" style="color:var(--muted)">${esc(e.message)}</td></tr>`}
@@ -1095,12 +1095,12 @@ async function doLgRun(){
     const endpoint=mode==='sync'?'/api/admin/langgraph/run':'/api/admin/langgraph/run/async';
     const d=await apiCall('POST',endpoint,{task_type:taskType,payload});
     if(mode==='async'){
-      out.textContent=`Queued — execution_id: ${d.execution_id}\nRefresh the executions table to monitor progress.`;
+      out.textContent=`Queued. execution_id: ${d.execution_id}\nRefresh the executions table to monitor progress.`;
       out.style.color='var(--teal)';
     }else{
       out.textContent=d.final_output||JSON.stringify(d,null,2);
       out.style.color='var(--text)';
-      toast(`Done — score ${Math.round((d.critic_score||0)*100)}% · ${(d.tokens_total||0).toLocaleString()} tokens`);
+      toast(`Done, score ${Math.round((d.critic_score||0)*100)}% · ${(d.tokens_total||0).toLocaleString()} tokens`);
     }
     out.style.display='block';
     await loadLgExecutions();
@@ -1119,7 +1119,7 @@ async function viewLgExecution(id){
   detail.scrollIntoView({behavior:'smooth',block:'start'});
   try{
     const ex=await apiCall('GET',`/api/admin/langgraph/execution/${id}`);
-    title.textContent=`${ex.task_type} — ${ex.status}`;
+    title.textContent=`${ex.task_type}: ${ex.status}`;
     const traces=ex.traces||[];
     const maxLatency=Math.max(...traces.map(t=>t.latency_ms||0),1);
     const header=`<div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:20px;padding:14px 16px;background:var(--card);border:1px solid var(--border);border-radius:8px;align-items:center">
