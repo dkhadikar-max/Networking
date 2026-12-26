@@ -85,6 +85,8 @@ function UpgradeInner() {
   const [plan, setPlan]       = useState<PlanKey>('quarterly');
   const [currency, setCurrency] = useState<CurrencyKey>('INR');
   const [paying, setPaying]   = useState(false);
+  const [interested, setInterested] = useState(false);
+  const [notifying, setNotifying]   = useState(false);
 
   // is_premium is legacy/cosmetic only (backend locked spec, 2026-09-04) —
   // premium alone is now expiry-computed server-side (server.js clean()),
@@ -99,11 +101,32 @@ function UpgradeInner() {
     apiGet<Config>('/api/payments/config').then(setConfig).catch(() => {});
   }, []);
 
-  async function handleUpgrade() {
-    if (!config?.enabled) {
-      toast('Payments are not available yet — check back soon', 'error');
-      return;
+  // Checkout is off: the page collects interest instead of taking money.
+  const onSale = config?.enabled !== false;
+  const busy   = paying || notifying || !config;
+
+  useEffect(() => {
+    if (onSale || isPremium) return;
+    apiGet<{ interested: boolean }>('/api/premium-interest')
+      .then(r => { if (r.interested) setInterested(true); })
+      .catch(() => {}); // the button still works, and pressing it twice is harmless
+  }, [onSale, isPremium]);
+
+  async function handleNotify() {
+    setNotifying(true);
+    try {
+      await apiPost('/api/premium-interest', { plan, currency });
+      track('premium_notify_me', { source, plan, currency });
+      setInterested(true);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not save that. Please try again.', 'error');
+    } finally {
+      setNotifying(false);
     }
+  }
+
+  async function handleUpgrade() {
+    if (!config?.enabled) return;
     setPaying(true);
     track('checkout_start', { source, plan, currency });
     let payment_token = '';
@@ -322,23 +345,30 @@ function UpgradeInner() {
             </div>
 
             {/* CTA */}
-            <button
-              onClick={handleUpgrade}
-              disabled={paying || !config}
-              style={{
-                width: '100%', padding: '16px', borderRadius: 14,
-                background: paying || !config ? 'var(--border)' : 'linear-gradient(135deg, var(--primary), var(--primary-2))',
-                color: 'white', border: 'none', fontSize: 16, fontWeight: 800,
-                cursor: paying || !config ? 'not-allowed' : 'pointer',
-                boxShadow: paying || !config ? 'none' : '0 8px 24px rgba(21,122,110,0.3)',
-                fontFamily: 'inherit', transition: 'all 0.15s', letterSpacing: '-0.2px',
-              }}
-            >
-              {paying ? 'Opening payment…' : `Upgrade for ${selectedPrice?.label ?? '…'}`}
-            </button>
+            {!onSale && interested ? (
+              <div role="status" style={{ padding: '16px', borderRadius: 14, textAlign: 'center', background: 'rgba(21,122,110,0.07)', border: '1.5px solid var(--primary)' }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>You&apos;re on the list</div>
+                <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4, lineHeight: 1.5 }}>We&apos;ll email you when Premium opens.</div>
+              </div>
+            ) : (
+              <button
+                onClick={onSale ? handleUpgrade : handleNotify}
+                disabled={busy}
+                style={{
+                  width: '100%', padding: '16px', borderRadius: 14,
+                  background: busy ? 'var(--border)' : 'linear-gradient(135deg, var(--primary), var(--primary-2))',
+                  color: 'white', border: 'none', fontSize: 16, fontWeight: 800,
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  boxShadow: busy ? 'none' : '0 8px 24px rgba(21,122,110,0.3)',
+                  fontFamily: 'inherit', transition: 'all 0.15s', letterSpacing: '-0.2px',
+                }}
+              >
+                {!onSale ? (notifying ? 'Saving…' : 'Notify me') : paying ? 'Opening payment…' : `Upgrade for ${selectedPrice?.label ?? '…'}`}
+              </button>
+            )}
 
             <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 }}>
-              One payment through Razorpay. It does not renew by itself.
+              {onSale ? 'One payment through Razorpay. It does not renew by itself.' : 'Premium is opening soon. You won’t be charged now.'}
             </p>
           </>
         )}

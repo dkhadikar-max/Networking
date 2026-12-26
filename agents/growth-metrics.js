@@ -64,6 +64,20 @@ export async function listWaitingMembers(supabase, now = new Date()) {
     .sort((a, b) => String(b.last_active || '').localeCompare(String(a.last_active || '')));
 }
 
+// Members who pressed "Notify me" while Premium was not on sale (POST /api/premium-interest), oldest
+// first. Names and emails: admin screen only, same rule as listWaitingMembers.
+export async function listInterestedMembers(supabase, now = new Date()) {
+  const asks = await fetchAll(() => supabase.from('feedback').select('id,user_id,message,created_at')
+    .eq('category', 'Premium interest').order('created_at').order('id'));
+  if (!asks.length) return [];
+  const users = await fetchAll(() => supabase.from('users')
+    .select('id,name,email,premium,premium_expires_at,banned').is('deleted_at', null).order('id'));
+  const byId = new Map(users.filter(u => !u.banned && !isPremium(u, now)).map(u => [u.id, u]));
+  const first = new Map(); // two quick taps can store two rows; keep one per member
+  for (const a of asks) if (byId.has(a.user_id) && !first.has(a.user_id)) first.set(a.user_id, a);
+  return [...first].map(([id, a]) => ({ name: byId.get(id).name, email: byId.get(id).email, plan: a.message, asked_at: a.created_at }));
+}
+
 export async function collectGrowthSnapshot(supabase, now = new Date()) {
   const since = days => new Date(now - days * DAY);
   const unavailable = [];
