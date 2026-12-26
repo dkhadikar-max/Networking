@@ -124,7 +124,7 @@ export default function ChatScreen({ route, navigation }) {
           : <View style={s.headerAvFb}><Text style={s.headerAvInit}>{initials(chatUser.name)}</Text></View>
         }
         <View>
-          <Text style={s.headerName}>{chatUser.name || '—'}</Text>
+          <Text style={s.headerName}>{chatUser.name || 'Member'}</Text>
           {chatUser.location ? <Text style={s.headerSub}>{chatUser.location}</Text> : null}
         </View>
       </TouchableOpacity>

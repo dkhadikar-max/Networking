@@ -70,7 +70,7 @@ function LikeCard({ profile, onConnect, onSkip, onProfile }) {
           </View>
         </View>
         <View style={s.cardMid}>
-          <Text style={s.name} numberOfLines={1}>{profile.name || '—'}</Text>
+          <Text style={s.name} numberOfLines={1}>{profile.name || 'Member'}</Text>
           {profile.location
             ? <Text style={s.loc} numberOfLines={1}>📍 {profile.location}</Text>
             : null}
@@ -267,7 +267,7 @@ export default function LikesScreen({ navigation }) {
         <Text style={s.screenTitle}>Likes</Text>
         <View style={s.countBadge}><Text style={s.countTxt}>{visible.length}</Text></View>
       </View>
-      <Text style={s.headerSub}>These people liked you — connect back to match</Text>
+      <Text style={s.headerSub}>These people liked you. Connect back to match.</Text>
 
       <FlatList
         data={visible}

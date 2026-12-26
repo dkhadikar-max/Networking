@@ -95,7 +95,7 @@ export default function ChatListScreen({ navigation }) {
         <View style={s.info}>
           <View style={s.nameRow}>
             <Text style={[s.name, isUnread && s.nameUnread]} numberOfLines={1}>
-              {u.name || '—'}
+              {u.name || 'Member'}
             </Text>
             {hasPriority && (
               <View style={s.priorityBadge}><Text style={s.priorityTxt}>⚡</Text></View>

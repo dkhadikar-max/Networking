@@ -38,9 +38,9 @@ export default function ResetPasswordScreen({ navigation, route }) {
       await api.post('/api/auth/forgot-password', { email });
       setCountdown(60);
       setCode('');
-      setSuccess('New code sent — check your inbox');
+      setSuccess('New code sent. Check your inbox');
     } catch (e) {
-      setErr(e.response?.data?.error || 'Could not resend — try again');
+      setErr(e.response?.data?.error || 'Could not resend. Try again');
     } finally {
       setResending(false);
     }
@@ -58,7 +58,7 @@ export default function ResetPasswordScreen({ navigation, route }) {
       setSuccess('Password reset! Signing you in…');
       setTimeout(() => navigation.navigate('Login'), 1500);
     } catch (e) {
-      setErr(e.response?.data?.error || 'Reset failed — check the code and try again');
+      setErr(e.response?.data?.error || 'Reset failed. Check the code and try again');
     } finally {
       setLoading(false);
     }

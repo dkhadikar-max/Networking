@@ -9561,7 +9561,7 @@ app.get('/api/admin/seo', adminAuth, (req, res) => {
       priority: p.priority,
       views,
       signups,
-      cvr: views > 0 ? Math.round(signups / views * 100) + '%' : '—',
+      cvr: views > 0 ? Math.round(signups / views * 100) + '%' : 'n/a',
     };
   }).sort((a, b) => b.views - a.views);
 
@@ -9575,7 +9575,7 @@ app.get('/api/admin/seo', adminAuth, (req, res) => {
     const cityPages = pages.filter(p => p.slug.endsWith('-' + cs) || p.slug === 'networking-in-' + cs);
     const views = cityPages.reduce((s, p) => s + p.views, 0);
     const signups = cityPages.reduce((s, p) => s + p.signups, 0);
-    cityData[cs] = { city: CITIES[cs].name, pages: cityPages.length, views, signups, cvr: views > 0 ? Math.round(signups / views * 100) + '%' : '—' };
+    cityData[cs] = { city: CITIES[cs].name, pages: cityPages.length, views, signups, cvr: views > 0 ? Math.round(signups / views * 100) + '%' : 'n/a' };
   });
   const top_cities = Object.values(cityData).sort((a, b) => b.views - a.views).slice(0, 6);
 
@@ -9585,7 +9585,7 @@ app.get('/api/admin/seo', adminAuth, (req, res) => {
     const pp = pages.filter(p => p.slug.startsWith(pat));
     const v = pp.reduce((s, p) => s + p.views, 0);
     const sg = pp.reduce((s, p) => s + p.signups, 0);
-    return { pattern: '/' + pat + ':city', page_count: pp.length, views: v, signups: sg, cvr: v > 0 ? Math.round(sg / v * 100) + '%' : '—' };
+    return { pattern: '/' + pat + ':city', page_count: pp.length, views: v, signups: sg, cvr: v > 0 ? Math.round(sg / v * 100) + '%' : 'n/a' };
   }).sort((a, b) => b.views - a.views);
 
   // ── Blog performance ──
@@ -9611,7 +9611,7 @@ app.get('/api/admin/seo', adminAuth, (req, res) => {
     total_pages:   SEO_PAGES.length,
     total_views:   totalViews,
     total_signups: totalSignups,
-    overall_cvr:   totalViews > 0 ? Math.round(totalSignups / totalViews * 100) + '%' : '—',
+    overall_cvr:   totalViews > 0 ? Math.round(totalSignups / totalViews * 100) + '%' : 'n/a',
     // Infrastructure
     indexnow:      INDEXNOW_KEY ? 'configured ✓' : 'not configured',
     gsc:           process.env.GSC_VERIFICATION ? 'configured ✓' : 'not configured',

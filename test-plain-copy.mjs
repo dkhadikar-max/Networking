@@ -46,9 +46,39 @@ const left = [];
   }
 })(path.join(root, 'frontend'));
 check('no long dashes in the app\'s text', !left.length, left);
-const pages = fs.readdirSync(path.join(root, 'public')).filter(f => /\.html$/.test(f) && !/^(admin|index|upgrade|webapp)\.html$/.test(f)); // owner-only or no longer served
+const pages = fs.readdirSync(path.join(root, 'public')).filter(f => /\.html$/.test(f) && !/^(admin|index|upgrade|webapp)\.html$/.test(f)); // admin is checked below; the others are no longer served
 const bad = pages.filter(f => { const t = fs.readFileSync(path.join(root, 'public', f), 'utf8'); return undashHtml(t) !== t; });
 check(`no long dashes on ${pages.length} public pages`, pages.length > 20 && !bad.length, bad);
+
+// Admin pages and the phone app: every string must be clean, and every file must still parse.
+const texts = (code, kind) => {
+  const src = ts.createSourceFile('x', code, ts.ScriptTarget.Latest, true, kind);
+  const found = src.parseDiagnostics.map(d => `does not parse: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+  (function visit(n) {
+    if ((ts.isStringLiteralLike(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) && /[—–]|&[mn]dash;/.test(n.getText())) found.push(n.getText().trim().slice(0, 60));
+    ts.forEachChild(n, visit);
+  })(src);
+  return found;
+};
+const admin = ['public/admin.html', 'frontend/public/admin.html'].flatMap(f => {
+  const html = fs.readFileSync(path.join(root, f), 'utf8');
+  const markup = html.replace(/<!--[\s\S]*?-->|<(style|script)[\s\S]*?<\/\1>/g, '');
+  const scripts = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].flatMap(m => texts(m[1], ts.ScriptKind.JS));
+  return [...(markup.match(/.{0,30}(?:[—–]|&[mn]dash;).{0,30}/g) || []), ...scripts].map(t => `${f}: ${t}`);
+});
+check('no long dashes on the admin pages', !admin.length, admin);
+const app = [];
+let appFiles = 0;
+(function walk(dir) {
+  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    if (f.isDirectory()) { if (f.name !== 'node_modules') walk(p); continue; }
+    if (!/\.js$/.test(f.name)) continue;
+    appFiles++;
+    app.push(...texts(fs.readFileSync(p, 'utf8'), ts.ScriptKind.JSX).map(t => `${path.relative(root, p)}: ${t}`));
+  }
+})(path.join(root, 'NetworkApp/src'));
+check(`no long dashes in the phone app (${appFiles} files)`, appFiles > 20 && !app.length, app);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

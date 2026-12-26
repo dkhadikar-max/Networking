@@ -134,7 +134,7 @@ export default function UserProfileScreen({ route, navigation }) {
 
         {/* Name + match score */}
         <View style={s.nameRow}>
-          <Text style={s.name}>{profile.name || '—'}</Text>
+          <Text style={s.name}>{profile.name || 'Member'}</Text>
           {profile.matchScore ? (
             <View style={s.scoreBox}>
               <Text style={s.scorePct}>{profile.matchScore}</Text>
@@ -294,7 +294,7 @@ export default function UserProfileScreen({ route, navigation }) {
           <Pressable style={s.modalSheet} onPress={e => e.stopPropagation()}>
             <View style={s.modalHandle} />
             <Text style={s.modalTitle}>Review {profile.name?.split(' ')[0]}</Text>
-            <Text style={s.modalSub}>Shown as aggregate only — your identity stays private</Text>
+            <Text style={s.modalSub}>Shown as aggregate only. Your identity stays private</Text>
 
             <Text style={s.sectionLabel}>Rating</Text>
             <View style={s.starRow}>

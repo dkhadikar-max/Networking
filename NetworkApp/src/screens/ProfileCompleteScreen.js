@@ -30,7 +30,7 @@ function ProgressBar({ score }) {
       <View style={pb.track}>
         <View style={[pb.fill, { width: `${score}%`, backgroundColor: color }]} />
       </View>
-      <Text style={[pb.label, { color }]}>{score}% — {score >= 70 ? 'Unlocked! 🎉' : `need ${70 - score} more pts`}</Text>
+      <Text style={[pb.label, { color }]}>{score}%: {score >= 70 ? 'Unlocked! 🎉' : `need ${70 - score} more pts`}</Text>
     </View>
   );
 }
@@ -301,14 +301,14 @@ export default function ProfileCompleteScreen({ navigation }) {
           </View>
           <View style={s.cardMeta}>
             <Text style={s.cardTitle}>Share Location  <Text style={s.pts}>+10 pts</Text></Text>
-            <Text style={s.cardSub}>{user?.location ? user.location : 'Not set — show nearby professionals'}</Text>
+            <Text style={s.cardSub}>{user?.location ? user.location : 'Not set. Add it to see nearby professionals'}</Text>
           </View>
           <Text style={s.chevron}>{section === 'location' ? '▲' : '▼'}</Text>
         </View>
         {section === 'location' && (
           <View style={s.cardBody}>
             <Text style={s.hint}>
-              We'll use your device location to find nearby professionals. Your exact GPS coordinates are never shared — only the city name is visible to others.
+              We'll use your device location to find nearby professionals. Your exact GPS coordinates are never shared. Only the city name is visible to others.
             </Text>
             <TouchableOpacity style={s.saveBtn} onPress={shareLocation} disabled={locLoading}>
               {locLoading

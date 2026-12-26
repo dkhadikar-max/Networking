@@ -45,12 +45,12 @@ export default function VerifyEmailScreen() {
       setCodeSent(true);
       setCountdown(60);
       if (!isInitial) {
-        setSuccess('New code sent — check your inbox');
+        setSuccess('New code sent. Check your inbox');
         setCode('');
       }
       setTimeout(() => inputRef.current?.focus(), 400);
     } catch (e) {
-      setError(e.response?.data?.error || 'Could not send code — please try again');
+      setError(e.response?.data?.error || 'Could not send code. Please try again');
     } finally {
       if (isInitial) setSending(false);
       else           setResending(false);
@@ -70,7 +70,7 @@ export default function VerifyEmailScreen() {
       await refreshUser();
       // AppNavigator gate transitions automatically once emailVerified is true
     } catch (e) {
-      setError(e.response?.data?.error || 'Incorrect code — try again');
+      setError(e.response?.data?.error || 'Incorrect code. Try again');
     } finally {
       setLoading(false);
     }

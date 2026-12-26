@@ -187,7 +187,7 @@ function SwipeCard({ profile, onSwipeLeft, onSwipeRight, onOpenProfile, isTop })
         <View style={s.cardBody}>
           <View style={s.topRow}>
             <View style={{ flex: 1 }}>
-              <Text style={s.cardName} numberOfLines={1}>{profile.name || '—'}</Text>
+              <Text style={s.cardName} numberOfLines={1}>{profile.name || 'Member'}</Text>
               {profile.role ? <Text style={s.cardRole} numberOfLines={1}>{profile.role}</Text> : null}
             </View>
             {profile.matchScore ? (
