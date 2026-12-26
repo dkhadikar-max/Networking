@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion, type Transition } from 'framer-motion';
 import Avatar from '@/components/ui/Avatar';
 import WhyNow from '@/components/why-now/WhyNow';
+import WhyNowPrompt from '@/components/why-now/WhyNowPrompt';
 import { countWhyNow, setPendingDraft, useWhyNow } from '@/lib/whyNow';
 
 type Props = {
@@ -134,6 +135,9 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
                 <button className="profile-action-btn profile-action-primary" onClick={openChat}>
                   Send a message →
                 </button>
+              )}
+              {insight && connectionId && (
+                <div className="border-t border-slate-100 pt-3 empty:hidden"><WhyNowPrompt name={insight.name} /></div>
               )}
               <button className="match-dismiss" onClick={onClose}>Keep exploring</button>
             </motion.div>
