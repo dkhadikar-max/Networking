@@ -9,6 +9,7 @@ import PriorityMessageModal from '@/components/ui/PriorityMessageModal';
 import Avatar from '@/components/ui/Avatar';
 import { formatIntent } from '@/lib/intent';
 import type { CirclePost } from '@/lib/types';
+import ReportPostButton from '@/components/safety/ReportPostButton';
 import LinkPreviewCard from './LinkPreviewCard';
 import {
   IconVerified,
@@ -332,6 +333,8 @@ export default function CirclePostCard({ post, onDelete, onEdit }: Props) {
             <span className="tabular-nums">{likeCount > 0 ? likeCount : 'Like'}</span>
           </button>
         )}
+
+        {!isOwn && <ReportPostButton postId={post.id} authorName={author.name} />}
 
         {isOwn && likeCount > 0 && (
           <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">

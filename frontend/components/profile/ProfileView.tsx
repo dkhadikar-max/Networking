@@ -8,6 +8,8 @@ import type { User } from '@/lib/types';
 import PhotoFrame from '@/components/ui/PhotoFrame';
 import { formatIntent } from '@/lib/intent';
 import ContactSharingSettings from '@/components/profile/ContactSharingSettings';
+import DeleteAccount from '@/components/safety/DeleteAccount';
+import MemberSafetyMenu from '@/components/safety/MemberSafetyMenu';
 import ConnectedAccounts from '@/components/profile/ConnectedAccounts';
 import {
   IconBack,
@@ -137,8 +139,10 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
               <IconEdit size={15} strokeWidth={2.2} />
               <span>Edit</span>
             </button>
-          ) : (
+          ) : isSelf ? (
             <div className="w-9 h-9" aria-hidden="true" />
+          ) : (
+            <MemberSafetyMenu memberId={user.id} memberName={name} onBlocked={() => router.replace('/discover')} className="justify-self-end -mr-1" />
           )}
         </header>
 
@@ -387,6 +391,7 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
               >
                 Sign Out
               </button>
+              <DeleteAccount premium={user.premium} />
             </div>
           </section>
         )}

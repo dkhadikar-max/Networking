@@ -42,8 +42,10 @@ function LoginInner() {
 
   return (
     <>
-      <h1 className="auth-title">Welcome back</h1>
-      <p className="auth-intro">Log in to pick up where you left off.</p>
+      <h1 className="auth-title">{searchParams.get('deleted') === '1' ? 'Account deleted' : 'Welcome back'}</h1>
+      {searchParams.get('deleted') === '1'
+        ? <p className="auth-intro" role="status">Your account has been deleted and you are signed out.</p>
+        : <p className="auth-intro">Log in to pick up where you left off.</p>}
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="auth-field">

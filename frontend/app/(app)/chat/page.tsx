@@ -111,6 +111,10 @@ export default function ChatListPage() {
             key={selectedId}
             connectionId={selectedId}
             isSplitView
+            onBlocked={() => {
+              setConnections(prev => prev.filter(c => c.connection.id !== selectedId));
+              setSelectedId(null);
+            }}
           />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-slate-50/50 text-slate-400">

@@ -15,6 +15,7 @@ import { countWhyNow, takePendingDraft, useWhyNow } from '@/lib/whyNow';
 import { OutcomePrompt, WhyNowBar } from '@/components/why-now/WhyNow';
 import WhyNowPrompt from '@/components/why-now/WhyNowPrompt';
 import type { Connection, ContactField, ContactRequest, Message } from '@/lib/types';
+import MemberSafetyMenu from '@/components/safety/MemberSafetyMenu';
 import { ContactRequestCard, ContactRequestSheet } from '@/components/chat/ContactSharing';
 import {
   IconPhone,
@@ -23,7 +24,6 @@ import {
   IconVerified,
   IconIntent,
   IconPriorityMessage,
-  IconMore,
   IconReceiptDelivered,
   IconAttach,
   IconSend,
@@ -33,6 +33,7 @@ type Props = {
   connectionId: string;
   onBack?: () => void;
   isSplitView?: boolean;
+  onBlocked: () => void;
 };
 
 // -- 1-Click Builder Icebreaker Suggestions ----------------------------------
@@ -93,7 +94,7 @@ function timeLeft(hours: number | null | undefined): string | null {
   return hours >= 48 ? `${Math.floor(hours / 24)}d left` : `${hours}h left`;
 }
 
-export default function ChatWindow({ connectionId, onBack, isSplitView }: Props) {
+export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocked }: Props) {
   const { user } = useAuth();
   const toast = useToast();
   const { openProfile } = useProfileDrawer();
@@ -399,9 +400,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
               </span>
             )}
           </div>
-          <button type="button" aria-label="More options" className="p-1 text-slate-400 hover:text-slate-600 active:scale-90 transition-all cursor-pointer">
-            <IconMore size={18} />
-          </button>
+          <MemberSafetyMenu memberId={other.id} memberName={other.name} onBlocked={onBlocked} className="-mx-1.5" />
         </div>
       </div>
 

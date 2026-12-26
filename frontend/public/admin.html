@@ -167,6 +167,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
     <div class="tabs">
       <button class="tab active" onclick="switchTab('analytics',this)">📊 Analytics</button>
       <button class="tab" onclick="switchTab('users',this)">👥 Users</button>
+      <button class="tab" onclick="switchTab('reports',this)">🚩 Reports</button>
       <button class="tab" onclick="switchTab('seo',this)">🔍 SEO</button>
       <button class="tab" onclick="switchTab('audit',this)">📋 Audit Log</button>
       <button class="tab" onclick="switchTab('agents',this)">🤖 Agents</button>
@@ -184,6 +185,13 @@ tbody td{padding:11px 14px;vertical-align:middle}
       <div class="tw"><table>
         <thead><tr><th>User</th><th>Role/Status</th><th>Trust</th><th>Last Active</th><th>Actions</th></tr></thead>
         <tbody id="users-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
+      </table></div>
+    </div>
+    <div id="tab-reports" class="tab-panel">
+      <div class="sh"><span class="st">Reports From Members</span><span id="reports-note" class="ue"></span></div>
+      <div class="tw"><table>
+        <thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>Reported By</th><th>Actions</th></tr></thead>
+        <tbody id="reports-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
       </table></div>
     </div>
     <div id="tab-seo" class="tab-panel">
@@ -397,7 +405,7 @@ function enterApp(token,user){
   document.getElementById('admin-name').textContent=ADMIN.name||ADMIN.email;
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='flex';
-  loadAnalytics();loadUsers();loadAudit();loadSeo();loadAgents();
+  loadAnalytics();loadUsers();loadReports();loadAudit();loadSeo();loadAgents();
 }
 
 // ── LOGOUT
@@ -420,7 +428,7 @@ function switchTab(n,el){
   document.getElementById('tab-'+n).classList.add('active');
   if(n==='langgraph')loadLangGraph();
 }
-function refreshAll(){loadAnalytics();loadUsers();loadAudit();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
+function refreshAll(){loadAnalytics();loadUsers();loadReports();loadAudit();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
 // loadFunnel is called by loadAnalytics — no separate call needed here
 
 // ── API HELPER
@@ -596,6 +604,37 @@ function renderUsers(users){
   }).join('');
 }
 
+// ── REPORTS
+// Members typed everything shown here: esc() all of it, and pass ids through data-uid, never into code.
+function reportPerson(p){
+  if(!p)return'<div class="ue">Account not found</div>';
+  return`<div class="un">${esc(p.name||'Unnamed')}</div>${p.email?`<div class="ue">${esc(p.email)}</div>`:''}${p.deleted?'<span class="badge bu">Deleted</span>':p.banned?'<span class="badge bb">Banned</span>':''}`;
+}
+async function loadReports(){
+  const tb=document.getElementById('reports-tbody'),note=document.getElementById('reports-note');
+  try{
+    const d=await apiCall('GET','/api/admin/reports');
+    note.textContent=d.truncated?'Showing the newest reports only':'';
+    if(!d.reports.length){tb.innerHTML='<tr><td colspan="5" class="empty">No reports yet.</td></tr>';return}
+    const wrap='min-width:220px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere';
+    const kinds={illegal_content:'<span class="badge bb">Illegal content</span>',post:'<span class="badge bi">Circle post</span>',member:'<span class="badge bu">Member</span>'};
+    tb.innerHTML=d.reports.map(r=>{
+      const p=r.reported;
+      const post=r.kind==='post'?`<div class="ue" style="${wrap}">Post: ${r.post_text==null?'no longer exists':esc(r.post_text)}</div>`:'';
+      const btn=!p||p.deleted||p.is_admin?'':p.banned
+        ?`<button class="ab a-unb" data-uid="${esc(p.id)}" onclick="act('unban',this.dataset.uid,this)">Unban</button>`
+        :`<button class="ab a-ban" data-uid="${esc(p.id)}" onclick="act('ban',this.dataset.uid,this)">Ban</button>`;
+      return`<tr>
+        <td style="white-space:nowrap" title="${esc(new Date(r.created_at).toLocaleString())}">${timeAgo(r.created_at)}</td>
+        <td>${reportPerson(p)}</td>
+        <td>${kinds[r.kind]||''}<div style="${wrap};margin-top:4px">${esc(r.reason||'No reason given')}</div>${post}</td>
+        <td>${reportPerson(r.reporter)}</td>
+        <td><div class="actions">${btn}</div></td>
+      </tr>`;
+    }).join('');
+  }catch(e){note.textContent='';tb.innerHTML=`<tr><td colspan="5" class="empty">Failed to load reports: ${esc(e.message)}</td></tr>`}
+}
+
 // ── USER ACTIONS
 async function act(action,uid,btn){
   btn.disabled=true;
@@ -603,19 +642,19 @@ async function act(action,uid,btn){
     if(action==='ban'||action==='unban'){await apiCall('POST','/api/admin/ban',{targetId:uid,banned:action==='ban'});toast(action==='ban'?'User banned':'User unbanned')}
     else if(action==='verify'){await apiCall('POST','/api/admin/verify',{targetId:uid});toast('User verified')}
     else if(action==='upgrade'||action==='downgrade'){await apiCall('POST','/api/admin/upgrade',{targetId:uid,premium:action==='upgrade'});toast(action==='upgrade'?'Premium granted':'Premium revoked')}
-    await loadUsers();
+    await Promise.all([loadUsers(),loadReports(),loadAudit()]);
   }catch(e){toast('Error: '+e.message,'err');btn.disabled=false}
 }
 
 // ── DELETE USER
 async function delUser(uid,btn){
   btn.disabled=true;
-  if(!confirm('Permanently delete this user?\n\nRemoves account, connections, messages, reports and blocks. Cannot be undone.')){btn.disabled=false;return}
+  if(!confirm('Permanently delete this user?\n\nRemoves their profile, messages and blocks. Reports are kept. Cannot be undone.')){btn.disabled=false;return}
   try{
     await apiCall('DELETE','/api/admin/users/'+uid);
     const row=document.getElementById('row-'+uid);if(row)row.remove();
     allUsers=allUsers.filter(u=>u.id!==uid);
-    toast('User deleted');loadAudit();
+    toast('User deleted');loadAudit();loadReports();
   }catch(e){alert('Delete failed: '+e.message);btn.disabled=false}
 }
 

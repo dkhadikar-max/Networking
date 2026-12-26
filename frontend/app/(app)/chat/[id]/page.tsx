@@ -58,6 +58,7 @@ export default function ChatDetailPage({ params }: { params: Promise<{ id: strin
           connectionId={id}
           isSplitView={false}
           onBack={() => router.push('/chat')}
+          onBlocked={() => router.replace('/chat')}
         />
       </div>
     </div>
