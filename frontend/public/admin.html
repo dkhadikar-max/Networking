@@ -823,7 +823,7 @@ async function doGrowthSnapshot(){
   btn.disabled=true;
   try{
     const d=await apiCall('GET','/api/admin/growth/snapshot');
-    out.textContent=`Bottleneck: ${d.diagnosis.bottleneck}\n${d.diagnosis.why}\nNext move: ${d.diagnosis.move}\n\nWrite to these members first (${d.waiting.length}):\n${d.waiting.map(w=>`${w.name||'No name'} <${w.email}>, ${w.location||'no city'}, ${w.likes_waiting} waiting, last active ${(w.last_active||'never').slice(0,10)}`).join('\n')||'nobody'}\n\n${JSON.stringify(d.snapshot,null,2)}`;
+    out.textContent=`Bottleneck: ${d.diagnosis.bottleneck}\n${d.diagnosis.why}\nNext move: ${d.diagnosis.move}\n\nWrite to these members first (${d.waiting.length}):\n${d.waiting.map(w=>`${w.name||'No name'} <${w.email}>, ${w.location||'no city'}, ${w.likes_waiting} waiting, last active ${(w.last_active||'never').slice(0,10)}`).join('\n')||'nobody'}\n\nAsked to be told when Premium opens (${d.interested?d.interested.length:'unknown'}):\n${d.interested?(d.interested.map(i=>`${i.name||'No name'} <${i.email}>, ${i.plan}, asked ${(i.asked_at||'').slice(0,10)}`).join('\n')||'nobody yet'):'could not load the list'}\n\n${JSON.stringify(d.snapshot,null,2)}`;
     out.style.color='var(--text)';
   }catch(e){out.textContent='Error: '+e.message;out.style.color='var(--red)'}
   finally{out.style.display='block';btn.disabled=false}
