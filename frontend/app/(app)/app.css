@@ -80,6 +80,41 @@
 }
 .nav-item.active { color: var(--primary); }
 
+/* Profile pages scroll with the window, so a normal-flow tab bar ended up at
+   the very end of the document. Fixed, not sticky: html and body both get
+   overflow-y:auto on these pages, so sticky would stick to body, which never
+   scrolls. The padding replaces the space the bar took in the flow. Sits
+   below .profile-action-bar (z-40). */
+@media (max-width: 1023.98px) {
+  .app-wrap:has(.profile-scroll) .bottom-nav,
+  .app-wrap:has([data-full-profile]) .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+  }
+  .app-wrap:has(.profile-scroll),
+  .app-wrap:has([data-full-profile]) {
+    padding-bottom: calc(89px + env(safe-area-inset-bottom,0px));
+  }
+}
+/* Tablet: match the centred 480px shell (minus the bar's 14px side margins). */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .app-wrap:has(.profile-scroll) .bottom-nav,
+  .app-wrap:has([data-full-profile]) .bottom-nav {
+    left: calc(50% - 240px);
+    right: calc(50% - 240px);
+  }
+}
+/* The cookie banner is fixed to the viewport bottom and hid the tabs until it
+   was answered. Sit it above them instead. Desktop has no bottom bar. */
+@media (max-width: 1023.98px) {
+  body:has(.bottom-nav) .cookie-banner {
+    bottom: calc(88px + env(safe-area-inset-bottom,0px));
+  }
+}
+
 /* ── DISCOVER HEADER ──────────────────────────────────────── */
 .disc-header {
   display: flex;
