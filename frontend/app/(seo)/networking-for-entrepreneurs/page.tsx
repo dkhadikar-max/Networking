@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, faqSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
@@ -29,8 +29,8 @@ export default function NetworkingForEntrepreneursPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'Find partners, mentors, and investors on BYN.', [{ name: 'Networking for Entrepreneurs', url }])) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPageSchema(title, url, 'Find partners, mentors, and investors on BYN.', [{ name: 'Networking for Entrepreneurs', url }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline="The network built for entrepreneurs, not employees"
         subheadline="Meet partners, mentors and investors who have said what they’re looking for, near you or in another country."

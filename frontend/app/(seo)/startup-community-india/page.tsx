@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, faqSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
@@ -29,8 +29,8 @@ export default function StartupCommunityIndiaPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'India\'s startup community. Connect with founders and builders.', [{ name: 'Startup Community India', url }])) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPageSchema(title, url, 'India\'s startup community. Connect with founders and builders.', [{ name: 'Startup Community India', url }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline="A startup community for India’s founders and builders"
         subheadline="Meet founders, engineers, designers and investors across India who say what they’re building and who they need."

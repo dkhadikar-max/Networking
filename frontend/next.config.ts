@@ -62,6 +62,8 @@ const nextConfig: NextConfig = {
       { source: '/app', destination: '/signup', permanent: true },
       { source: '/webapp', destination: '/signup', permanent: true },
       { source: '/webapp.html', destination: '/signup', permanent: true },
+      // Short address for the owner's admin page (public/admin.html)
+      { source: '/admin', destination: '/admin.html', permanent: false },
     ];
   },
   async headers() {
@@ -162,7 +164,6 @@ const nextConfig: NextConfig = {
         { source: '/blog/:slug*',  destination: `${backend}/blog/:slug*` },
 
         // -- Admin + utility --
-        { source: '/admin',        destination: `${backend}/admin` },
         { source: '/admin.html',   destination: `${backend}/admin.html` },
         { source: '/terms',        destination: `${backend}/terms` },
         { source: '/privacy',      destination: `${backend}/privacy` },

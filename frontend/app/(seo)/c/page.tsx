@@ -3,7 +3,7 @@ import PublicPage, { Crumbs } from '@/components/public/PublicPage';
 import type { Metadata } from 'next';
 import { APP_URL, APP_NAME } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, circleItemListSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, circleItemListSchema } from '@/lib/seo/schema';
 
 // Public Circles discovery index — Phase 3. Lists ONLY posts that passed
 // the Phase 1 indexed_at gate (via the backend's own live re-verification,
@@ -52,11 +52,11 @@ export default async function CirclesIndexPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(
         webPageSchema('Public Circles', `${APP_URL}/c`, `Public posts from ${APP_NAME}'s Circles.`, [{ name: 'Circles', url: `${APP_URL}/c` }])
       ) }} />
       {posts.length > 0 && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(
           circleItemListSchema(posts.map(p => ({ url: `${APP_URL}/c/${p.id}`, excerpt: p.excerpt })))
         ) }} />
       )}

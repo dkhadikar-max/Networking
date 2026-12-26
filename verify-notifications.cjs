@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const SCREENSHOTS = 'C:/Networking/screenshots';
-const TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6Ijk0OGJmMzRiLWIzZDYtNGE4Yi1hNmE4LTJjMzRmMmZiMWI4YiIsImVtYWlsIjoiZGtoYWRpa2FyQGdtYWlsLmNvbSIsImlhdCI6MTc4MDA0MjU1OCwiZXhwIjoxNzgwMDQ2MTU4fQ.2PWbdfa1e4SbvcHjt8C--GSPNp1HzRnxNAVOrx__3Ek';
+const TOKEN = process.env.BYN_TOKEN; // a signed-in session token
+if (!TOKEN) { console.error('Set BYN_TOKEN before running this script.'); process.exit(1); }
 const MY_ID = '948bf34b-b3d6-4a8b-a6a8-2c34f2fb1b8b';
 
 (async () => {

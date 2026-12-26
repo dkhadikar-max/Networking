@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ROLES, APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, faqSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 import { ROLE_GOALS } from '@/lib/seo/roleGoals';
 
@@ -46,8 +46,8 @@ export default async function ProfessionalPage({ params }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(`${data.name} Professional Network India`, `${APP_URL}/professionals/${slug}`, data.description, [{ name: 'Professionals', url: `${APP_URL}/professionals` }, { name: data.name, url: `${APP_URL}/professionals/${slug}` }])) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPageSchema(`${data.name} Professional Network India`, `${APP_URL}/professionals/${slug}`, data.description, [{ name: 'Professionals', url: `${APP_URL}/professionals` }, { name: data.name, url: `${APP_URL}/professionals/${slug}` }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Where ${data.name}s build their network in India`}
         subheadline={`Say what you're looking for and what you're working on, and meet people who fit.`}

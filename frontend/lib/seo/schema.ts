@@ -1,5 +1,9 @@
 import { APP_NAME, APP_URL, OG_IMAGE } from './data';
 
+// For a <script type="application/ld+json">. Escapes "<", so member-written text (a public post or
+// a Circle's name) can never close the script tag and run as code in a visitor's browser.
+export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
+
 export function webPageSchema(title: string, url: string, description: string, breadcrumbs: { name: string; url: string }[]) {
   return {
     '@context': 'https://schema.org',

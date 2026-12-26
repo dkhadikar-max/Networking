@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { CITIES, APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { faqSchema, webPageSchema } from '@/lib/seo/schema';
+import { jsonLd, faqSchema, webPageSchema } from '@/lib/seo/schema';
 import SeoHub from '@/components/seo/SeoHub';
 
 export const metadata: Metadata = buildMetadata({
@@ -34,8 +34,8 @@ export default function CitiesHubPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoHub
         headline="Professional Networking Across Indian Cities"
         intro="Meet founders, freelancers, engineers, mentors and investors in Indian cities, matched by what each person is looking for. Start near you, or look worldwide."

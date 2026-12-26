@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { CITIES, APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, faqSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 interface Props { params: Promise<{ city: string }> }
@@ -41,8 +41,8 @@ export default async function CityPage({ params }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(`Professional Networking in ${data.name}`, `${APP_URL}/cities/${city}`, `Meet professionals in ${data.name} on BYN.`, [{ name: data.name, url: `${APP_URL}/cities/${city}` }])) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPageSchema(`Professional Networking in ${data.name}`, `${APP_URL}/cities/${city}`, `Meet professionals in ${data.name} on BYN.`, [{ name: data.name, url: `${APP_URL}/cities/${city}` }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Meet professionals in ${data.name}`}
         subheadline={`Find co-founders, mentors, clients and collaborators around ${data.name}, matched by what each person is looking for.`}

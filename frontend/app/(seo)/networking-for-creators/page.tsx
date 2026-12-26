@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, faqSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
@@ -29,8 +29,8 @@ export default function NetworkingForCreatorsPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'Find collaborators and brand partners on BYN.', [{ name: 'Networking for Creators', url }])) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPageSchema(title, url, 'Find collaborators and brand partners on BYN.', [{ name: 'Networking for Creators', url }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline="Where creators find collaborators and brand partners"
         subheadline="Say what you make and who you want to work with. Follower count is not part of the match."

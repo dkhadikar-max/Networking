@@ -5,8 +5,9 @@
 
 const BASE         = 'https://buildyournetwork.online';
 const SUPABASE_URL = 'https://swyrdvdarlevzjubqard.supabase.co';
-const SVC_KEY      = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3eXJkdmRhcmxldnpqdWJxYXJkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3Nzk5MDMxNywiZXhwIjoyMDkzNTY2MzE3fQ.MeKUEbqQIOJQqIMljYz8skxGAoT5lLyOh51mXGsqkhU';
-const ADMIN_SECRET = 'MyloveV';
+const SVC_KEY      = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ADMIN_SECRET = process.env.ADMIN_SECRET;
+if (!SVC_KEY || !ADMIN_SECRET) { console.error('Set SUPABASE_SERVICE_ROLE_KEY and ADMIN_SECRET before running this script.'); process.exit(1); }
 const uid          = Date.now();
 
 let pass = 0, fail = 0;

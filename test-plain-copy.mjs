@@ -80,8 +80,8 @@ let appFiles = 0;
 })(path.join(root, 'NetworkApp/src'));
 check(`no long dashes in the phone app (${appFiles} files)`, appFiles > 20 && !app.length, app);
 
-// The dash removal once ate the space after "Please" and "again" in server messages ("Pleasetry againin").
-const joined = fs.readFileSync(path.join(root, 'server.js'), 'utf8').match(/\bPlease(?!d\b)[a-z]+|\bagain(?!st\b)[a-z]+/g) || [];
+// The dash removal once ate spaces in server messages ("Pleasetry againin", then "Please tryagain").
+const joined = fs.readFileSync(path.join(root, 'server.js'), 'utf8').match(/\bPlease(?!d\b)[a-z]+|\b[Aa]gain(?!st\b)[a-z]+|\b[Tt]ryagain|\bPlease (?:sign|log)in\b/g) || [];
 check('no words run together in server messages', !joined.length, joined);
 
 console.log(`\n${pass} passed, ${fail} failed`);

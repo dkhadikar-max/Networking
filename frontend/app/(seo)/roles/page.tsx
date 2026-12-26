@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ROLES, APP_URL } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { faqSchema, webPageSchema } from '@/lib/seo/schema';
+import { jsonLd, faqSchema, webPageSchema } from '@/lib/seo/schema';
 import SeoHub from '@/components/seo/SeoHub';
 
 export const metadata: Metadata = buildMetadata({
@@ -35,8 +35,8 @@ export default function RolesHubPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoHub
         headline="Professional Networking for Every Role"
         intro="Founders need co-founders. Engineers want to build. Freelancers need clients. Investors want to meet teams early. Find the people who fit what you’re looking for."
