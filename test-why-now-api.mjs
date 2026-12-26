@@ -246,6 +246,20 @@ async function main() {
     await on.call('PUT', '/api/me', maya, { intent: 'build-relationships', bio: 'An edit that resends the folded slug' });
     check('...and an untouched form doesn\'t change it', (await q('SELECT intent FROM user_intents WHERE user_id=$1', [maya])).rows.map(x => x.intent).join() === 'Freelance');
 
+    // The question after a match sends only what was answered.
+    const pia = await mk('Pia Prompt', { working_on: 'a clinic scheduler' });
+    const saved = async () => one('SELECT bio, working_on, intent, right_now, can_help, company_name, company_update FROM users WHERE id=$1', [pia]);
+    await on.call('PUT', '/api/me', pia, { can_help: { modes: ['advise'], topic: 'clinics' } });
+    r = await on.call('PUT', '/api/me', pia, { right_now: 'hiring our first nurse trainer' });
+    let row = await saved();
+    check('one answer after a match saves alone and leaves the rest', r.status === 200 && row.right_now === 'hiring our first nurse trainer' && row.can_help?.topic === 'clinics' && row.bio === 'A complete biography text' && row.working_on === 'a clinic scheduler' && row.intent === 'explore-network', row);
+    const POST = { text: 'Opening in Germany', source_url: 'https://www.linkedin.com/posts/tallyroute_we-are-opening-in-germany-activity-123', date: today };
+    r = await on.call('PUT', '/api/me', pia, { company_update: POST });
+    check('company news needs a company name', r.status === 400 && /company name/i.test(r.body?.error), r);
+    r = await on.call('PUT', '/api/me', pia, { company_name: 'Clinicly', company_update: POST });
+    row = await saved();
+    check('a LinkedIn post works as the link, and the first answer stays', r.status === 200 && row.company_update?.source_url === POST.source_url && row.right_now === 'hiring our first nurse trainer', row);
+
     console.log('\n--- making a match does no Why Now work ---');
     await q(`INSERT INTO swipes (from_user,to_user,direction) VALUES ($1,$2,'right')`, [arjun, maya]);
     await sleep(500); T.log.length = 0;

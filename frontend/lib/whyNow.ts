@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost } from '@/lib/api';
-import type { WhyNowInsight } from '@/lib/types';
+import type { User, WhyNowInsight } from '@/lib/types';
 
 const CACHE_PREFIX = 'byn_why_now:';
 const OUTCOME_PREFIX = 'byn_why_now_outcome:';
@@ -52,6 +52,23 @@ export function takePendingDraft(connectionId: string): string | null {
   pendingDrafts.delete(connectionId);
   return text;
 }
+
+// The question asked after a match (WhyNowPrompt). When to ask again is remembered on this device only.
+const PROMPT_PREFIX = 'byn_why_now_prompt:';
+export function promptDue(userId: string): boolean {
+  try { return !(Number(localStorage.getItem(PROMPT_PREFIX + userId)) > Date.now()); } catch { return true; }
+}
+export function snoozePrompt(userId: string, days: number) {
+  try { localStorage.setItem(PROMPT_PREFIX + userId, String(Date.now() + days * DAY_MS)); } catch { /* may be asked again */ }
+}
+/** News over 90 days old is no longer shown (why-now.js UPDATE_MAX_AGE_DAYS), so it is worth asking again. */
+export function companyNewsWanted(user: User): boolean {
+  const date = user.company_update?.date;
+  return !date || Date.now() - Date.parse(date + 'T00:00:00Z') > 90 * DAY_MS;
+}
+type PromptDraft = { form: { now: string; company: string; news: string; link: string; date: string }; newsOpen: boolean };
+/** Unsaved answers, in memory only. */
+export const promptDraft = new Map<string, PromptDraft>();
 
 /** Adds one to a daily total. Nothing about who tapped is stored. */
 export function countWhyNow(metric: 'start_with_this' | Outcome) {

@@ -109,7 +109,7 @@ export default function WhyNowFields({ form, onChange }: { form: WhyNowForm; onC
           placeholder="Launched a driver app" className="pe-input" aria-describedby={`${id}-update-note`} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <input type="url" value={form.update_url} onChange={set('update_url')} maxLength={500} aria-label="Link to the source of the company update"
-            placeholder="Link to where it was announced" className="pe-input" style={{ flex: '2 1 200px', width: 'auto', minWidth: 0 }} />
+            placeholder="Link, e.g. a LinkedIn post" className="pe-input" style={{ flex: '2 1 200px', width: 'auto', minWidth: 0 }} />
           <input type="date" value={form.update_date} onChange={set('update_date')} aria-label="Date of the company update"
             className="pe-input" style={{ flex: '1 1 140px', width: 'auto', minWidth: 0 }} />
         </div>

@@ -13,6 +13,7 @@ import { formatIntent } from '@/lib/intent';
 import { getReplySuggestions } from '@/lib/replySuggestions';
 import { countWhyNow, takePendingDraft, useWhyNow } from '@/lib/whyNow';
 import { OutcomePrompt, WhyNowBar } from '@/components/why-now/WhyNow';
+import WhyNowPrompt from '@/components/why-now/WhyNowPrompt';
 import type { Connection, ContactField, ContactRequest, Message } from '@/lib/types';
 import { ContactRequestCard, ContactRequestSheet } from '@/components/chat/ContactSharing';
 import {
@@ -421,6 +422,11 @@ export default function ChatWindow({ connectionId, onBack, isSplitView }: Props)
           onWriteOwn={() => { setWhyNowOpen(false); textareaRef.current?.focus(); }}
           onReport={whyNow.report}
         />
+      )}
+      {whyNow.insight && (
+        <div className="min-h-14 border-b border-slate-100 bg-slate-50/70 px-4 sm:px-5 py-2 empty:hidden max-h-[60vh] overflow-y-auto [&>*]:max-w-3xl [&>*]:mx-auto">
+          <WhyNowPrompt key={connectionId} name={whyNow.insight.name} collapsed onOpen={() => setWhyNowOpen(false)} />
+        </div>
       )}
       {whyNow.askOutcome && <OutcomePrompt onAnswer={whyNow.answerOutcome} />}
       {contactSheet && (
