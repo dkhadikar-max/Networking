@@ -3,7 +3,7 @@ import PublicPage, { Crumbs } from '@/components/public/PublicPage';
 import type { Metadata } from 'next';
 import { APP_URL, APP_NAME } from '@/lib/seo/data';
 import { buildMetadata } from '@/lib/seo/metadata';
-import { webPageSchema, discussionPostSchema } from '@/lib/seo/schema';
+import { jsonLd, webPageSchema, discussionPostSchema } from '@/lib/seo/schema';
 
 // Public Circles teaser page — Phase 2 of the locked exposure policy (see
 // migrations/018_circles_public_indexing.sql). Renders ONLY the sanitized
@@ -61,13 +61,13 @@ export default async function CirclePostPage({ params }: Props) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(
         webPageSchema(post.excerpt, url, `A post from ${post.group_name} on ${APP_NAME}.`, [
           { name: 'Circles', url: `${APP_URL}/c` },
           { name: post.group_name, url },
         ])
       ) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(discussionPostSchema({
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(discussionPostSchema({
         excerpt: post.excerpt, url, groupName: post.group_name, tags: post.tags,
         createdAt: post.created_at, authorFirstName: post.author_first_name,
       })) }} />

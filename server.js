@@ -330,20 +330,20 @@ const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { e
 const worksLimiter      = rateLimit({ windowMs: 60*1000, max: 5, message: { error: 'Works creation rate limit reached' } });
 // BUG FIX 9: Public profile scraping — per-IP cap
 const profileViewLimiter = rateLimit({ windowMs: 60*1000, max: 30, message: { error: 'Too many profile requests' } });
-const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try againin an hour' } });
+const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again inan hour' } });
 const resetPasswordLimiter  = rateLimit({ windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts. Wait 15 minutes' } });
 // Strict limiter for DSA illegal-content reports — prevents mass auto-ban abuse
-const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try againin an hour' } });
+const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again inan hour' } });
 // A7: the ordinary report channel had no rate limit at all (unlike the DSA one above) — a single
 // account could fire unlimited reports against unlimited targets. Own separate quota, same shape, so
 // a burst on one channel never eats the other's budget. Keyed by the authenticated user id (auth()
 // already runs before this in POST /api/report's chain) rather than IP — a true per-user limit that
 // rotating X-Forwarded-For cannot bypass.
-const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try againin an hour' },
+const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again inan hour' },
   keyGenerator: (req) => req.user?.id || req.ip });
-const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached. Try againlater' } });
+const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached. Try again later' } });
 const circlePostLimiter = rateLimit({ windowMs: 5*60*1000,  max: 10, message: { error: 'You’re posting very quickly. Wait a few minutes' } });
-const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try againin an hour' } });
+const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try again inan hour' } });
 const circleGroupActionLimiter = rateLimit({ windowMs: 60*1000,     max: 20, message: { error: 'Slow down' } });
 
 // ── EMAIL-VERIFICATION ABUSE PROTECTION (2026-08-15 audit, revised 2026-08-25) ──
@@ -374,14 +374,14 @@ function otpIpBlockGate(req, res, next) {
   const v = otpIpViolations.get(req.ip);
   if (v && v.blockedUntil > Date.now()) {
     const waitMin = Math.ceil((v.blockedUntil - Date.now()) / 60000);
-    return res.status(429).json({ error: `Too many attempts from this network. Try againin ${waitMin} minute(s)`, code: 'IP_BLOCKED' });
+    return res.status(429).json({ error: `Too many attempts from this network. Try again in${waitMin} minute(s)`, code: 'IP_BLOCKED' });
   }
   next();
 }
 
 const otpIpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 10,
-  message: { error: 'Too many verification requests from this network. Pleasetry again later' },
+  message: { error: 'Too many verification requests from this network. Please tryagain later' },
   handler: (req, res, _next, options) => {
     const v = otpIpViolations.get(req.ip) || { count: 0, blockedUntil: 0 };
     v.count += 1;
@@ -4234,7 +4234,7 @@ async function auth(req, res, next) {
     if (cached.deleted_at) return res.status(401).json({ error: 'Account not found' });
     if (cached.banned) return res.status(403).json({ error: 'Account restricted' });
     if (cached.password_changed_at && decoded.iat * 1000 < new Date(cached.password_changed_at).getTime()) {
-      return res.status(401).json({ error: 'Password was changed. Pleasesign in again' });
+      return res.status(401).json({ error: 'Password was changed. Please signin again' });
     }
 
     req.user     = decoded;
@@ -4256,7 +4256,7 @@ async function auth(req, res, next) {
   try {
     const { data: user, error } = await supabase.from('users')
       .select('*').eq('id', decoded.id).maybeSingle();
-    if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+    if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
     if (!user) return res.status(401).json({ error: 'Account not found' });
     // Soft-deleted account = unauthenticated, same as a missing one. Checked
     // before banned and before authCacheSet so a deleted row is never cached.
@@ -4265,7 +4265,7 @@ async function auth(req, res, next) {
 
     // SECURITY: invalidate tokens issued before a password reset
     if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime()) {
-      return res.status(401).json({ error: 'Password was changed. Pleasesign in again' });
+      return res.status(401).json({ error: 'Password was changed. Please signin again' });
     }
 
     authCacheSet(user.id, user); // caches the computed isPremiumActive(user), not raw user.premium
@@ -4290,7 +4290,7 @@ async function auth(req, res, next) {
     next();
   } catch (e) {
     console.error('Auth DB error:', e.message);
-    res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+    res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
   }
 }
 
@@ -4310,16 +4310,16 @@ async function adminAuth(req, res, next) {
   try {
     const { data: user, error } = await supabase.from('users')
       .select('*').eq('id', decoded.id).maybeSingle();
-    if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+    if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
     if (!user || user.banned) return res.status(403).json({ error: 'Access denied' });
     if (user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
     if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime())
-      return res.status(401).json({ error: 'Session expired. Pleaselog in again' });
+      return res.status(401).json({ error: 'Session expired. Please login again' });
     req.user = decoded;
     next();
   } catch (e) {
     console.error('adminAuth DB error:', e.message);
-    res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+    res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
   }
 }
 
@@ -4412,7 +4412,7 @@ async function activeGuard(req, res, next) {
     let user = req.userData;
     if (!user || user._cached) {
       const { data: u, error } = await supabase.from('users').select('*').eq('id', req.user.id).maybeSingle();
-      if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+      if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
       if (!u) return res.status(404).json({ error: 'Not found' });
       u.premium = isPremiumActive(u); // same normalization as auth() — this bypasses auth() entirely
       req.userData = user = u;
@@ -6216,7 +6216,7 @@ app.post('/api/auth/send-otp', otpIpBlockGate, otpIpLimiter, otpSendLimiter, aut
           return res.status(429).json({ error: 'Please wait before requesting another code', code: 'COOLDOWN' });
         case 'HOURLY_LIMIT':
         case 'DAILY_LIMIT':
-          return res.status(429).json({ error: 'Too many attempts. Pleasetry again later', code: 'TOO_MANY_ATTEMPTS' });
+          return res.status(429).json({ error: 'Too many attempts. Please tryagain later', code: 'TOO_MANY_ATTEMPTS' });
         case 'EMAIL_SUPPRESSED':
           return res.status(422).json({ error: 'This email could not receive mail', code: 'EMAIL_UNREACHABLE' });
         case 'GLOBAL_BUDGET_EXHAUSTED':
@@ -6357,7 +6357,7 @@ app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
     res.json({ ok: true });
   } catch(e) {
     console.error('Reset password error:', e);
-    res.status(500).json({ error: 'Reset failed. Pleasetry again' });
+    res.status(500).json({ error: 'Reset failed. Please tryagain' });
   }
 });
 
@@ -6850,7 +6850,7 @@ app.put('/api/contact-sharing/settings', auth, async (req, res) => {
     }
     if (writeErr) {
       console.error('Contact settings write failed:', writeErr.message);
-      return res.status(500).json({ error: 'Failed to save your settings. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to save your settings. Please tryagain' });
     }
     // Race guard (see deleteContactSharingData): this account deleted itself (another tab) mid-save.
     if (!(await contactWriteStillLive([req.user.id]))) {
@@ -6986,7 +6986,7 @@ app.post('/api/contact-requests/:connId', msgLimiter, auth, async (req, res) => 
             console.error(`[contact sharing] consent revert FAILED for request ${row.id} - removing the request:`, revErr?.message || 'no row updated');
             const { error: delErr } = await supabase.from('contact_requests').delete().eq('id', row.id);
             if (delErr) console.error(`[contact sharing] CONSENT REVERT AND REMOVAL BOTH FAILED for request ${row.id} - manual cleanup needed:`, delErr.message);
-            return res.status(500).json({ error: 'Could not complete the request. Pleasetry again' });
+            return res.status(500).json({ error: 'Could not complete the request. Please tryagain' });
           }
           finalRow = rev[0];
         }
@@ -7226,7 +7226,7 @@ app.put('/api/me', auth, async (req, res) => {
           { onConflict: 'user_id,intent' });
         if (goalErr) {
           console.error('Update me failed (goal):', goalErr.message);
-          return res.status(500).json({ error: 'Failed to save your changes. Pleasetry again' });
+          return res.status(500).json({ error: 'Failed to save your changes. Please tryagain' });
         }
       }
     }
@@ -7244,7 +7244,7 @@ app.put('/api/me', auth, async (req, res) => {
     // logged - only the misleading TypeError.
     if (updateErr) {
       console.error('Update me failed:', updateErr.message);
-      return res.status(500).json({ error: 'Failed to save your changes. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to save your changes. Please tryagain' });
     }
 
     const { data: worksData } = await supabase.from('works')
@@ -7286,7 +7286,7 @@ app.post('/api/me/photos', uploadLimiter, auth, upload.single('photo'), async (r
     }).eq('id', user.id);
     if (addErr) {
       console.error('Add photo failed:', addErr.message);
-      return res.status(500).json({ error: 'Failed to save your photo. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to save your photo. Please tryagain' });
     }
 
     res.json({ url, photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
@@ -7330,7 +7330,7 @@ app.delete('/api/me/photos', auth, async (req, res) => {
     }).eq('id', user.id);
     if (deleteErr) {
       console.error('Delete photo failed:', deleteErr.message);
-      return res.status(500).json({ error: 'Failed to remove your photo. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to remove your photo. Please tryagain' });
     }
 
     deleteCloudinaryPhoto(photoUrl).catch(() => {});
@@ -7376,7 +7376,7 @@ app.put('/api/me/photos', auth, async (req, res) => {
     }).eq('id', user.id);
     if (reorderErr) {
       console.error('Reorder photos failed:', reorderErr.message);
-      return res.status(500).json({ error: 'Failed to reorder your photos. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to reorder your photos. Please tryagain' });
     }
 
     res.json({ photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
@@ -7773,7 +7773,7 @@ app.get('/api/discover/daily-signal', auth, async (req, res) => {
     if (!me || me._cached) {
       const { data: fresh, error } = await supabase.from('users')
         .select('id, location, lat, lng').eq('id', req.user.id).maybeSingle();
-      if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+      if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
       if (!fresh) return res.status(404).json({ error: 'User not found' });
       me = fresh;
     }
@@ -8640,7 +8640,7 @@ app.post('/api/priority-message', auth, async (req, res) => {
     });
     if (rpcErr) {
       console.error('[priority-message] process_priority_message failed (has migrations/024 been applied?):', rpcErr.message);
-      return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+      return res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
     }
     if (result.outcome === 'limit_reached')
       return res.status(429).json({ error: `Priority message limit reached (${limit}/month)` });
@@ -8833,7 +8833,7 @@ app.post('/api/report', auth, reportLimiter, async (req, res) => {
       .or('type.is.null,type.neq.illegal_content').limit(1);
     if (dupErr) {
       console.error('Report dedupe lookup failed:', dupErr.message);
-      return res.status(500).json({ error: 'Failed to process your report. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to process your report. Please tryagain' });
     }
     if (dupRows && dupRows.length) return res.status(400).json({ error: 'You have already reported this user' });
 
@@ -8851,7 +8851,7 @@ app.post('/api/report', auth, reportLimiter, async (req, res) => {
     if (insertErr) {
       if (insertErr.code === '23505') return res.status(400).json({ error: 'You have already reported this user' });
       console.error('Report insert failed:', insertErr.message);
-      return res.status(500).json({ error: 'Failed to process your report. Pleasetry again' });
+      return res.status(500).json({ error: 'Failed to process your report. Please tryagain' });
     }
 
     // A22: a report is corroborating evidence, not itself a moderation penalty. trust_score is
@@ -8913,7 +8913,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
       .select('id, deleted_at').eq('id', targetId).maybeSingle();
     if (targetErr) {
       console.error(`[DSA] target lookup failed from=${req.user.id} target=${targetId}: ${targetErr.message}`);
-      return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
+      return res.status(503).json({ error: 'Service temporarily unavailable. Please retry' });
     }
     if (!target || target.deleted_at) return res.status(404).json({ error: 'Target not found' });
     // Duplicates collapse: the same reporter reporting the same target for the
@@ -8928,7 +8928,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
       .eq('type', 'illegal_content').limit(50);
     if (priorErr) {
       console.error(`[DSA] FAILED to persist illegal-content report from=${req.user.id} target=${targetId} category=${category}: could not check for a duplicate: ${priorErr.message}`);
-      return res.status(500).json({ error: 'Failed to record your report. Pleasetry again', code: 'REPORT_NOT_PERSISTED' });
+      return res.status(500).json({ error: 'Failed to record your report. Please tryagain', code: 'REPORT_NOT_PERSISTED' });
     }
     const dupRow = (prior || []).find(r => typeof r.reason === 'string' && r.reason.startsWith(`[DSA:${category}]`));
     if (dupRow) {
@@ -8950,7 +8950,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
     });
     if (reportInsertErr) {
       console.error(`[DSA] FAILED to persist illegal-content report from=${req.user.id} target=${targetId} category=${category}: ${reportInsertErr.message}`);
-      return res.status(500).json({ error: 'Failed to record your report. Pleasetry again', code: 'REPORT_NOT_PERSISTED' });
+      return res.status(500).json({ error: 'Failed to record your report. Please tryagain', code: 'REPORT_NOT_PERSISTED' });
     }
     // STOPGAP (audit A7): this endpoint no longer restricts any account. It used
     // to set users.banned = true on the target from ONE report by ANY authenticated

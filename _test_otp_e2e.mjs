@@ -1,5 +1,6 @@
 const BASE       = 'https://buildyournetwork.online';
-const RESEND_KEY = 're_9AM1VLsr_BQUd6xDcJmHKzbCP6GoQr5zk';
+const RESEND_KEY = process.env.RESEND_API_KEY;
+if (!RESEND_KEY) { console.error('Set RESEND_API_KEY before running this script.'); process.exit(1); }
 const uid        = Date.now();
 const EMAIL      = `e2e_otp_${uid}@test.com`;
 const PASS       = 'TestPass123';
