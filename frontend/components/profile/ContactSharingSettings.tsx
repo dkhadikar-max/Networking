@@ -134,7 +134,7 @@ export default function ContactSharingSettings() {
                 <label key={label} className={`flex items-center gap-2 text-[14px] ${hasValue ? 'text-slate-700 cursor-pointer' : 'text-slate-400'}`}>
                   <input type="checkbox" checked={value && hasValue} disabled={!hasValue}
                     onChange={e => { set(e.target.checked); if (label === 'Email address') setEmailTouched(true); }} className="w-4 h-4 accent-[#157A6E]" />
-                  <span>{label}{!hasValue && ' — add it above first'}</span>
+                  <span>{label}{!hasValue && ' (add it above first)'}</span>
                 </label>
               ))}
               <p className="text-[11px] text-slate-400">Anything not enabled stays private and you&apos;ll be asked for permission.</p>

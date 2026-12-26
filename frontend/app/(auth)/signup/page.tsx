@@ -222,7 +222,7 @@ function SignupInner() {
           Build Your Network
         </div>
         <div style={{ fontSize: 13, color: '#64748B', marginTop: 5, letterSpacing: '0.1px' }}>
-          Professional networking — by intent
+          Professional networking, by intent
         </div>
       </div>
 

@@ -9,7 +9,7 @@ interface MetaInput {
 }
 
 export function buildMetadata({ title, description, canonical, keywords = [] }: MetaInput): Metadata {
-  const fullTitle = `${title} — ${APP_NAME}`;
+  const fullTitle = `${title} | ${APP_NAME}`;
   const url = `${APP_URL}${canonical}`;
   return {
     title: fullTitle,
@@ -24,7 +24,7 @@ export function buildMetadata({ title, description, canonical, keywords = [] }: 
       description,
       siteName: APP_NAME,
       locale: 'en_IN',
-      images: [{ url: OG_IMAGE, alt: `${APP_NAME} — ${title}` }],
+      images: [{ url: OG_IMAGE, alt: `${APP_NAME}: ${title}` }],
     },
     twitter: {
       card: 'summary_large_image',

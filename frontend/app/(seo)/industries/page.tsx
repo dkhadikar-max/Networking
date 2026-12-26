@@ -5,7 +5,7 @@ import { webPageSchema } from '@/lib/seo/schema';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Industry-Specific Professional Networking in India',
-  description: 'Connect with founders, engineers, and investors in your industry — SaaS, Fintech, AI/ML, E-commerce, HealthTech, EdTech, AgriTech, and Web3. Intent-based matching on Build Your Network, free to join.',
+  description: 'Connect with founders, engineers, and investors in your industry: SaaS, Fintech, AI/ML, E-commerce, HealthTech, EdTech, AgriTech, and Web3. Intent-based matching on Build Your Network, free to join.',
   canonical: '/industries',
   keywords: [
     'industry networking India',
@@ -70,7 +70,7 @@ export default function IndustriesHubPage() {
             Industry-Specific Professional Networking in India
           </h1>
           <p className="text-lg text-[var(--sub)] leading-relaxed">
-            The right co-founder, investor, or collaborator is usually in your industry — not scattered across a generic network. Build Your Network surfaces professionals by sector so every conversation starts with shared context.
+            The right co-founder, investor, or collaborator is usually in your industry, not scattered across a generic network. Build Your Network surfaces professionals by sector so every conversation starts with shared context.
           </p>
         </section>
 

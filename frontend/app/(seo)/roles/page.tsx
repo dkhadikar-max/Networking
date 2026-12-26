@@ -24,7 +24,7 @@ const faqs = [
   },
   {
     q: 'How does role-based networking work on BYN?',
-    a: 'You declare your role and what you are looking for when you create a profile. BYN then surfaces professionals whose roles and intents complement yours — a founder looking for co-founders sees engineers and designers looking to co-found, not job-seekers.',
+    a: 'You declare your role and what you are looking for when you create a profile. BYN then surfaces professionals whose roles and intents complement yours. A founder looking for co-founders sees engineers and designers looking to co-found, not job-seekers.',
   },
   {
     q: 'Can I connect with multiple professional roles at once?',
@@ -32,7 +32,7 @@ const faqs = [
   },
   {
     q: 'Is Build Your Network only for senior professionals?',
-    a: 'No. BYN is for professionals at every career stage — from first-time founders to serial entrepreneurs, from junior freelancers to senior engineers. The intent-based model works regardless of experience level.',
+    a: 'No. BYN is for professionals at every career stage, from first-time founders to serial entrepreneurs, from junior freelancers to senior engineers. The intent-based model works regardless of experience level.',
   },
 ];
 
@@ -70,7 +70,7 @@ export default function RolesHubPage() {
             Professional Networking for Every Role
           </h1>
           <p className="text-lg text-[var(--sub)] leading-relaxed">
-            Founders need co-founders. Engineers want to build. Freelancers need clients. Investors need deal flow. Build Your Network surfaces the right people for each role — matched by declared intent, not job title.
+            Founders need co-founders. Engineers want to build. Freelancers need clients. Investors need deal flow. Build Your Network surfaces the right people for each role, matched by declared intent, not job title.
           </p>
         </section>
 

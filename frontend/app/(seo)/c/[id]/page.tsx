@@ -123,7 +123,7 @@ export default async function CirclePostPage({ params }: Props) {
               Continue the conversation
             </h2>
             <p style={{ fontSize: 14, opacity: 0.85, marginBottom: 24, maxWidth: 420, marginLeft: 'auto', marginRight: 'auto' }}>
-              This is a preview. Reply and see the full discussion inside {APP_NAME} — free to join.
+              This is a preview. Reply and see the full discussion inside {APP_NAME}. It’s free to join.
             </p>
             <a href={`/circles?post=${encodeURIComponent(id)}`} style={{
               display: 'inline-flex', alignItems: 'center', gap: 8,

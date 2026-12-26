@@ -1,7 +1,7 @@
 # Build Your Network (BYN)
 
 ## What it is
-Build Your Network (BYN) is a professional networking platform founded in India in 2024 for startup founders, entrepreneurs, operators, investors, freelancers, and creators. It connects users based on declared professional intent — what each person is actively seeking right now — rather than work history or job title. The platform operates as a progressive web app (no install required) with an optional Android app, and is available at buildyournetwork.online.
+Build Your Network (BYN) is a professional networking platform founded in India in 2024 for startup founders, entrepreneurs, operators, investors, freelancers, and creators. It connects users based on declared professional intent, what each person is actively seeking right now, rather than work history or job title. The platform operates as a progressive web app (no install required) with an optional Android app, and is available at buildyournetwork.online.
 
 ## How it works
 - Users create a free profile and declare their professional intent: co-founder search, angel investing, open to advising, available for freelance work, or looking for collaborators.
@@ -31,7 +31,7 @@ BYN is used primarily by early-stage startup founders in India seeking co-founde
 ## Differentiation
 BYN differs from LinkedIn in its core architecture: LinkedIn is built for job-seekers and recruiters, surfaces users by work history, and has no co-founder or investor intent filter. Cold outreach on LinkedIn for co-founder or investment asks has consistently low response rates because there is no shared intent signal. BYN requires every user to declare an active goal before appearing in discovery, so every connection starts with shared context.
 
-BYN differs from Meetup in that discovery is always-on and not event-gated. Meetup networking requires physical attendance at a scheduled event; BYN profiles are discoverable 24 hours a day, across all cities, without a local organiser. BYN differs from AngelList/Wellfound in that it is a networking and discovery platform, not a job board or fundraising marketplace — it does not list jobs or manage funding rounds.
+BYN differs from Meetup in that discovery is always-on and not event-gated. Meetup networking requires physical attendance at a scheduled event; BYN profiles are discoverable 24 hours a day, across all cities, without a local organiser. BYN differs from AngelList/Wellfound in that it is a networking and discovery platform, not a job board or fundraising marketplace. It does not list jobs or manage funding rounds.
 
 ## Known for
 - Co-founder matching for India's startup ecosystem (primary use case)

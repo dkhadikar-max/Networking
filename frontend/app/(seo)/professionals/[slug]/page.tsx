@@ -49,8 +49,8 @@ export default async function ProfessionalPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Where ${data.name}s build their network in India`}
-        subheadline={`${data.description} — connected by shared intent and complementary skills on Build Your Network.`}
-        body={`India has millions of talented ${data.name}s. The challenge is not finding people — it is finding the right ones. Build Your Network (BYN) solves this with intent-based matching: every person you see is actively looking for ${data.lookingFor.slice(0, 2).join(' or ').toLowerCase()}. No noise. No cold messages to strangers. Just relevant, high-quality professional connections that move your career or business forward.`}
+        subheadline={`${data.description}, connected by shared intent and complementary skills on Build Your Network.`}
+        body={`India has millions of talented ${data.name}s. The challenge is not finding people. It is finding the right ones. Build Your Network (BYN) solves this with intent-based matching: every person you see is actively looking for ${data.lookingFor.slice(0, 2).join(' or ').toLowerCase()}. No noise. No cold messages to strangers. Just relevant, high-quality professional connections that move your career or business forward.`}
         tags={data.lookingFor}
         faqs={faqs}
         cta={`Join India's ${data.name} network`}

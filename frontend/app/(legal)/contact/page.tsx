@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Contact — Build Your Network',
+  title: 'Contact | Build Your Network',
   description: 'Get in touch with Build Your Network for support, privacy questions, or to follow our progress.',
 };
 
@@ -24,7 +24,7 @@ export default function ContactPage() {
       <p className="text-[var(--muted)] text-sm mb-8">We usually respond within a few business days.</p>
 
       <Section title="General support">
-        <p>Questions about your account, a bug report, or anything else &mdash; email <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--primary)]">{SUPPORT_EMAIL}</a>.</p>
+        <p>For questions about your account, a bug report, or anything else, email <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--primary)]">{SUPPORT_EMAIL}</a>.</p>
       </Section>
 
       <Section title="Privacy questions">

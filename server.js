@@ -5,6 +5,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import dns from 'dns';
 import * as whyNow from './why-now.js';
+import { undashHtml } from './plain-copy.js';
 import { cleanEachIsolated, runCleanupNonFatal } from './contact-sweep.js';
 import { FLOW_TTL_S, authorizeUrl, createFlow, fetchIdentity, readFlow } from './linkedin-auth.js';
 import { fetchGithubIdentity, githubAuthorizeUrl } from './github-auth.js';
@@ -303,7 +304,7 @@ const adminLimiter      = rateLimit({ windowMs: 15*60*1000, max: 60, message: { 
 const uploadLimiter     = rateLimit({ windowMs: 60*1000, max: 10, message: { error: 'Upload limit reached' } });
 const eventsLimiter     = rateLimit({ windowMs: 60*1000, max: 60, message: { error: 'Too many events' } });
 const linkPreviewLimiter = rateLimit({ windowMs: 60*1000, max: 15, message: { error: 'Link preview limit reached, slow down' } });
-const verifyLimiter     = rateLimit({ windowMs: 15*60*1000, max: 5, message: { error: 'Too many verification attempts — wait 15 minutes' },
+const verifyLimiter     = rateLimit({ windowMs: 15*60*1000, max: 5, message: { error: 'Too many verification attempts. Wait 15 minutes' },
   keyGenerator: (req) => {
     try {
       const token = req.cookies?.byn_token || (req.headers.authorization || '').split(' ')[1];
@@ -316,7 +317,7 @@ const msgLimiter        = rateLimit({ windowMs: 60*1000, max: 30, message: { err
 // BUG FIX 2: Bootstrap brute-force — strict limiter, independent of auth limiter
 const bootstrapLimiter  = rateLimit({ windowMs: 60*60*1000, max: 10, message: { error: 'Too many bootstrap attempts' } });
 // BUG FIX 4: OTP send — own strict limiter so it can't share quota with login
-const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { error: 'Too many OTP requests — wait 15 minutes' },
+const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { error: 'Too many OTP requests. Wait 15 minutes' },
   keyGenerator: (req) => {
     try {
       const token = req.cookies?.byn_token || (req.headers.authorization || '').split(' ')[1];
@@ -329,20 +330,20 @@ const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { e
 const worksLimiter      = rateLimit({ windowMs: 60*1000, max: 5, message: { error: 'Works creation rate limit reached' } });
 // BUG FIX 9: Public profile scraping — per-IP cap
 const profileViewLimiter = rateLimit({ windowMs: 60*1000, max: 30, message: { error: 'Too many profile requests' } });
-const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests — try again in an hour' } });
-const resetPasswordLimiter  = rateLimit({ windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts — wait 15 minutes' } });
+const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try againin an hour' } });
+const resetPasswordLimiter  = rateLimit({ windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts. Wait 15 minutes' } });
 // Strict limiter for DSA illegal-content reports — prevents mass auto-ban abuse
-const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached — try again in an hour' } });
+const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try againin an hour' } });
 // A7: the ordinary report channel had no rate limit at all (unlike the DSA one above) — a single
 // account could fire unlimited reports against unlimited targets. Own separate quota, same shape, so
 // a burst on one channel never eats the other's budget. Keyed by the authenticated user id (auth()
 // already runs before this in POST /api/report's chain) rather than IP — a true per-user limit that
 // rotating X-Forwarded-For cannot bypass.
-const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached — try again in an hour' },
+const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try againin an hour' },
   keyGenerator: (req) => req.user?.id || req.ip });
-const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached — try again later' } });
-const circlePostLimiter = rateLimit({ windowMs: 5*60*1000,  max: 10, message: { error: 'Post rate limit reached — slow down' } });
-const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created — try again in an hour' } });
+const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached. Try againlater' } });
+const circlePostLimiter = rateLimit({ windowMs: 5*60*1000,  max: 10, message: { error: 'You’re posting very quickly. Wait a few minutes' } });
+const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try againin an hour' } });
 const circleGroupActionLimiter = rateLimit({ windowMs: 60*1000,     max: 20, message: { error: 'Slow down' } });
 
 // ── EMAIL-VERIFICATION ABUSE PROTECTION (2026-08-15 audit, revised 2026-08-25) ──
@@ -373,14 +374,14 @@ function otpIpBlockGate(req, res, next) {
   const v = otpIpViolations.get(req.ip);
   if (v && v.blockedUntil > Date.now()) {
     const waitMin = Math.ceil((v.blockedUntil - Date.now()) / 60000);
-    return res.status(429).json({ error: `Too many attempts from this network — try again in ${waitMin} minute(s)`, code: 'IP_BLOCKED' });
+    return res.status(429).json({ error: `Too many attempts from this network. Try againin ${waitMin} minute(s)`, code: 'IP_BLOCKED' });
   }
   next();
 }
 
 const otpIpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 10,
-  message: { error: 'Too many verification requests from this network — please try again later' },
+  message: { error: 'Too many verification requests from this network. Pleasetry again later' },
   handler: (req, res, _next, options) => {
     const v = otpIpViolations.get(req.ip) || { count: 0, blockedUntil: 0 };
     v.count += 1;
@@ -1665,9 +1666,9 @@ function makeCityRoute(pattern, pageViews) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.setHeader('Vary', 'Accept-Encoding');
-    res.send(indiaCity
+    res.send(undashHtml(indiaCity
       ? generateCityIntentPage(slug, city, BASE, pattern)
-      : generateGlobalCityIntentPage(slug, city, BASE, pattern));
+      : generateGlobalCityIntentPage(slug, city, BASE, pattern)));
   };
 }
 
@@ -2291,7 +2292,7 @@ function makeCategoryRoute(catKey) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('Vary', 'Accept-Encoding');
-    res.send(generateCategoryPage(slug, city, BASE, catKey));
+    res.send(undashHtml(generateCategoryPage(slug, city, BASE, catKey)));
   };
 }
 
@@ -2324,7 +2325,7 @@ app.get('/networking-in-:city', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.setHeader('Vary', 'Accept-Encoding');
-  res.send(indiaCity ? generateCityPage(slug, city, BASE) : generateGlobalCityPage(slug, city, BASE));
+  res.send(undashHtml(indiaCity ? generateCityPage(slug, city, BASE) : generateGlobalCityPage(slug, city, BASE)));
 });
 
 // US and Europe hub pages
@@ -2334,7 +2335,7 @@ app.get('/startup-networking-us', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.setHeader('Vary', 'Accept-Encoding');
-  res.send(generateHubPage('us', US_CITIES, BASE));
+  res.send(undashHtml(generateHubPage('us', US_CITIES, BASE)));
 });
 
 app.get('/startup-networking-europe', (req, res) => {
@@ -2343,7 +2344,7 @@ app.get('/startup-networking-europe', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.setHeader('Vary', 'Accept-Encoding');
-  res.send(generateHubPage('eu', EU_CITIES, BASE));
+  res.send(undashHtml(generateHubPage('eu', EU_CITIES, BASE)));
 });
 
 // ── PHASE 7 — Blog content system ────────────────────────────────────────────
@@ -2839,7 +2840,7 @@ h1{font-size:clamp(24px,4vw,36px);font-weight:800;letter-spacing:-.5px;margin-bo
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=21600'); // 6h — index refreshes when articles are added
   res.setHeader('Vary', 'Accept-Encoding');
-  res.send(blogShell(head, { html, css }, BASE));
+  res.send(undashHtml(blogShell(head, { html, css }, BASE)));
 });
 
 app.get('/blog/:slug', (req, res) => {
@@ -2947,7 +2948,7 @@ ${cityHtml}`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400'); // 24h — article content is static
   res.setHeader('Vary', 'Accept-Encoding');
-  res.send(blogShell(head, { html, css }, BASE));
+  res.send(undashHtml(blogShell(head, { html, css }, BASE)));
 });
 
 // ── PHASE 5 — Public founder profile pages (crawlable, no auth) ──────────────
@@ -2990,8 +2991,8 @@ app.get('/founders/:id', async (req, res) => {
     const skills = (user.skills || []).slice(0, 8).map(s => E(s));
     const interests = (user.interests || []).slice(0, 6).map(i => E(i));
     const photo = (user.photos || [])[0] || null;
-    const metaTitle = name + (location ? ' — Startup Founder in ' + location : ' — Startup Founder') + ' | Build Your Network';
-    const metaDesc = (user.bio || '').slice(0, 155) || ('Founder profile for ' + (user.name || 'a startup founder') + ' on Build Your Network — the intent-based founder networking platform in India.');
+    const metaTitle = name + (location ? ': Startup Founder in ' + location : ': Startup Founder') + ' | Build Your Network';
+    const metaDesc = (user.bio || '').slice(0, 155) || ('Founder profile for ' + (user.name || 'a startup founder') + ' on Build Your Network, the intent-based founder networking platform in India.');
 
     const personSchema = JSON.stringify({
       '@context': 'https://schema.org',
@@ -3083,7 +3084,7 @@ footer a{color:var(--primary);text-decoration:none}
   ${(user.linkedin || user.website) ? '<div class="links">' + (user.linkedin ? '<a class="ext-link" href="' + E(user.linkedin) + '" rel="noopener" target="_blank">LinkedIn</a>' : '') + (user.website ? '<a class="ext-link" href="' + E(user.website) + '" rel="noopener" target="_blank">Website</a>' : '') + '</div>' : ''}
   <div class="cta-block">
     <h2>Connect with ${name} on Build Your Network</h2>
-    <p>Join free to send a connection request. Intent-based matching — no cold DMs.</p>
+    <p>Join free to send a connection request. Intent-based matching, no cold DMs.</p>
     <a href="/signup">Join BYN Free &#8594;</a>
   </div>
 </div>
@@ -3852,8 +3853,8 @@ function proseField(s, max) {
 // picks the same generics in the same slots every time for a given signal set.
 const ICEBREAKER_GENERIC = [
   { label: '📅 15-min intro', text: 'Hey! Would you be open to a quick 15-minute intro call sometime this week?' },
-  { label: '👋 Say hi', text: 'Hi — nice to match. What are you working on right now?' },
-  { label: '🤝 Explore fit', text: "Curious to hear more about what you're looking for — happy to share what I'm up to too." },
+  { label: '👋 Say hi', text: 'Hi, nice to match. What are you working on right now?' },
+  { label: '🤝 Explore fit', text: "Curious to hear more about what you're looking for. Happy to share what I'm up to too." },
   { label: '📁 Share your work', text: 'Do you have a link, repo, or deck I could take a look at?' },
 ];
 
@@ -3885,12 +3886,12 @@ function getIcebreakers(me, other) {
   if (theySeekWhatIBuild) {
     const seek  = proseField(other.currently_exploring, 50);
     const build = proseField(me.working_on, 50);
-    chips.push({ label: '💡 Direct match', text: `You mentioned looking for ${seek}, and I've been working on ${build} — could be a fit, worth a chat?` });
+    chips.push({ label: '💡 Direct match', text: `You mentioned looking for ${seek}, and I've been working on ${build}. Could be a fit, worth a chat?` });
   }
   if (iSeekWhatTheyBuild) {
     const build = proseField(other.working_on, 50);
     const seek  = proseField(me.currently_exploring, 50);
-    chips.push({ label: '🔗 Their work fits', text: `You mentioned working on ${build}, and I've been exploring ${seek} — could be a fit, worth a chat?` });
+    chips.push({ label: '🔗 Their work fits', text: `You mentioned working on ${build}, and I've been exploring ${seek}. Could be a fit, worth a chat?` });
   }
 
   // 1. Same city — uses shared normalizeStr rule (see comment above the helper)
@@ -3910,7 +3911,7 @@ function getIcebreakers(me, other) {
   });
   if (sharedSkills.length) {
     const skill = truncField(sharedSkills[0].trim(), 40);
-    chips.push({ label: '💼 Shared skills', text: `We both work with ${skill} — what's the hardest problem you've hit with it lately?` });
+    chips.push({ label: '💼 Shared skills', text: `We both work with ${skill}. What's the hardest problem you've hit with it lately?` });
   }
 
   // 3. Shared interests
@@ -3920,7 +3921,7 @@ function getIcebreakers(me, other) {
   });
   if (sharedInterests.length) {
     const interest = truncField(sharedInterests[0].trim(), 40);
-    chips.push({ label: '💡 Shared interests', text: `Saw we're both into ${interest} — anything recent you'd recommend on it?` });
+    chips.push({ label: '💡 Shared interests', text: `Saw we're both into ${interest}. Anything recent you'd recommend on it?` });
   }
 
   // 4. Their working_on — strong, grounded prompt with an obvious answer path.
@@ -3941,7 +3942,7 @@ function getIcebreakers(me, other) {
   // char-boundary, and 60 keeps a typical chip visibly within its 2-line clamp.
   if (other.working_on && !iSeekWhatTheyBuild) {
     const wo = proseField(other.working_on, 60);
-    chips.push({ label: '🛠 Their work', text: `You mentioned working on ${wo} — how did you get into that?` });
+    chips.push({ label: '🛠 Their work', text: `You mentioned working on ${wo}. How did you get into that?` });
   }
 
   // 5. Their currently_exploring — different angle than working_on, only add
@@ -3950,7 +3951,7 @@ function getIcebreakers(me, other) {
   // the working_on suppression above.
   if (other.currently_exploring && !theySeekWhatIBuild && normalizeStr(other.currently_exploring) !== normalizeStr(other.working_on)) {
     const ce = proseField(other.currently_exploring, 60);
-    chips.push({ label: '🔎 What they seek', text: `You mentioned you're looking for ${ce} — happy to compare notes if useful.` });
+    chips.push({ label: '🔎 What they seek', text: `You mentioned you're looking for ${ce}. Happy to compare notes if useful.` });
   }
 
   // 6. Same intent — least specific personalized signal, so lowest priority
@@ -3958,7 +3959,7 @@ function getIcebreakers(me, other) {
   // "find-cofounder" (old mobile) and "Co-founder" (web) all mean the same thing.
   if (me.intent && other.intent && canonicalIntentSlug(me.intent) && canonicalIntentSlug(me.intent) === canonicalIntentSlug(other.intent)) {
     const intent = truncField(formatIntent(other.intent), 40);
-    chips.push({ label: '🎯 Shared intent', text: `We both matched on ${intent.toLowerCase()} — where are you at with it right now?` });
+    chips.push({ label: '🎯 Shared intent', text: `We both matched on ${intent.toLowerCase()}. Where are you at with it right now?` });
   }
 
   // Fill any remaining slots with generic templates in stable order — never
@@ -4026,8 +4027,8 @@ async function sendLikeNotification(likerId, targetId) {
 
     const title = isPremium ? `❤️ ${liker.name} liked you` : '❤️ Someone liked you';
     const body  = isPremium
-      ? (intent ? `${liker.name} is looking to ${intent.toLowerCase()} — you're a ${score}% match.` : `You two are a ${score}% match — say hello.`)
-      : (intent ? `They're looking to ${intent.toLowerCase()} and you're a ${score}% match.` : `You two are a ${score}% match — go check them out.`);
+      ? (intent ? `${liker.name} is looking to ${intent.toLowerCase()}. You're a ${score}% match.` : `You two are a ${score}% match. Say hello.`)
+      : (intent ? `They're looking to ${intent.toLowerCase()} and you're a ${score}% match.` : `You two are a ${score}% match. Go check them out.`);
 
     sendWebPush([targetId], title, body, { screen: 'LikedMe' }).catch(() => {});
   } catch (e) { /* non-critical */ }
@@ -4233,7 +4234,7 @@ async function auth(req, res, next) {
     if (cached.deleted_at) return res.status(401).json({ error: 'Account not found' });
     if (cached.banned) return res.status(403).json({ error: 'Account restricted' });
     if (cached.password_changed_at && decoded.iat * 1000 < new Date(cached.password_changed_at).getTime()) {
-      return res.status(401).json({ error: 'Password was changed — please sign in again' });
+      return res.status(401).json({ error: 'Password was changed. Pleasesign in again' });
     }
 
     req.user     = decoded;
@@ -4255,7 +4256,7 @@ async function auth(req, res, next) {
   try {
     const { data: user, error } = await supabase.from('users')
       .select('*').eq('id', decoded.id).maybeSingle();
-    if (error) return res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+    if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
     if (!user) return res.status(401).json({ error: 'Account not found' });
     // Soft-deleted account = unauthenticated, same as a missing one. Checked
     // before banned and before authCacheSet so a deleted row is never cached.
@@ -4264,7 +4265,7 @@ async function auth(req, res, next) {
 
     // SECURITY: invalidate tokens issued before a password reset
     if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime()) {
-      return res.status(401).json({ error: 'Password was changed — please sign in again' });
+      return res.status(401).json({ error: 'Password was changed. Pleasesign in again' });
     }
 
     authCacheSet(user.id, user); // caches the computed isPremiumActive(user), not raw user.premium
@@ -4289,7 +4290,7 @@ async function auth(req, res, next) {
     next();
   } catch (e) {
     console.error('Auth DB error:', e.message);
-    res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+    res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
   }
 }
 
@@ -4309,16 +4310,16 @@ async function adminAuth(req, res, next) {
   try {
     const { data: user, error } = await supabase.from('users')
       .select('*').eq('id', decoded.id).maybeSingle();
-    if (error) return res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+    if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
     if (!user || user.banned) return res.status(403).json({ error: 'Access denied' });
     if (user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
     if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime())
-      return res.status(401).json({ error: 'Session expired — please log in again' });
+      return res.status(401).json({ error: 'Session expired. Pleaselog in again' });
     req.user = decoded;
     next();
   } catch (e) {
     console.error('adminAuth DB error:', e.message);
-    res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+    res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
   }
 }
 
@@ -4411,7 +4412,7 @@ async function activeGuard(req, res, next) {
     let user = req.userData;
     if (!user || user._cached) {
       const { data: u, error } = await supabase.from('users').select('*').eq('id', req.user.id).maybeSingle();
-      if (error) return res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+      if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
       if (!u) return res.status(404).json({ error: 'Not found' });
       u.premium = isPremiumActive(u); // same normalization as auth() — this bypasses auth() entirely
       req.userData = user = u;
@@ -4862,7 +4863,7 @@ async function sendAlreadyRegisteredEmail(toEmail, name) {
             <a href="${loginLink}" style="display:inline-block;background:#0F766E;color:#ffffff;font-weight:700;font-size:15px;padding:14px 32px;border-radius:10px;text-decoration:none">Sign in with your password</a>
           </div>
           <p style="font-size:14px;color:#374151;text-align:center;margin-top:-12px">Forgot it? <a href="${resetLink}" style="color:#0F766E;font-weight:600">Reset your password</a></p>
-          <p style="font-size:12px;color:#9CA3AF;margin-top:24px">If this wasn't you, you can safely ignore this email — your account is unaffected.</p>
+          <p style="font-size:12px;color:#9CA3AF;margin-top:24px">If this wasn't you, you can safely ignore this email. Your account is unaffected.</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
           <p style="font-size:12px;color:#9CA3AF">Build Your Network · buildyournetwork.online</p>
         </div>
@@ -6029,7 +6030,7 @@ app.post('/api/auth/passwordless/otp/verify', verifyLimiter, async (req, res) =>
     // attacker enumerate registered emails by trying a bogus code against
     // each one and reading the response.
     if (!user || !user.otp_code) return res.status(400).json({ error: 'Incorrect code', code: 'INVALID' });
-    if (new Date() > new Date(user.otp_expires_at)) return res.status(400).json({ error: 'Code expired — request a new one', code: 'EXPIRED' });
+    if (new Date() > new Date(user.otp_expires_at)) return res.status(400).json({ error: 'Code expired. Request a new one', code: 'EXPIRED' });
     if (String(code).trim() !== String(user.otp_code)) return res.status(400).json({ error: 'Incorrect code', code: 'INVALID' });
 
     const justVerified = !user.email_verified; // real false->true transition, not a re-verify
@@ -6121,7 +6122,7 @@ app.post('/api/login', authLimiter, async (req, res) => {
     // Per-account lockout check (defense against distributed password spraying)
     if (user.lockout_until && new Date(user.lockout_until) > new Date()) {
       return res.status(429).json({
-        error: 'Account temporarily locked — too many failed attempts. Try again later.',
+        error: 'Account temporarily locked after too many failed attempts. Try again later.',
         lockout_until: new Date(user.lockout_until).toISOString(),
       });
     }
@@ -6215,7 +6216,7 @@ app.post('/api/auth/send-otp', otpIpBlockGate, otpIpLimiter, otpSendLimiter, aut
           return res.status(429).json({ error: 'Please wait before requesting another code', code: 'COOLDOWN' });
         case 'HOURLY_LIMIT':
         case 'DAILY_LIMIT':
-          return res.status(429).json({ error: 'Too many attempts — please try again later', code: 'TOO_MANY_ATTEMPTS' });
+          return res.status(429).json({ error: 'Too many attempts. Pleasetry again later', code: 'TOO_MANY_ATTEMPTS' });
         case 'EMAIL_SUPPRESSED':
           return res.status(422).json({ error: 'This email could not receive mail', code: 'EMAIL_UNREACHABLE' });
         case 'GLOBAL_BUDGET_EXHAUSTED':
@@ -6247,9 +6248,9 @@ app.post('/api/auth/verify-otp', verifyLimiter, auth, async (req, res) => {
     // Always validate the actual OTP code — even for already-verified accounts.
     // Bypassing here lets any 6-digit number pass on web, since send-otp also skipped sending
     // a real code when email_verified was true. Both gates must be enforced together.
-    if (!user.otp_code) return res.status(400).json({ error: 'No verification code found — request a new one' });
+    if (!user.otp_code) return res.status(400).json({ error: 'No verification code found. Request a new one' });
     if (new Date() > new Date(user.otp_expires_at))
-      return res.status(400).json({ error: 'Code expired — request a new one' });
+      return res.status(400).json({ error: 'Code expired. Request a new one' });
     if (String(code).trim() !== String(user.otp_code))
       return res.status(400).json({ error: 'Incorrect code' });
 
@@ -6356,7 +6357,7 @@ app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
     res.json({ ok: true });
   } catch(e) {
     console.error('Reset password error:', e);
-    res.status(500).json({ error: 'Reset failed — please try again' });
+    res.status(500).json({ error: 'Reset failed. Pleasetry again' });
   }
 });
 
@@ -6849,7 +6850,7 @@ app.put('/api/contact-sharing/settings', auth, async (req, res) => {
     }
     if (writeErr) {
       console.error('Contact settings write failed:', writeErr.message);
-      return res.status(500).json({ error: 'Failed to save your settings — please try again' });
+      return res.status(500).json({ error: 'Failed to save your settings. Pleasetry again' });
     }
     // Race guard (see deleteContactSharingData): this account deleted itself (another tab) mid-save.
     if (!(await contactWriteStillLive([req.user.id]))) {
@@ -6985,7 +6986,7 @@ app.post('/api/contact-requests/:connId', msgLimiter, auth, async (req, res) => 
             console.error(`[contact sharing] consent revert FAILED for request ${row.id} - removing the request:`, revErr?.message || 'no row updated');
             const { error: delErr } = await supabase.from('contact_requests').delete().eq('id', row.id);
             if (delErr) console.error(`[contact sharing] CONSENT REVERT AND REMOVAL BOTH FAILED for request ${row.id} - manual cleanup needed:`, delErr.message);
-            return res.status(500).json({ error: 'Could not complete the request — please try again' });
+            return res.status(500).json({ error: 'Could not complete the request. Pleasetry again' });
           }
           finalRow = rev[0];
         }
@@ -7225,7 +7226,7 @@ app.put('/api/me', auth, async (req, res) => {
           { onConflict: 'user_id,intent' });
         if (goalErr) {
           console.error('Update me failed (goal):', goalErr.message);
-          return res.status(500).json({ error: 'Failed to save your changes — please try again' });
+          return res.status(500).json({ error: 'Failed to save your changes. Pleasetry again' });
         }
       }
     }
@@ -7243,7 +7244,7 @@ app.put('/api/me', auth, async (req, res) => {
     // logged - only the misleading TypeError.
     if (updateErr) {
       console.error('Update me failed:', updateErr.message);
-      return res.status(500).json({ error: 'Failed to save your changes — please try again' });
+      return res.status(500).json({ error: 'Failed to save your changes. Pleasetry again' });
     }
 
     const { data: worksData } = await supabase.from('works')
@@ -7285,7 +7286,7 @@ app.post('/api/me/photos', uploadLimiter, auth, upload.single('photo'), async (r
     }).eq('id', user.id);
     if (addErr) {
       console.error('Add photo failed:', addErr.message);
-      return res.status(500).json({ error: 'Failed to save your photo — please try again' });
+      return res.status(500).json({ error: 'Failed to save your photo. Pleasetry again' });
     }
 
     res.json({ url, photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
@@ -7329,7 +7330,7 @@ app.delete('/api/me/photos', auth, async (req, res) => {
     }).eq('id', user.id);
     if (deleteErr) {
       console.error('Delete photo failed:', deleteErr.message);
-      return res.status(500).json({ error: 'Failed to remove your photo — please try again' });
+      return res.status(500).json({ error: 'Failed to remove your photo. Pleasetry again' });
     }
 
     deleteCloudinaryPhoto(photoUrl).catch(() => {});
@@ -7375,7 +7376,7 @@ app.put('/api/me/photos', auth, async (req, res) => {
     }).eq('id', user.id);
     if (reorderErr) {
       console.error('Reorder photos failed:', reorderErr.message);
-      return res.status(500).json({ error: 'Failed to reorder your photos — please try again' });
+      return res.status(500).json({ error: 'Failed to reorder your photos. Pleasetry again' });
     }
 
     res.json({ photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
@@ -7522,7 +7523,7 @@ app.post('/api/users/:id/review', auth, async (req, res) => {
     const { rating, tags } = req.body;
     const r = parseInt(rating);
     if (!r || r < 1 || r > 5)
-      return res.status(400).json({ error: 'Rating must be 1–5' });
+      return res.status(400).json({ error: 'Rating must be 1 to 5' });
 
     const validTags = (Array.isArray(tags) ? tags : [])
       .filter(t => REVIEW_TAGS.includes(t)).slice(0, 5);
@@ -7772,7 +7773,7 @@ app.get('/api/discover/daily-signal', auth, async (req, res) => {
     if (!me || me._cached) {
       const { data: fresh, error } = await supabase.from('users')
         .select('id, location, lat, lng').eq('id', req.user.id).maybeSingle();
-      if (error) return res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+      if (error) return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
       if (!fresh) return res.status(404).json({ error: 'User not found' });
       me = fresh;
     }
@@ -8639,7 +8640,7 @@ app.post('/api/priority-message', auth, async (req, res) => {
     });
     if (rpcErr) {
       console.error('[priority-message] process_priority_message failed (has migrations/024 been applied?):', rpcErr.message);
-      return res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+      return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
     }
     if (result.outcome === 'limit_reached')
       return res.status(429).json({ error: `Priority message limit reached (${limit}/month)` });
@@ -8832,7 +8833,7 @@ app.post('/api/report', auth, reportLimiter, async (req, res) => {
       .or('type.is.null,type.neq.illegal_content').limit(1);
     if (dupErr) {
       console.error('Report dedupe lookup failed:', dupErr.message);
-      return res.status(500).json({ error: 'Failed to process your report — please try again' });
+      return res.status(500).json({ error: 'Failed to process your report. Pleasetry again' });
     }
     if (dupRows && dupRows.length) return res.status(400).json({ error: 'You have already reported this user' });
 
@@ -8850,7 +8851,7 @@ app.post('/api/report', auth, reportLimiter, async (req, res) => {
     if (insertErr) {
       if (insertErr.code === '23505') return res.status(400).json({ error: 'You have already reported this user' });
       console.error('Report insert failed:', insertErr.message);
-      return res.status(500).json({ error: 'Failed to process your report — please try again' });
+      return res.status(500).json({ error: 'Failed to process your report. Pleasetry again' });
     }
 
     // A22: a report is corroborating evidence, not itself a moderation penalty. trust_score is
@@ -8912,7 +8913,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
       .select('id, deleted_at').eq('id', targetId).maybeSingle();
     if (targetErr) {
       console.error(`[DSA] target lookup failed from=${req.user.id} target=${targetId}: ${targetErr.message}`);
-      return res.status(503).json({ error: 'Service temporarily unavailable — please retry' });
+      return res.status(503).json({ error: 'Service temporarily unavailable. Pleaseretry' });
     }
     if (!target || target.deleted_at) return res.status(404).json({ error: 'Target not found' });
     // Duplicates collapse: the same reporter reporting the same target for the
@@ -8927,7 +8928,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
       .eq('type', 'illegal_content').limit(50);
     if (priorErr) {
       console.error(`[DSA] FAILED to persist illegal-content report from=${req.user.id} target=${targetId} category=${category}: could not check for a duplicate: ${priorErr.message}`);
-      return res.status(500).json({ error: 'Failed to record your report — please try again', code: 'REPORT_NOT_PERSISTED' });
+      return res.status(500).json({ error: 'Failed to record your report. Pleasetry again', code: 'REPORT_NOT_PERSISTED' });
     }
     const dupRow = (prior || []).find(r => typeof r.reason === 'string' && r.reason.startsWith(`[DSA:${category}]`));
     if (dupRow) {
@@ -8949,7 +8950,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
     });
     if (reportInsertErr) {
       console.error(`[DSA] FAILED to persist illegal-content report from=${req.user.id} target=${targetId} category=${category}: ${reportInsertErr.message}`);
-      return res.status(500).json({ error: 'Failed to record your report — please try again', code: 'REPORT_NOT_PERSISTED' });
+      return res.status(500).json({ error: 'Failed to record your report. Pleasetry again', code: 'REPORT_NOT_PERSISTED' });
     }
     // STOPGAP (audit A7): this endpoint no longer restricts any account. It used
     // to set users.banned = true on the target from ONE report by ANY authenticated
@@ -9044,7 +9045,7 @@ app.post('/api/works', worksLimiter, auth, upload.single('image'), async (req, r
     // URL must be http/https — reject javascript: and data: schemes
     if (url && url.trim()) {
       url = url.trim();
-      if (!SAFE_URL_REGEX.test(url)) return res.status(400).json({ error: 'Invalid URL — must start with http:// or https://' });
+      if (!SAFE_URL_REGEX.test(url)) return res.status(400).json({ error: 'Invalid URL. It must start with http:// or https://' });
       url = url.slice(0, 300);
     } else {
       url = '';
@@ -9114,7 +9115,7 @@ app.get('/api/conversation-starters/:connId', auth, async (req, res) => {
     const otherIntentSlug = canonicalIntentSlug(other.intent);   // A19b: resolve before the lookup
     if (otherIntentSlug && intentPrompts[otherIntentSlug]) prompts.push(intentPrompts[otherIntentSlug]);
     if (other.working_on && other.working_on.trim())
-      prompts.push(`I saw you're working on "${other.working_on.trim().slice(0,60)}" — what's the biggest challenge right now?`);
+      prompts.push(`I saw you're working on "${other.working_on.trim().slice(0,60)}". What's the biggest challenge right now?`);
     if (other.currently_exploring && other.currently_exploring.trim())
       prompts.push(`What sparked your interest in ${other.currently_exploring.trim().slice(0,50)}?`);
 
@@ -10068,7 +10069,7 @@ app.post('/api/payments/create-order', auth, async (req, res) => {
     if (PAYMENTS_PAUSED) return res.status(503).json({ error: 'Premium is not on sale yet' });
     if (!razorpay) return res.status(503).json({ error: 'Payments not configured on this server' });
     // Must be called with a payment-scoped token (not the full auth JWT)
-    if (req.user.scope !== 'payment') return res.status(403).json({ error: 'Use a payment session token — call POST /api/payments/session first' });
+    if (req.user.scope !== 'payment') return res.status(403).json({ error: 'Use a payment session token. Call POST /api/payments/session first' });
 
     const { plan, currency } = req.body;
     if (!PLANS[plan]) return res.status(400).json({ error: 'Invalid plan. Choose monthly or quarterly' });
@@ -10229,7 +10230,7 @@ app.post('/api/payments/verify', auth, async (req, res) => {
       .update(body).digest('hex');
 
     if (expected !== razorpay_signature)
-      return res.status(400).json({ error: 'Invalid payment signature — possible tampering' });
+      return res.status(400).json({ error: 'Invalid payment signature, possible tampering' });
 
     // SECURITY: Order-ownership check — a valid signature only proves the
     // {order_id, payment_id} pair was really paid, not that the caller is who
@@ -10272,7 +10273,7 @@ app.post('/api/payments/verify', auth, async (req, res) => {
         return res.json({ ok: true, user: me ? clean(me) : null, alreadyActivated: true });
       }
       // Different user attempting to redeem someone else's payment — block it.
-      return res.status(409).json({ error: 'Payment already redeemed — replay attack detected' });
+      return res.status(409).json({ error: 'Payment already redeemed, replay attack detected' });
     }
 
     // Activate premium — extends from whichever is later, current expiry or

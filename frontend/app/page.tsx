@@ -343,7 +343,7 @@ export default async function HomePage() {
             <div className="circles-copy">
               <p className="section-label animate">Now Live</p>
               <h2 className="section-title animate delay-1">Post what you need. Skip the waiting.</h2>
-              <p className="section-desc animate delay-2">Discover is 1:1 — you get matched, then you talk. Circles skips that: post exactly what you&apos;re after and it lands in front of everyone tracking that, not just the handful of people you&apos;d have matched with anyway.</p>
+              <p className="section-desc animate delay-2">Discover is 1:1. You get matched, then you talk. Circles skips that: post exactly what you&apos;re after and it lands in front of everyone tracking that, not just the handful of people you&apos;d have matched with anyway.</p>
               <a href="/signup" className="btn-primary animate delay-2" style={{ marginTop: 8 }}>Explore Circles free</a>
             </div>
             <div className="animate delay-1" style={{ minHeight: 180 }}>
@@ -358,7 +358,7 @@ export default async function HomePage() {
         <div className="section-inner">
           <p className="section-label animate">Get Started</p>
           <h2 className="section-title animate delay-1">Start in seconds, no install required</h2>
-          <p className="section-desc animate delay-2">The full Build Your Network experience runs in your browser — sign up and start discovering in under a minute.</p>
+          <p className="section-desc animate delay-2">The full Build Your Network experience runs in your browser. Sign up and start discovering in under a minute.</p>
           <div className="download-box animate delay-3">
             <a href="/signup" className="download-btn">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h6" /><polyline points="14 3 20 3 20 9" /><line x1="10" y1="13" x2="20" y2="3" /></svg>
@@ -404,8 +404,8 @@ export default async function HomePage() {
               { q: 'What is Build Your Network?', a: 'Build Your Network (BYN) is a free professional networking platform for founders, entrepreneurs, and creators. It connects you with co-founders, mentors, investors and collaborators based on what you say you are looking for. BYN uses your location to find people nearby and runs in your browser, with no install.' },
               { q: 'How is Build Your Network different from LinkedIn?', a: 'LinkedIn is mainly used for jobs and recruiting. Build Your Network is for people who want co-founders, mentors, advisors and investors. On BYN, every person you see has said what they are looking for, so your first message has something to build on.' },
               { q: 'How do I find a co-founder on Build Your Network?', a: 'Create a free profile, set your intent to "Looking for Co-founder", add your skills and what you’re building, and enable location discovery. BYN shows people with complementary skills within your chosen radius, or you can search Remote or Worldwide for co-founders anywhere.' },
-              { q: 'Is Build Your Network free?', a: 'Yes — BYN is free with daily connection requests included. No credit card. Premium (₹249/month) shows you who liked you and gives you 200 connects a day, 20 priority messages a month, and tighter location filters.' },
-              { q: 'Is my data safe on Build Your Network?', a: 'Your email is never shared with other users. Exact GPS coordinates are only used to compute distance — never exposed to other profiles. BYN has no ads and does not sell user data.' },
+              { q: 'Is Build Your Network free?', a: 'Yes. BYN is free with daily connection requests included. No credit card. Premium (₹249/month) shows you who liked you and gives you 200 connects a day, 20 priority messages a month, and tighter location filters.' },
+              { q: 'Is my data safe on Build Your Network?', a: 'Your email is never shared with other users. Exact GPS coordinates are only used to compute distance, never exposed to other profiles. BYN has no ads and does not sell user data.' },
               { q: 'Who uses Build Your Network?', a: 'Startup founders, solo entrepreneurs, freelancers, creators, product managers, designers, developers, angel investors and mentors.' },
             ].map((f, i) => (
               <details key={i} className="faq-item animate">
@@ -462,7 +462,7 @@ export default async function HomePage() {
               'alternateName': 'BYN',
               'url': 'https://buildyournetwork.online',
               'logo': { '@type': 'ImageObject', 'url': 'https://buildyournetwork.online/assets/logo.png', 'width': 512, 'height': 512 },
-              'description': 'Build Your Network (BYN) is the free intent-based professional networking platform. Connect with founders, freelancers, mentors, collaborators, and career connections based on declared intent — GPS-filtered, no cold email.',
+              'description': 'Build Your Network (BYN) is the free intent-based professional networking platform. Connect with founders, freelancers, mentors, collaborators, and career connections based on declared intent, near you, with no cold email.',
               'foundingDate': '2024',
               'email': 'support@buildyournetwork.online',
               'areaServed': ['IN', 'US', 'GB', 'EU'],
@@ -483,7 +483,7 @@ export default async function HomePage() {
               'applicationCategory': 'BusinessApplication',
               'operatingSystem': 'Android, Web',
               'inLanguage': 'en',
-              'description': 'Free intent-based professional networking platform. Find co-founders, freelancers, mentors, collaborators, and career connections based on declared intent — GPS-filtered, no cold email.',
+              'description': 'Free intent-based professional networking platform. Find co-founders, freelancers, mentors, collaborators, and career connections based on declared intent, near you, with no cold email.',
               'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD', 'availability': 'https://schema.org/InStock' },
             },
           ],

@@ -94,13 +94,13 @@ export default function CreateGroupModal({ onClose, onCreated }: Props) {
               className={`compose-tag-btn${privacy === 'public' ? ' selected' : ''}`}
               onClick={() => setPrivacy('public')}
             >
-              Public — anyone can join
+              Public: anyone can join
             </button>
             <button
               className={`compose-tag-btn${privacy === 'private' ? ' selected' : ''}`}
               onClick={() => setPrivacy('private')}
             >
-              Private — invite only
+              Private: invite only
             </button>
           </div>
 

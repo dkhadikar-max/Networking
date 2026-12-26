@@ -36,7 +36,7 @@ export default async function CityPage({ params }: Props) {
     { q: `How do I network with professionals in ${data.name}?`, a: `Create a free profile on Build Your Network, set your location to ${data.name}, and enable discovery. BYN matches you with professionals in ${data.name}'s ${data.ecosystem} ecosystem based on your skills and intent.` },
     { q: `How do I find a co-founder in ${data.name}?`, a: `On BYN, set your intent to "Find Co-founder", add your skills, and set your location to ${data.name}. You will be matched with complementary founders in ${data.state}.` },
     { q: `What startup hubs are in ${data.name}?`, a: `${data.name}'s key startup hubs include ${data.hubs}. BYN connects you with founders from across ${data.name}'s startup ecosystem.` },
-    { q: `Is Build Your Network available in ${data.name}?`, a: `Yes. BYN works across all Indian cities including ${data.name}. It runs in your browser — no app download needed.` },
+    { q: `Is Build Your Network available in ${data.name}?`, a: `Yes. BYN works across all Indian cities including ${data.name}. It runs in your browser. No app download needed.` },
   ];
 
   return (
