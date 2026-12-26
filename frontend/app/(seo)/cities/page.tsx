@@ -6,7 +6,7 @@ import SeoHub from '@/components/seo/SeoHub';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Professional Networking in Indian Cities',
-  description: "Discover and connect with founders, freelancers, and professionals in your city. Guides to networking in Indian cities, matched by intent — Bengaluru, Mumbai, Hyderabad, Delhi, Pune, and more.",
+  description: "Discover and connect with founders, freelancers, and professionals in your city. Guides to networking in Indian cities, matched by intent: Bengaluru, Mumbai, Hyderabad, Delhi, Pune, and more.",
   canonical: '/cities',
   keywords: [
     'professional networking India',

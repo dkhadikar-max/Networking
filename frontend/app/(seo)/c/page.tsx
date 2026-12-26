@@ -40,8 +40,8 @@ async function fetchIndex(): Promise<PublicCirclePost[]> {
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({
-    title: 'Public Circles — Real Conversations from Builders',
-    description: `Browse public posts from ${APP_NAME}'s Circles — builders sharing what they're working on, hiring for, and looking to collaborate on. Join to reply and connect.`,
+    title: 'Public Circles: Real Conversations from Builders',
+    description: `Browse public posts from ${APP_NAME}'s Circles: builders sharing what they're working on, hiring for, and looking to collaborate on. Join to reply and connect.`,
     canonical: '/c',
     keywords: ['circles', 'builder community', 'startup community', 'founder conversations'],
   });

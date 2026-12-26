@@ -5,8 +5,8 @@ import { webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Networking for Freelancers — Find Clients & Collaborators in India',
-  description: 'Connect with startups, founders, and professionals actively hiring freelancers. BYN matches by intent — not by platform fee. Free to join.',
+  title: 'Networking for Freelancers: Find Clients & Collaborators in India',
+  description: 'Connect with startups, founders, and professionals actively hiring freelancers. BYN matches by intent, not by platform fee. Free to join.',
   canonical: '/networking-for-freelancers',
   keywords: [
     'networking for freelancers india', 'find freelance clients india', 'freelancer community india',

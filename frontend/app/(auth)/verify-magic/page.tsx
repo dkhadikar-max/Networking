@@ -182,7 +182,7 @@ function VerifyMagicInner() {
         </h1>
         <p className="auth-intro">
           {linkStatus === 'error'
-            ? `${linkError} — you can request a fresh sign-in code below instead.`
+            ? `${linkError}. You can request a fresh sign-in code below instead.`
             : fbStage === 'code'
               ? <>We sent a 6-digit code to <strong>{fbEmail}</strong>.</>
               : 'Enter your email and we\'ll send you a 6-digit code.'}
@@ -193,7 +193,7 @@ function VerifyMagicInner() {
         <p className="auth-error" role="alert">{fbError}</p>
       )}
       {fbSent && !fbError && fbStage === 'code' && (
-        <p className="auth-notice" role="status">Email sent — check your inbox.</p>
+        <p className="auth-notice" role="status">Email sent. Check your inbox.</p>
       )}
 
       {fbStage === 'email' ? (

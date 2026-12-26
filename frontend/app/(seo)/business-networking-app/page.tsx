@@ -5,8 +5,8 @@ import { webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Business Networking App India — Connect with Intent',
-  description: 'The professional networking app that matches you by what you\'re actively looking for — not by algorithm. Meet founders, investors, and partners. Free to join.',
+  title: 'Business Networking App India: Connect with Intent',
+  description: 'The professional networking app that matches you by what you\'re actively looking for, not by algorithm. Meet founders, investors, and partners. Free to join.',
   canonical: '/business-networking-app',
   keywords: [
     'business networking app india', 'professional networking app', 'business networking india',

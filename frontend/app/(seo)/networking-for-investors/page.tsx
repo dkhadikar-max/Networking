@@ -5,8 +5,8 @@ import { webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Networking for Investors — Discover Founders & Deals in India',
-  description: 'Find early-stage founders actively seeking investment on BYN. Intent-based matching surfaces the right founders — no cold emails, no pitch decks sent to the void.',
+  title: 'Networking for Investors: Discover Founders & Deals in India',
+  description: 'Find early-stage founders actively seeking investment on BYN. Intent-based matching surfaces the right founders. No cold emails, no pitch decks sent to the void.',
   canonical: '/networking-for-investors',
   keywords: [
     'networking for investors india', 'angel investor network india', 'find startups to invest india',

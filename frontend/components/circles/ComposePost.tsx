@@ -204,7 +204,7 @@ export default function ComposePost({ onClose, onPosted, groupId, groupName }: P
 
           {/* Tags */}
           <div className="compose-section-label">
-            Tags <span style={{ color: 'var(--muted)', fontWeight: 400, textTransform: 'none' }}>(pick 1–3)</span>
+            Tags <span style={{ color: 'var(--muted)', fontWeight: 400, textTransform: 'none' }}>(pick 1 to 3)</span>
           </div>
           <div className="compose-tags-grid">
             {CIRCLE_TAGS.map(tag => (

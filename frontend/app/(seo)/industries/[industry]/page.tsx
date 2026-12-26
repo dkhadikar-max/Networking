@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = INDUSTRIES[industry];
   if (!data) return {};
   return buildMetadata({
-    title: `${data.name} Networking — Connect with ${data.name} Professionals`,
+    title: `${data.name} Networking: Connect with ${data.name} Professionals`,
     description: `Build Your Network connects ${data.description} in India. Find co-founders, collaborators, and investors in ${data.name}.`,
     canonical: `/industries/${industry}`,
     keywords: [

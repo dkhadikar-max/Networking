@@ -6,7 +6,7 @@ import SeoHub from '@/components/seo/SeoHub';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Industry-Specific Professional Networking in India',
-  description: 'Connect with founders, engineers, and investors in your industry — SaaS, Fintech, AI/ML, E-commerce, HealthTech, EdTech, AgriTech, and Web3. Intent-based matching on Build Your Network, free to join.',
+  description: 'Connect with founders, engineers, and investors in your industry: SaaS, Fintech, AI/ML, E-commerce, HealthTech, EdTech, AgriTech, and Web3. Intent-based matching on Build Your Network, free to join.',
   canonical: '/industries',
   keywords: [
     'industry networking India',

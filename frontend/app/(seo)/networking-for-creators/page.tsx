@@ -5,8 +5,8 @@ import { webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Networking for Creators — Collaborate, Brand Deals & Community',
-  description: 'Connect with creators, brands, and collaborators actively looking to work together. BYN matches you by intent — not follower count. Free to join.',
+  title: 'Networking for Creators: Collaborate, Brand Deals & Community',
+  description: 'Connect with creators, brands, and collaborators actively looking to work together. BYN matches you by intent, not follower count. Free to join.',
   canonical: '/networking-for-creators',
   keywords: [
     'networking for creators', 'creator collaboration app', 'brand deals for creators india',

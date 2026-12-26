@@ -150,7 +150,7 @@ function UpgradeInner() {
 
       // Step 3: load Razorpay SDK
       const loaded = await loadRazorpay();
-      if (!loaded) throw new Error('Could not load payment gateway — check your connection');
+      if (!loaded) throw new Error('Couldn’t load the payment page. Check your connection');
 
       // Step 4: open checkout
       const rzp = new window.Razorpay({
@@ -158,7 +158,7 @@ function UpgradeInner() {
         amount:      order.amount,
         currency:    order.currency,
         name:        'Build Your Network',
-        description: `BYN Premium — ${order.label}`,
+        description: `BYN Premium: ${order.label}`,
         order_id:    order.order_id,
         prefill:     { name: user?.name ?? '', email: (user as User & { email?: string })?.email ?? '' },
         theme:       { color: '#157A6E' },
@@ -182,7 +182,7 @@ function UpgradeInner() {
               setPaying(false);
             }
           } catch {
-            toast('Verification failed — contact support@buildyournetwork.online', 'error');
+            toast('Verification failed. Contact support@buildyournetwork.online', 'error');
             setPaying(false);
           }
         },
@@ -334,7 +334,7 @@ function UpgradeInner() {
                       {p}
                     </div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.5px' }}>
-                      {price?.label ?? '—'}
+                      {price?.label ?? '…'}
                     </div>
                     {p === 'quarterly' && quarterAmt > 0 && (
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>about {perMonth} a month</div>

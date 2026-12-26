@@ -18,7 +18,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Build Your Network — Professional Networking by Intent",
+  title: "Build Your Network: Professional Networking by Intent",
   description: "Meet founders, operators, creators and investors who say what they are looking for. Free to join, in your browser.",
   metadataBase: new URL("https://buildyournetwork.online"),
   icons: {
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "Build Your Network — Professional Networking by Intent",
+    title: "Build Your Network: Professional Networking by Intent",
     description: "Meet founders, operators, creators and investors who say what they are looking for. Free to join, in your browser.",
     url: "https://buildyournetwork.online",
     siteName: "Build Your Network",

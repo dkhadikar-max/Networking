@@ -125,7 +125,7 @@ function VerifyForm() {
         <p className="auth-error" role="alert">{error}</p>
       )}
       {resent && (
-        <p className="auth-notice" role="status">Email sent — check your inbox.</p>
+        <p className="auth-notice" role="status">Email sent. Check your inbox.</p>
       )}
       {resendError && (
         <p className="auth-error" role="alert">{resendError}</p>

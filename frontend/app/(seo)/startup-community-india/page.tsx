@@ -5,7 +5,7 @@ import { webPageSchema, faqSchema } from '@/lib/seo/schema';
 import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Startup Community India — Connect with Founders & Builders',
+  title: 'Startup Community India: Connect with Founders & Builders',
   description: 'Join India\'s startup community on BYN. Meet founders, engineers, investors, and early-stage builders matched by intent. Free to join from any city.',
   canonical: '/startup-community-india',
   keywords: [
@@ -29,7 +29,7 @@ export default function StartupCommunityIndiaPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'India\'s startup community — connect with founders and builders.', [{ name: 'Startup Community India', url }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'India\'s startup community. Connect with founders and builders.', [{ name: 'Startup Community India', url }])) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline="A startup community for India’s founders and builders"

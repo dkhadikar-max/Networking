@@ -29,7 +29,7 @@ export default function LinkedinAlternativePage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'Intent-based professional networking — not LinkedIn noise.', [{ name: 'LinkedIn Alternative', url }])) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageSchema(title, url, 'Intent-based professional networking, not LinkedIn noise.', [{ name: 'LinkedIn Alternative', url }])) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }} />
       <SeoPage
         headline="A LinkedIn alternative for finding people to work with"

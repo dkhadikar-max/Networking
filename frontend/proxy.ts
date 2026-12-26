@@ -23,7 +23,7 @@ const BACKEND_URL = process.env.BACKEND_URL ?? 'https://adequate-dedication-prod
 const GONE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Post no longer available — Build Your Network</title>
+<title>Post no longer available | Build Your Network</title>
 <style>body{font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:15vh auto;padding:0 24px;text-align:center;color:#0F172A}a{color:#157A6E;font-weight:600;text-decoration:none}</style>
 </head><body>
 <h1 style="font-size:20px;font-weight:800">This post is no longer available</h1>
