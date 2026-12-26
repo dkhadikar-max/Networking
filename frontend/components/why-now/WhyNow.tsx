@@ -17,10 +17,10 @@ const quiet = 'text-[13px] font-semibold text-slate-600 hover:text-slate-900 und
 // Opening the report options inside a short scrolling panel must not leave them out of sight.
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
-function SourceNote({ source, id }: { source: WhyNowSource; id: string }) {
+function SourceNote({ source, id, name }: { source: WhyNowSource; id: string; name: string }) {
   return (
     <p id={id} className="text-xs text-slate-500 mt-1">
-      {sourceDay(source.date)} ·{' '}
+      {name} shared this · {sourceDay(source.date)} ·{' '}
       <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" className="text-[#157A6E] font-semibold underline break-all">
         {hostOf(source.url)}
       </a>
@@ -82,7 +82,7 @@ export default function WhyNow({ insight, onStart, onWriteOwn, onReport, untitle
             aria-expanded={openSource === 'reason'} aria-controls={`${uid}-reason`} onClick={() => toggle('reason')}>
             Where this is from
           </button>
-          {openSource === 'reason' && <SourceNote source={reason.source} id={`${uid}-reason`} />}
+          {openSource === 'reason' && <SourceNote source={reason.source} id={`${uid}-reason`} name={name} />}
         </>
       )}
 
@@ -105,7 +105,7 @@ export default function WhyNow({ insight, onStart, onWriteOwn, onReport, untitle
                     <span className="w-14 shrink-0 text-slate-500">{LINE_LABEL[line.kind]}</span>
                     <span className="min-w-0 break-words">{line.text}, {shortDate(line.date + 'T12:00:00')}</span>
                   </button>
-                  {openSource === key && <SourceNote source={{ url: line.source_url, date: line.date }} id={`${uid}-${key}`} />}
+                  {openSource === key && <SourceNote source={{ url: line.source_url, date: line.date }} id={`${uid}-${key}`} name={name} />}
                 </li>
               );
             })}
