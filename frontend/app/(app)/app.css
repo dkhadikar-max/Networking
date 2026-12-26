@@ -516,7 +516,9 @@
 }
 .match-avatar {
   border: 3px solid var(--card);
-  box-shadow: var(--shadow-md);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 12px 28px -8px rgba(15,23,42,0.3);
 }
 .match-avatar--left { margin-right: -18px; }
 .match-avatar--right { margin-left: -18px; }

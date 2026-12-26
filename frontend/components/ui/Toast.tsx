@@ -5,14 +5,22 @@ import { createContext, useContext, useState, useCallback, type ReactNode } from
 type ToastItem = { id: number; message: string; type: 'success' | 'error' | 'info' };
 type ToastCtx = { toast: (msg: string, type?: ToastItem['type']) => void };
 
+const ICONS: Record<ToastItem['type'], { color: string; path: string }> = {
+  success: { color: '#5EEAD4', path: 'M5 12.5l4.5 4.5L19 7.5' },
+  error: { color: '#FCA5A5', path: 'M12 7v6M12 16.5v.5' },
+  info: { color: '#CBD5E1', path: 'M12 11v6M12 7v.5' },
+};
+let nextId = 0;
+
 const ToastContext = createContext<ToastCtx | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
   const toast = useCallback((message: string, type: ToastItem['type'] = 'info') => {
-    const id = Date.now();
-    setItems(prev => [...prev, { id, message, type }]);
+    const id = ++nextId;
+    // The same message again replaces the first instead of stacking, and at most two show at once.
+    setItems(prev => [...prev.filter(t => t.message !== message), { id, message, type }].slice(-2));
     setTimeout(() => setItems(prev => prev.filter(t => t.id !== id)), 3000);
   }, []);
 
@@ -23,14 +31,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map(t => (
           <div
             key={t.id}
-            className="px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg text-white toast-enter text-center"
-            style={{
-              background: t.type === 'success' ? 'var(--green)' : t.type === 'error' ? 'var(--danger)' : 'var(--text)',
-              border: `1.5px solid ${t.type === 'success' ? 'rgba(255,255,255,0.55)' : t.type === 'error' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.25)'}`,
-              maxWidth: 'min(420px, 100%)',
-            }}
+            role={t.type === 'error' ? 'alert' : 'status'}
+            className="toast-pill toast-enter flex items-center gap-2.5 pl-3.5 pr-4 py-2.5 text-[13px] font-medium leading-snug text-white"
+            style={{ maxWidth: 'min(400px, 100%)' }}
           >
-            {t.message}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ICONS[t.type].color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+              {t.type !== 'success' && <circle cx="12" cy="12" r="10" strokeWidth="2" />}
+              <path d={ICONS[t.type].path} />
+            </svg>
+            <span className="min-w-0 break-words">{t.message}</span>
           </div>
         ))}
       </div>

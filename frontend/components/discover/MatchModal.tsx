@@ -115,7 +115,7 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
               animate={{ opacity: 1, y: 0 }}
               transition={t({ delay: 0.48, duration: 0.25 })}
             >
-              You and {theirName} are both interested — say hello and start building something together.
+              You and {theirName} both want to connect. Say hello while it’s fresh.
             </motion.p>
 
             <motion.div
