@@ -101,6 +101,12 @@ const SLACK_FEEDBACK_WEBHOOK_URL = process.env.SLACK_FEEDBACK_WEBHOOK_URL || nul
 
 // Why Now (the seven-day match insight). Off unless set to exactly "true"; needs migrations/029_why_now.sql.
 const WHY_NOW_ENABLED = process.env.WHY_NOW_ENABLED === 'true';
+// Who gets it while it is on (why-now.js trialFrom): members who joined on or after WHY_NOW_JOINED_SINCE
+// (YYYY-MM-DD), plus anyone named in WHY_NOW_MEMBERS (account emails or ids, comma-separated). With neither
+// set, everyone. A date that can't be read lets nobody in by date.
+const WHY_NOW_TRIAL = whyNow.trialFrom(process.env.WHY_NOW_JOINED_SINCE, process.env.WHY_NOW_MEMBERS);
+if (WHY_NOW_ENABLED && WHY_NOW_TRIAL.badDate) console.error('[WhyNow] WHY_NOW_JOINED_SINCE is not a YYYY-MM-DD date: no member gets Why Now by join date');
+const whyNowOnFor = u => WHY_NOW_ENABLED && whyNow.inTrial(WHY_NOW_TRIAL, u);
 
 // ── FIXED: multer fallback returns correct object shape with .single(), .array(), etc. ──
 const multer = multerPkg || (() => {
@@ -3451,7 +3457,7 @@ function clean(u) {
   delete r.magic_link_day_count;
   delete r.magic_link_day_window_start;
   // Tells the member's own client whether to show the Why Now fields and ask for insights.
-  if (WHY_NOW_ENABLED) r.why_now_enabled = true;
+  if (whyNowOnFor(u)) r.why_now_enabled = true;
   return r;
 }
 
@@ -7199,7 +7205,7 @@ app.put('/api/me', auth, async (req, res) => {
     const updates = {};
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
 
-    if (WHY_NOW_ENABLED) {
+    if (whyNowOnFor(user)) {
       const checked = whyNow.validateProfileFields(req.body, user, Date.now());
       if (checked.error) return res.status(400).json({ error: checked.error });
       Object.assign(updates, checked.updates);
@@ -7933,16 +7939,12 @@ app.post('/api/swipe', auth, activeGuard, profileGuard, trustGuard, async (req, 
         // the race loser (createdByMe === false) would otherwise send a second "You matched!" to
         // both users for the same match.
         if (createdByMe) {
-          const [{ data: me2 }, { data: them }] = await Promise.all([
-            supabase.from('users').select('name').eq('id', req.user.id).maybeSingle(),
-            supabase.from('users').select('name').eq('id', targetId).maybeSingle(),
-          ]);
-          const myName    = me2   ? me2.name   : 'Someone';
-          const theirName = them  ? them.name  : 'Someone';
-          sendPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`,    { screen: 'Chat', connectionId }).catch(()=>{});
-          sendPush([req.user.id], '🎉 New Match!', `You matched with ${theirName}! Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
-          sendWebPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`,    { screen: 'Chat', connectionId }).catch(()=>{});
-          sendWebPush([req.user.id], '🎉 New Match!', `You matched with ${theirName}! Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
+          // Only the other person: this one is in the app and is shown the match by it. A device
+          // notification as well covered the screen when matches came back to back.
+          const { data: me2 } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
+          const myName = me2 ? me2.name : 'Someone';
+          sendPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
+          sendWebPush([targetId], '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
         }
       } else {
         sendLikeNotification(req.user.id, targetId).catch(() => {});
@@ -8092,16 +8094,11 @@ app.post('/api/connect', auth, activeGuard, profileGuard, trustGuard, async (req
 
       // Only the request that actually created the connection notifies - see POST /api/swipe.
       if (createdByMe) {
-        const [{ data: me2 }, { data: them }] = await Promise.all([
-          supabase.from('users').select('name').eq('id', req.user.id).maybeSingle(),
-          supabase.from('users').select('name').eq('id', targetId).maybeSingle(),
-        ]);
-        const myName    = me2  ? me2.name  : 'Someone';
-        const theirName = them ? them.name : 'Someone';
-        sendPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`,    { screen: 'Chat', connectionId }).catch(() => {});
-        sendPush([req.user.id], '🎉 New Match!', `You matched with ${theirName}! Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
-        sendWebPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`,    { screen: 'Chat', connectionId }).catch(() => {});
-        sendWebPush([req.user.id], '🎉 New Match!', `You matched with ${theirName}! Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
+        // Only the other person - see POST /api/swipe.
+        const { data: me2 } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
+        const myName = me2 ? me2.name : 'Someone';
+        sendPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
+        sendWebPush([targetId], '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
       }
     } else {
       sendLikeNotification(req.user.id, targetId).catch(() => {});
@@ -8305,7 +8302,7 @@ app.get('/api/connections/:connId', auth, async (req, res) => {
 // the match, and is never stored. Only daily totals are kept (insight_daily_totals): no user ids, so none
 // of this may be logged per user either.
 const whyNowLimiter = rateLimit({ windowMs: 60*1000, max: 60, message: { error: 'Slow down' } });
-const WHY_NOW_USER_FIELDS = 'id, name, banned, deleted_at, intent, interests, working_on, currently_exploring, interested_in, '
+const WHY_NOW_USER_FIELDS = 'id, name, email, created_at, banned, deleted_at, intent, interests, working_on, currently_exploring, interested_in, '
   + 'right_now, can_help, company_name, company_website, company_update';
 // "That table, column or function isn't there" - migration 029 has not been applied.
 const isMissingSchema = e => ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703', '42883'].includes(e?.code);
@@ -8334,6 +8331,8 @@ async function loadInsight(connId, viewerId) {
   for (const r of [usersRes, intentsRes, reportsRes]) if (r.error) throw r.error;
   const me = usersRes.data.find(u => u.id === viewerId), them = usersRes.data.find(u => u.id === otherId);
   if (blocked || !me || !isLiveTarget(them)) return { status: 403, error: 'Access denied' };
+  // Decided by the viewer alone: a trial member sees insights on every match, whoever it is with.
+  if (!whyNowOnFor(me)) return { status: 404, error: 'Not found' };
 
   const now = Date.now();
   const { live, askOutcome } = whyNow.insightWindow(conn.created_at, now);

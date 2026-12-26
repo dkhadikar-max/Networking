@@ -15,6 +15,7 @@ import SwipeCardSkeleton from './SwipeCardSkeleton';
 import ContextPanel from './ContextPanel';
 import ProfileInspectOverlay from './ProfileInspectOverlay';
 import MatchModal from './MatchModal';
+import MatchNotice, { useMatches } from './MatchNotice';
 import FinishProfileSheet from './FinishProfileSheet';
 import { canConnect, stepsToConnect, describeSteps } from '@/lib/profileStrength';
 import DiscoverFilters, { DEFAULT_FILTERS, activeFilterCount } from './DiscoverFilters';
@@ -31,7 +32,6 @@ import {
 
 type ApiResponse = { profiles: DiscoverProfile[]; limited?: boolean; remaining?: number };
 type FetchResult = { profiles: DiscoverProfile[]; exhausted: boolean; remaining: number | null };
-type MatchInfo = { connectionId: string | null; theirPhoto?: string | null; theirName: string };
 
 function getUid(p: DiscoverProfile): string {
   return (p.user as { id?: string } | undefined)?.id ?? (p as { id?: string }).id ?? '';
@@ -77,7 +77,8 @@ type DailySignal = { count: number; city: string };
 export default function DiscoverFeed() {
   const toast = useToast();
   const { user } = useAuth();
-  const [matchInfo, setMatchInfo] = useState<MatchInfo | null>(null);
+  const matches = useMatches();
+  const saidInterestSent = useRef(false);
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -188,9 +189,11 @@ export default function DiscoverFeed() {
       if (connectsLeft.current != null && --connectsLeft.current <= 0) setLimitReached(true);
       if (res.match) {
         const pu = (profile.user ?? profile) as { name?: string; photos?: string[] };
-        setMatchInfo({ connectionId: res.connectionId ?? null, theirPhoto: pu.photos?.[0], theirName: pu.name ?? 'Someone' });
-      } else {
-        toast('Interest sent — you\'ll be notified if they connect back', 'success');
+        matches.show({ connectionId: res.connectionId ?? null, theirPhoto: pu.photos?.[0], theirName: pu.name ?? 'Someone' });
+      } else if (!saidInterestSent.current && !matches.recent.length) {
+        // Once per visit: after that, the card leaving says enough.
+        saidInterestSent.current = true;
+        toast('Interest sent. You’ll hear if they connect back', 'success');
       }
     } catch (e) {
       const code = (e as { code?: string }).code;
@@ -416,16 +419,17 @@ export default function DiscoverFeed() {
         }}
       />
 
+      <MatchNotice matches={matches.recent} paused={!!matches.full} onOpen={matches.openFull} onClear={matches.clearRecent} />
       <MatchModal
-        open={!!matchInfo}
-        onClose={() => setMatchInfo(null)}
-        connectionId={matchInfo?.connectionId ?? null}
+        open={!!matches.full}
+        onClose={matches.closeFull}
+        connectionId={matches.full?.connectionId ?? null}
         userId={user?.id}
         whyNowEnabled={user?.why_now_enabled}
         myPhoto={user?.photos?.[0]}
         myName={user?.name ?? 'You'}
-        theirPhoto={matchInfo?.theirPhoto}
-        theirName={matchInfo?.theirName ?? 'Someone'}
+        theirPhoto={matches.full?.theirPhoto}
+        theirName={matches.full?.theirName ?? 'Someone'}
       />
     </div>
   );
