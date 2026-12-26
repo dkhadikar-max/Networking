@@ -125,6 +125,22 @@ function updateAgeDays(date, now) {
   return (now - t) / DAY_MS;
 }
 
+// ── WHO GETS IT ──
+// Members who joined on or after a date, plus a few named accounts (emails or ids). No rule at all: everyone.
+export function trialFrom(joinedSince, members) {
+  const date = String(joinedSince ?? '').trim();
+  const named = new Set(String(members ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date + 'T00:00:00+05:30') : NaN; // the day starts in India
+  const badDate = !!date && Number.isNaN(since);
+  return { everyone: !date && !named.size, since, named, badDate };
+}
+export function inTrial(trial, user) {
+  if (!user) return false;
+  if (trial.everyone) return true;
+  if (trial.named.has(String(user.id ?? '').toLowerCase()) || trial.named.has(String(user.email ?? '').toLowerCase())) return true;
+  return Date.parse(user.created_at ?? '') >= trial.since; // false for a missing or unreadable date on either side
+}
+
 // ── PROFILE FIELDS ──
 // Validates the Why Now part of a PUT /api/me body. Returns { error } or { updates }. A company update the
 // member hasn't touched is left alone, so an old one never blocks an unrelated edit.

@@ -117,7 +117,7 @@ function makeTranslator(pool) {
       const send = (status, payload, extra = {}) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...extra }); res.end(payload === undefined ? undefined : JSON.stringify(payload)); };
       const err = (status, code, message) => send(status, { code, message, details: null, hint: null });
       const objectOr406 = list => list.length === 1 ? send(200, list[0]) : err(406, 'PGRST116', 'JSON object requested, multiple (or no) rows returned');
-      log.push(`${req.method} ${table}`);
+      log.push(`${req.method} ${table}${/push/.test(req.url) ? ' ' + decodeURIComponent(req.url) : ''}`);
       if (failNext.has(`${req.method} ${table}`)) return err(500, 'XX000', 'injected test failure');
       try {
         const rpc = /^rpc\/(\w+)$/.exec(table);
@@ -212,9 +212,10 @@ async function main() {
     await q(migration); await q(migration); // and it is safe to re-run
     const T = makeTranslator(pool), T0 = makeTranslator(before); translators.push(T.server, T0.server);
     for (const t of translators) await new Promise(r => t.listen(0, '127.0.0.1', r));
-    const [on, off] = await Promise.all([
+    const [on, off, trial] = await Promise.all([
       startServer(T.server.address().port, { WHY_NOW_ENABLED: 'true' }, KEEP ? 4555 : undefined),
       startServer(T0.server.address().port, {}),
+      startServer(T.server.address().port, { WHY_NOW_ENABLED: 'true', WHY_NOW_JOINED_SINCE: '2026-12-01', WHY_NOW_MEMBERS: 'tester@example.test' }),
     ]);
     check('both servers booted', on.exited === null && off.exited === null && /Server on port/.test(on.out) && /Server on port/.test(off.out), on.out.slice(-300) + off.out.slice(-300));
 
@@ -268,6 +269,19 @@ async function main() {
     check('a real mutual like makes the match', r.status === 200 && r.body?.match === true && !!r.body?.connectionId, r);
     check('...with no insight, report, goal or total touched', !T.log.some(l => /why_now|insight|user_intents/.test(l)), T.log.join(' | '));
     const conn = r.body?.connectionId;
+    const pushed = T.log.filter(l => /push_token|push_subscriptions/.test(l));
+    check('only the other person is sent a match notification', pushed.length > 0 && pushed.some(l => l.includes(arjun)) && !pushed.some(l => l.includes(maya)), pushed);
+
+    console.log('\n--- trial: new members only ---');
+    const veteran = await mk('Vera Old', { created_at: '2026-05-01T00:00:00Z' }), fresh = await mk('Fia New', { created_at: '2026-12-20T00:00:00Z' });
+    const tester = await mk('Tess Named', { created_at: '2026-05-01T00:00:00Z', email: 'tester@example.test' });
+    const tc = await match(veteran, fresh), tc2 = await match(tester, veteran);
+    const flag = async id => (await trial.call('GET', '/api/me', id)).body?.why_now_enabled === true;
+    check('new and named members have it, an old one doesn\'t', await flag(fresh) && await flag(tester) && !(await flag(veteran)));
+    check('a new member sees an insight, even on an old member', (await insight(fresh, tc, trial)).status === 200 && (await insight(tester, tc2, trial)).status === 200);
+    check('an old member gets none, and can\'t report', (await insight(veteran, tc, trial)).status === 404 && (await trial.call('POST', `/api/connections/${tc}/insight/report`, veteran, { kind: 'reason', reason: 'wrong' })).status === 404);
+    r = await trial.call('PUT', '/api/me', veteran, { bio: 'An old member edits a bio', right_now: 'x' });
+    check('an old member\'s edits still save, without the new fields', r.status === 200 && r.body?.bio === 'An old member edits a bio' && !r.body.right_now, r);
 
     console.log('\n--- each member gets their own insight ---');
     const forMaya = await insight(maya, conn), forArjun = await insight(arjun, conn);

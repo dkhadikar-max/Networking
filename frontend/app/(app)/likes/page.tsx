@@ -9,12 +9,11 @@ import { useAuth } from '@/context/AuthContext';
 import { useProfileDrawer } from '@/context/ProfileDrawerContext';
 import Avatar from '@/components/ui/Avatar';
 import MatchModal from '@/components/discover/MatchModal';
+import MatchNotice, { useMatches } from '@/components/discover/MatchNotice';
 import FinishProfileSheet from '@/components/discover/FinishProfileSheet';
 import { canConnect } from '@/lib/profileStrength';
 import { goToUpgrade } from '@/lib/upgrade';
 import type { LikedMeResponse } from '@/lib/types';
-
-type MatchInfo = { connectionId: string | null; theirPhoto?: string | null; theirName: string };
 
 export default function LikesPage() {
   const toast = useToast();
@@ -24,7 +23,7 @@ export default function LikesPage() {
   const [data, setData] = useState<LikedMeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState<string | null>(null);
-  const [matchInfo, setMatchInfo] = useState<MatchInfo | null>(null);
+  const matches = useMatches();
   // Someone liked you: the best moment to finish a profile. Connect opens
   // the inline sheet instead of sending people away to /profile.
   const [finishFor, setFinishFor] = useState<string | null>(null);
@@ -45,13 +44,13 @@ export default function LikesPage() {
       track('connect_request', { source: 'likes' });
       if (res.match) track('match', { source: 'likes' });
       if (res.match) {
-        setMatchInfo({
+        matches.show({
           connectionId: res.connectionId ?? null,
           theirPhoto: target?.photos?.[0],
           theirName: target?.name ?? 'Someone',
         });
       } else {
-        toast("Interest sent — you'll be notified if they connect back", 'success');
+        toast('Interest sent. You’ll hear if they connect back', 'success');
       }
       setData(prev => prev ? {
         ...prev,
@@ -200,16 +199,17 @@ export default function LikesPage() {
         onReady={() => { const uid = finishFor; setFinishFor(null); if (uid) handleConnect(uid, true); }}
       />
 
+      <MatchNotice matches={matches.recent} paused={!!matches.full} onOpen={matches.openFull} onClear={matches.clearRecent} />
       <MatchModal
-        open={!!matchInfo}
-        onClose={() => setMatchInfo(null)}
-        connectionId={matchInfo?.connectionId ?? null}
+        open={!!matches.full}
+        onClose={matches.closeFull}
+        connectionId={matches.full?.connectionId ?? null}
         userId={user?.id}
         whyNowEnabled={user?.why_now_enabled}
         myPhoto={user?.photos?.[0]}
         myName={user?.name ?? 'You'}
-        theirPhoto={matchInfo?.theirPhoto}
-        theirName={matchInfo?.theirName ?? 'Someone'}
+        theirPhoto={matches.full?.theirPhoto}
+        theirName={matches.full?.theirName ?? 'Someone'}
       />
     </div>
   );
