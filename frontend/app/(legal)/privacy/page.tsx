@@ -5,8 +5,8 @@ export const metadata: Metadata = {
   description: 'How Build Your Network collects, uses, and protects your personal data.',
 };
 
-// Set to the date the Contact Sharing release goes live (section 10 promises 14 days' notice of material changes).
-const LAST_UPDATED = 'October 14, 2026';
+// Set to the date the change goes live (section 10 promises 14 days' notice of material changes).
+const LAST_UPDATED = 'December 26, 2026';
 const CONTACT_EMAIL = 'privacy@buildyournetwork.online';
 
 export default function PrivacyPage() {
@@ -101,23 +101,32 @@ export default function PrivacyPage() {
       <Section title="6. Your rights">
         <p>Depending on your location, you have the following rights:</p>
         <ul>
-          <li><strong>Access:</strong> download all your data at <em>Settings → Export my data</em> or by emailing {CONTACT_EMAIL}.</li>
-          <li><strong>Erasure:</strong> delete your account and all associated data at <em>Settings → Delete account</em>. Deletion is immediate and irreversible.</li>
+          <li><strong>Access:</strong> email {CONTACT_EMAIL} to ask for a copy of your data.</li>
+          <li><strong>Erasure:</strong> delete your account on our website at <em>Profile → Account → Delete account</em>, or email {CONTACT_EMAIL}. Deleting it yourself takes effect right away and cannot be undone. Section 7 explains what we erase and what we keep.</li>
           <li><strong>Rectification:</strong> update your profile at any time from the Edit Profile screen, and your phone number, contact email and sharing mode from <em>Profile → Contact Sharing</em>.</li>
-          <li><strong>Portability:</strong> your data export is provided as a structured JSON file.</li>
+          <li><strong>Portability:</strong> the copy we send you is a structured JSON file.</li>
           <li><strong>Withdraw consent:</strong> toggle analytics cookies off at any time.</li>
-          <li><strong>Do Not Sell (CCPA):</strong> California residents may opt out of any sale of personal information at <em>Settings → Privacy → Do Not Sell My Data</em>. We do not currently sell personal data, but this setting is available as required by law.</li>
+          <li><strong>Do Not Sell (CCPA):</strong> we do not sell personal data. California residents may still opt out of any future sale by emailing {CONTACT_EMAIL}.</li>
           <li><strong>Complaint:</strong> you may lodge a complaint with your local data protection authority.</li>
         </ul>
         <p>To exercise any right, email <a href={`mailto:${CONTACT_EMAIL}`} className="text-[var(--primary)]">{CONTACT_EMAIL}</a>. We respond within 30 days.</p>
       </Section>
 
       <Section title="7. Data retention">
-        <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account and all associated data are permanently deleted.</p>
+        <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account is deleted as described at the end of this section.</p>
         <p>If you report part of a Why Now insight, we keep the report (who made it, who it is about, and what was wrong) for 30 days, then delete it. It is also deleted if either account is deleted.</p>
         <p>Your phone number and contact email are kept until you remove them in Contact Sharing settings or delete your account. Records of contact requests (which details were asked for and shared, never the details themselves) are kept while the conversation exists. They are deleted if either of you blocks the other or deletes their account.</p>
         <p>Your LinkedIn, GitHub and work email data is kept until you disconnect it in <em>Profile → Connected accounts</em> or delete your account. If you had to connect one to join, you keep at least one connected for as long as you are a member.</p>
-        <p>After you request account deletion, all data is erased immediately. Payment records may be retained for up to 7 years to comply with financial regulations.</p>
+        <p><strong>When your account is deleted, we erase</strong> your name, email address, password, photos, bio, headline, location, skills, interests, links, the messages you sent, your Why Now and Contact Sharing details, and your LinkedIn, GitHub and work email data.</p>
+        <p><strong>We keep:</strong></p>
+        <ul>
+          <li>Reports you made and reports about you, including what was written in them, so we can act on harmful behaviour.</li>
+          <li>Your Circle posts. They stop being shown to anyone but stay in our database.</li>
+          <li>Messages other people sent you. They stay in their conversations, which show you as {'“'}Deleted User{'”'}.</li>
+          <li>An account record without your name or email address. It can still include your profession, industry, goal and account dates.</li>
+          <li>Payment records, for up to 7 years, to comply with financial regulations.</li>
+        </ul>
+        <p>To ask about anything we keep, or to ask us to erase it, email {CONTACT_EMAIL}.</p>
       </Section>
 
       <Section title="8. Security">

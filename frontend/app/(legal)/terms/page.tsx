@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: 'Terms and conditions for using Build Your Network.',
 };
 
-const LAST_UPDATED = 'May 21, 2026';
+const LAST_UPDATED = 'December 26, 2026';
 const CONTACT_EMAIL = 'support@buildyournetwork.online';
 
 export default function TermsPage() {
@@ -46,7 +46,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="6. Content moderation and DSA">
-        <p>BYN provides a mechanism to report illegal content and harmful behaviour. Reports can be submitted via the Report function on any profile or message. We review reports and take action within a reasonable timeframe. Decisions on content removal or account suspension can be appealed by emailing {CONTACT_EMAIL} with the subject line {'"'}Content Appeal{'"'}.</p>
+        <p>BYN provides a mechanism to report illegal content and harmful behaviour. You can report a member from their profile or from your chat with them, and you can report a Circle post. A single chat message cannot be reported on its own, but you can describe it when you report the member. We review reports and take action within a reasonable timeframe. Decisions on content removal or account suspension can be appealed by emailing {CONTACT_EMAIL} with the subject line {'"'}Content Appeal{'"'}.</p>
         <p>For illegal content (CSAM, terrorism, etc.), we use an expedited review process and may suspend accounts pending review. We cooperate with law enforcement requests as required by applicable law.</p>
       </Section>
 
@@ -71,7 +71,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="12. Termination">
-        <p>You may delete your account at any time from <em>Settings → Delete account</em>. We may suspend or terminate your account for violations of these Terms. Upon termination, your licence to use the Service ends and your data is deleted per our Privacy Policy.</p>
+        <p>You may delete your account at any time on our website from <em>Profile → Account → Delete account</em>. We may suspend or terminate your account for violations of these Terms. Upon termination, your licence to use the Service ends and your data is deleted or kept as described in our Privacy Policy.</p>
       </Section>
 
       <Section title="13. Changes to these terms">
