@@ -11005,6 +11005,8 @@ function sanitizeStructuredMeta(raw) {
   return out;
 }
 
+const CIRCLE_TEXT_MAX = 5000; // 250 words is the real limit; this stops 250 enormous "words"
+
 function circleWordCount(text) {
   return (text || '').trim().split(/\s+/).filter(Boolean).length;
 }
@@ -11217,10 +11219,40 @@ app.post('/api/circles/link-preview', auth, linkPreviewLimiter, async (req, res)
   }
 });
 
+// The composer sends the preview object it showed, older clients a plain URL. Only the URL is trusted:
+// the title, text and image are always the server's own reading of that page (cached from the composer's
+// preview call), so a post cannot carry a made-up card. A slow or unreadable page still keeps its link.
+async function resolveCircleLinks(raw) {
+  const urls = [];
+  for (const l of Array.isArray(raw) ? raw : []) {
+    const value = typeof l === 'string' ? l : l?.url;
+    if (typeof value !== 'string' || value.length > 2000) continue;
+    try {
+      const u = new URL(value.trim());
+      if (['http:', 'https:'].includes(u.protocol) && !urls.includes(u.href)) urls.push(u.href);
+    } catch { /* not a URL: dropped */ }
+  }
+  return Promise.all(urls.slice(0, 3).map(async url => {
+    let timer;
+    const preview = await Promise.race([
+      fetchLinkPreview(url).catch(() => null),
+      new Promise(r => { timer = setTimeout(() => r(null), 4000); }),
+    ]);
+    clearTimeout(timer);
+    return preview || bareCircleLink(url);
+  }));
+}
+function bareCircleLink(url) {
+  let domain = url;
+  try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch { /* keep the raw text */ }
+  return { url, title: null, description: null, image: null, domain };
+}
+
 app.post('/api/circles/posts', auth, profileGuard, circlePostLimiter, async (req, res) => {
   try {
     const { text, tags, structured_meta, links, group_id } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Text required' });
+    if (text.length > CIRCLE_TEXT_MAX) return res.status(400).json({ error: 'Post is too long' });
     if (circleWordCount(text) > 250) return res.status(400).json({ error: 'Post exceeds 250 words' });
     if (!Array.isArray(tags) || tags.length === 0) return res.status(400).json({ error: 'Select at least one tag' });
     if (tags.length > 3) return res.status(400).json({ error: 'Max 3 tags allowed' });
@@ -11243,7 +11275,7 @@ app.post('/api/circles/posts', auth, profileGuard, circlePostLimiter, async (req
       text: text.trim(),
       tags: validTags,
       structured_meta: sanitizeStructuredMeta(structured_meta),
-      links: Array.isArray(links) ? links.filter(l => typeof l === 'string' && /^https?:\/\//i.test(l)).slice(0, 3) : [],
+      links: await resolveCircleLinks(links),
       group_id: groupId,
       created_at: new Date().toISOString(),
     });
@@ -11258,12 +11290,14 @@ app.post('/api/circles/posts', auth, profileGuard, circlePostLimiter, async (req
 app.delete('/api/circles/posts/:id', auth, async (req, res) => {
   try {
     const { data, error } = await supabase.from('circle_posts')
-      .select('user_id').eq('id', req.params.id).single();
+      .select('user_id, group_id').eq('id', req.params.id).single();
     if (error || !data) return res.status(404).json({ error: 'Post not found' });
-    if (data.user_id !== req.user.id && req.userData?.role !== 'admin') {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-    await supabase.from('circle_posts').delete().eq('id', req.params.id);
+    // The author, a site admin, or an admin of the circle the post is in (their space to moderate).
+    const mayDelete = data.user_id === req.user.id || req.userData?.role === 'admin'
+      || (!!data.group_id && await requireGroupAdmin(data.group_id, req.user.id));
+    if (!mayDelete) return res.status(403).json({ error: 'Forbidden' });
+    const { error: delErr } = await supabase.from('circle_posts').delete().eq('id', req.params.id);
+    if (delErr) throw delErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to delete post' });
@@ -11274,6 +11308,7 @@ app.patch('/api/circles/posts/:id', auth, async (req, res) => {
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Text required' });
+    if (text.length > CIRCLE_TEXT_MAX) return res.status(400).json({ error: 'Post is too long' });
     if (circleWordCount(text) > 250) return res.status(400).json({ error: 'Post exceeds 250 words' });
     const { data, error } = await supabase.from('circle_posts')
       .select('user_id, created_at, public_opt_in').eq('id', req.params.id).single();
@@ -11334,11 +11369,12 @@ app.post('/api/circles/posts/:id/public-opt-in', auth, async (req, res) => {
       return res.status(400).json({ error: 'This post has been reported and is not eligible' });
     }
 
-    await supabase.from('circle_posts').update({
+    const { error: optErr } = await supabase.from('circle_posts').update({
       public_opt_in: true,
       public_opt_in_at: new Date().toISOString(),
       indexed_at: null,
     }).eq('id', req.params.id);
+    if (optErr) throw optErr;
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/public-opt-in]', e.message);
@@ -11357,10 +11393,12 @@ app.post('/api/circles/posts/:id/public-opt-out', auth, async (req, res) => {
     // public endpoint can 410 rather than 404 it. External caches may still
     // retain the content — acknowledged residual risk, not something a
     // takedown endpoint can guarantee away.
-    await supabase.from('circle_posts').update({
+    // Saying "removed" when the write failed would leave the post public against the author's wish.
+    const { error: optErr } = await supabase.from('circle_posts').update({
       public_opt_in: false, public_opt_in_at: null, indexed_at: null,
       ...(post.indexed_at ? { revoked_at: new Date().toISOString() } : {}),
     }).eq('id', req.params.id);
+    if (optErr) throw optErr;
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/public-opt-out]', e.message);
@@ -11373,12 +11411,11 @@ app.post('/api/circles/posts/:id/public-opt-out', auth, async (req, res) => {
 // an already-indexed post immediately clears indexed_at rather than waiting
 // for the next sweep — defense in depth beyond the locked spec's literal
 // "zero reports at both checkpoints" wording.
-app.post('/api/circles/posts/:id/report', auth, async (req, res) => {
+app.post('/api/circles/posts/:id/report', circleGroupActionLimiter, auth, async (req, res) => {
   try {
     const { reason } = req.body;
-    const { data: post, error } = await supabase.from('circle_posts')
-      .select('id, user_id, indexed_at').eq('id', req.params.id).single();
-    if (error || !post) return res.status(404).json({ error: 'Post not found' });
+    const post = await loadCirclePostFor(req.params.id, req.user.id, 'id, user_id, group_id, text, indexed_at');
+    if (!post) return res.status(404).json({ error: 'Post not found' });
     if (post.user_id === req.user.id) return res.status(400).json({ error: 'Cannot report your own post' });
 
     const { error: insertError } = await supabase.from('circle_post_reports').insert({
@@ -11396,6 +11433,16 @@ app.post('/api/circles/posts/:id/report', auth, async (req, res) => {
         .update({ indexed_at: null, revoked_at: new Date().toISOString() })
         .eq('id', req.params.id);
     }
+
+    // Nothing in the admin panel reads circle_post_reports, so a post report never reached a person.
+    // Also file it in the ordinary report list moderators already work from. That table keeps one
+    // ordinary report per (reporter, target): a second post by the same author is then a 23505, fine.
+    const { error: reportErr } = await supabase.from('reports').insert({
+      id: uuidv4(), from_user: req.user.id, target_id: post.user_id,
+      reason: `Circles post ${post.id} (${String(reason || 'no reason given').slice(0, 120)}): "${(post.text || '').slice(0, 240)}"`.slice(0, 500),
+      created_at: new Date().toISOString(),
+    });
+    if (reportErr && reportErr.code !== '23505') console.error('[circles/posts report] not filed for moderators:', reportErr.message);
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/posts report]', e.message);
@@ -11555,6 +11602,116 @@ function circleRelevanceScore(me, post) {
   return score;
 }
 
+const CIRCLE_POOL = 200; // newest posts the ranked / filtered feeds choose from
+const CIRCLE_POST_SELECT = `id, text, tags, structured_meta, links, created_at, user_id, group_id,
+        author:users!circle_posts_user_id_fkey(id, name, photos, intent, trust_score, verification, last_active, headline, skills, interests, lat, lng, location, banned, deleted_at)`;
+
+// Map(group_id -> 'admin' | 'member') for every circle the user is in.
+async function myCircleRoles(userId) {
+  const { data, error } = await supabase.from('circle_group_members').select('group_id, role').eq('user_id', userId);
+  if (error) throw error;
+  return new Map((data || []).map(m => [m.group_id, m.role]));
+}
+
+// Extras around a post (labels, counts, flags): a failed lookup costs that extra, never the feed.
+async function circleExtra(label, query) {
+  const { data, error } = await query;
+  if (error) console.error(`[circles] ${label} lookup failed:`, error.message);
+  return data || [];
+}
+
+async function myReportedCirclePosts(userId) {
+  const rows = await circleExtra('reported posts', supabase.from('circle_post_reports').select('post_id').eq('from_user', userId));
+  return new Set(rows.map(r => r.post_id));
+}
+
+// Rows -> what the client gets. Drops the author fields used only for ranking, and adds likes, the
+// circle's name, whether the caller already raised a hand, an open chat with the author if there is
+// one, and - on the caller's OWN posts only - who raised a hand.
+async function presentCirclePosts(posts, callerId, roles, blocked) {
+  if (!posts.length) return [];
+  const ids = posts.map(p => p.id);
+  const own = posts.filter(p => p.user_id === callerId);
+  const ownIds = own.map(p => p.id);
+  const groupIds = [...new Set(posts.map(p => p.group_id).filter(Boolean))];
+  const none = Promise.resolve([]);
+  const [likes, groups, sent, received, conns, optIns] = await Promise.all([
+    circleExtra('likes', supabase.from('circle_post_likes').select('post_id, user_id').in('post_id', ids)),
+    groupIds.length ? circleExtra('circle names', supabase.from('circle_groups').select('id, name, privacy').in('id', groupIds)) : none,
+    circleExtra('sent interest', supabase.from('notifications').select('ref_id')
+      .eq('actor_id', callerId).eq('type', 'circle_collaborate').in('ref_id', ids)),
+    ownIds.length ? circleExtra('received interest', supabase.from('notifications').select('ref_id, actor_id')
+      .eq('user_id', callerId).eq('type', 'circle_collaborate').in('ref_id', ownIds)) : none,
+    own.length < posts.length ? openCircleConnections(callerId) : none,
+    own.some(p => p.group_id) ? circleExtra('web preview state', supabase.from('circle_posts').select('id, public_opt_in').in('id', ownIds)) : none,
+  ]);
+
+  const actorIds = [...new Set(received.map(n => n.actor_id).filter(id => id && !blocked.has(id)))];
+  const actors = actorIds.length
+    ? await circleExtra('interested people', supabase.from('users').select('id, name, photos, headline, banned, deleted_at').in('id', actorIds.slice(0, 100)))
+    : [];
+  const actorMap = new Map(actors.filter(isLiveTarget).map(u => [u.id, { id: u.id, name: u.name, photo: u.photos?.[0] || null, headline: u.headline || null }]));
+
+  const likeCounts = {};
+  const likedByMe = new Set();
+  likes.forEach(l => {
+    likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
+    if (l.user_id === callerId) likedByMe.add(l.post_id);
+  });
+  const groupMap = new Map(groups.map(g => [g.id, g]));
+  const sentSet = new Set(sent.map(n => n.ref_id));
+  const connByUser = new Map(conns.map(c => [c.user1 === callerId ? c.user2 : c.user1, c.id]));
+  const optedIn = new Set(optIns.filter(r => r.public_opt_in).map(r => r.id));
+
+  return posts.map(p => {
+    // Strip private author fields: never send lat/lng/skills/interests/location to the client
+    // eslint-disable-next-line no-unused-vars
+    const { lat, lng, skills, interests, location, last_active, banned, deleted_at, ...author } = p.author;
+    const isOwn = p.user_id === callerId;
+    return {
+      ...p,
+      author,
+      links: (Array.isArray(p.links) ? p.links : []).map(l => typeof l === 'string' ? bareCircleLink(l) : l).filter(l => l?.url),
+      like_count: likeCounts[p.id] || 0,
+      liked_by_me: likedByMe.has(p.id),
+      group: groupMap.get(p.group_id) || null,
+      can_delete: isOwn || roles.get(p.group_id) === 'admin',
+      ...(isOwn
+        ? {
+            interested: [...new Set(received.filter(n => n.ref_id === p.id).map(n => n.actor_id))].map(id => actorMap.get(id)).filter(Boolean),
+            public_opt_in: optedIn.has(p.id),
+          }
+        : { interest_sent: sentSet.has(p.id), connection_id: connByUser.get(p.user_id) || null }),
+    };
+  });
+}
+
+// Conversations the user can open right now: active, or matched and not yet expired (same rule as
+// GET /api/connections).
+async function openCircleConnections(userId) {
+  const rows = await circleExtra('connections', supabase.from('connections').select('id, user1, user2, active, expires_at')
+    .or(`user1.eq.${userId},user2.eq.${userId}`));
+  return rows.filter(c => c.active || new Date(c.expires_at) > new Date());
+}
+
+// One post, for a notification or a shared link. It may sit in a circle or far down the feed, so
+// "load the feed and scroll to it" could not find it.
+app.get('/api/circles/posts/:id', auth, async (req, res) => {
+  try {
+    if (!(await loadCirclePostFor(req.params.id, req.user.id, 'id, user_id, group_id'))) return res.status(404).json({ error: 'Post not found' });
+    const [{ data: post, error }, roles, blocked] = await Promise.all([
+      supabase.from('circle_posts').select(CIRCLE_POST_SELECT).eq('id', req.params.id).maybeSingle(),
+      myCircleRoles(req.user.id), blockedCounterparts(req.user.id),
+    ]);
+    if (error) throw error;
+    if (!post?.author) return res.status(404).json({ error: 'Post not found' });
+    res.json({ post: (await presentCirclePosts([post], req.user.id, roles, blocked))[0] });
+  } catch (e) {
+    console.error('[circles/posts GET]', e.message);
+    res.status(500).json({ error: 'Failed to load post' });
+  }
+});
+
 app.get('/api/circles/feed', auth, async (req, res) => {
   try {
     const { tags, offset = '0', limit = '20', mode = 'for-you', group_id } = req.query;
@@ -11567,106 +11724,96 @@ app.get('/api/circles/feed', auth, async (req, res) => {
     // near-me, and for-you silently lost all its personalisation (the web app warms the cache
     // with GET /api/me on every page load). Fetch the current row instead, but only in the modes
     // that actually read it: mode=all and group feeds never touch `me`, so they pay nothing.
-    let me = req.userData;
-    if ((mode === 'near-me' || (!group_id && mode !== 'all')) && (!me || me._cached)) {
-      const { data: fresh, error: meErr } = await supabase.from('users')
-        .select('id, skills, interests, lat, lng, location').eq('id', req.user.id).maybeSingle();
-      if (meErr) throw meErr;
-      me = fresh;
-    }
-
+    // ('circles' is in date order and does not read it either.) None of these lookups needs another's
+    // answer, so they share one round trip to the database.
+    const needsMe = (mode === 'near-me' || (!group_id && !['all', 'circles'].includes(mode))) && (!req.userData || req.userData._cached);
+    const nothing = Promise.resolve({ data: null, error: null });
+    const [fresh, group_, roles, blocked, hidden] = await Promise.all([
+      needsMe ? supabase.from('users').select('id, skills, interests, lat, lng, location').eq('id', req.user.id).maybeSingle() : nothing,
+      group_id ? supabase.from('circle_groups').select('privacy').eq('id', group_id).maybeSingle() : nothing,
+      myCircleRoles(req.user.id), blockedCounterparts(req.user.id), myReportedCirclePosts(req.user.id),
+    ]);
+    if (fresh.error || group_.error) throw fresh.error || group_.error;
+    const me = needsMe ? fresh.data : req.userData;
     if (group_id) {
-      const { data: group } = await supabase.from('circle_groups').select('privacy').eq('id', group_id).maybeSingle();
+      const group = group_.data;
       if (!group) return res.status(404).json({ error: 'Circle not found' });
-      if (group.privacy === 'private') {
-        const { data: membership } = await supabase.from('circle_group_members')
-          .select('id').eq('group_id', group_id).eq('user_id', req.user.id).maybeSingle();
-        if (!membership) return res.status(403).json({ error: 'This circle is private' });
-      }
+      if (group.privacy === 'private' && !roles.has(group_id)) return res.status(403).json({ error: 'This circle is private' });
     }
+    const myGroupIds = [...roles.keys()];
+    if (mode === 'circles' && !group_id && !myGroupIds.length) return res.json({ posts: [], hasMore: false, noCircles: true });
 
-    let query = supabase.from('circle_posts')
-      .select(`id, text, tags, structured_meta, links, created_at, user_id, group_id,
-        author:users!circle_posts_user_id_fkey(id, name, photos, intent, trust_score, verification, last_active, headline, skills, interests, lat, lng, location, banned, deleted_at)`)
-      .order('created_at', { ascending: false })
-      .range(off, off + lim - 1);
+    const tagArr = tags ? String(tags).split(',').map(t => t.trim()).filter(t => CIRCLE_TAGS.includes(t)) : [];
+    // Open posts plus posts from circles the caller joined (each labelled with its circle). Posts in
+    // circles they have not joined never appear here.
+    const rawPage = async (from, count) => {
+      let query = supabase.from('circle_posts').select(CIRCLE_POST_SELECT)
+        .order('created_at', { ascending: false }).range(from, from + count - 1);
+      if (group_id) query = query.eq('group_id', group_id);
+      else if (mode === 'circles') query = query.in('group_id', myGroupIds);
+      else if (myGroupIds.length) query = query.or(`group_id.is.null,group_id.in.(${myGroupIds.join(',')})`); // ids come from the database
+      else query = query.is('group_id', null);
+      if (tagArr.length) query = query.overlaps('tags', tagArr);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    };
 
-    query = group_id ? query.eq('group_id', group_id) : query.is('group_id', null);
+    // author is a LEFT JOIN (no !inner), and deletion here is anonymizeUser() (an UPDATE), so a
+    // deleted or banned author's row still joins. Same predicates every other "show me another user"
+    // surface uses: a live account (isLiveTarget), no block in either direction. Posts the caller
+    // reported are hidden from them too.
+    const visible = p => p.author && isLiveTarget(p.author) && !blocked.has(p.user_id) && !hidden.has(p.id);
 
-    if (tags) {
-      const tagArr = String(tags).split(',').map(t => t.trim()).filter(t => CIRCLE_TAGS.includes(t));
-      if (tagArr.length > 0) query = query.overlaps('tags', tagArr);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-
-    // author is a LEFT JOIN (no !inner) — filter out posts whose author
-    // account no longer exists rather than shipping author: null to clients.
-    // That alone is not enough: deletion here is anonymizeUser() (an UPDATE), so a deleted author's
-    // row still joins, a banned author's row joins, and blocks were never consulted - their posts
-    // all kept appearing. Apply the same predicates every other "show me another user" surface
-    // uses: a live account (isLiveTarget) with no block in either direction. Done in memory after
-    // the page is fetched, like the near-me filter below - hasMore still reflects the raw page.
-    const blocked = await blockedCounterparts(req.user.id);
-    let posts = (data || []).filter(p => p.author && isLiveTarget(p.author) && !blocked.has(p.user_id));
-
-    // Near Me: filter by haversine proximity (150km) or city string
-    if (mode === 'near-me') {
-      const meLat = parseFloat(me?.lat);
-      const meLng = parseFloat(me?.lng);
-      if (!isNaN(meLat) && !isNaN(meLng)) {
-        posts = posts.filter(p => {
-          const aLat = parseFloat(p.author?.lat);
-          const aLng = parseFloat(p.author?.lng);
-          if (isNaN(aLat) || isNaN(aLng)) return false;
-          return haversine(meLat, meLng, aLat, aLng) <= 150;
-        });
-      } else if (me?.location) {
-        const myCity = me.location.toLowerCase();
-        posts = posts.filter(p => (p.author?.location || '').toLowerCase() === myCity);
-      } else {
-        return res.json({ posts: [], hasMore: false, noLocation: true });
-      }
-    }
-
-    // Batch-fetch like counts + whether the current user liked each post —
-    // same pattern as /api/discover's batch works fetch, avoids N+1 queries.
-    const postIds = posts.map(p => p.id);
-    const likeCounts = {};
-    const likedByMe = new Set();
-    if (postIds.length > 0) {
-      const { data: allLikes } = await supabase.from('circle_post_likes')
-        .select('post_id, user_id').in('post_id', postIds);
-      (allLikes || []).forEach(l => {
-        likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
-        if (l.user_id === req.user.id) likedByMe.add(l.post_id);
-      });
-    }
-
-    // Group feeds stay chronological (members already opted in by joining) —
-    // relevance ranking is for the open global feed, not a joined community.
-    const ranked = (group_id ? posts.map(p => ({ ...p, _score: 0 })) : posts.map(p => {
-      const s = mode === 'all'
-        ? (() => {
-            const ageHours = (Date.now() - new Date(p.created_at).getTime()) / 3600000;
-            return (p.author?.trust_score || 0) * 0.3 + (1 / (ageHours + 1)) * 60
-              + Object.values(p.structured_meta || {}).filter(v => v && String(v).trim()).length * 2;
-          })()
-        : circleRelevanceScore(me, p);
-      return { ...p, _score: s };
-    })).sort((a, b) => group_id ? 0 : b._score - a._score)
-      .map(({ _score, ...p }) => {
-        // Strip private author fields — never send lat/lng/skills/interests/location to client
-        if (p.author) {
-          // eslint-disable-next-line no-unused-vars
-          const { lat, lng, skills, interests, location, last_active, banned, deleted_at, ...authorPublic } = p.author;
-          p = { ...p, author: authorPublic };
+    let page, nextOffset, hasMore;
+    if (mode === 'near-me' || (!group_id && !['all', 'circles'].includes(mode))) {
+      // Filtered (Near Me) and ranked (For You) feeds work on the newest CIRCLE_POOL posts and page
+      // through the RESULT. Doing it page by page meant "best for you" was only the best of the last
+      // 20, and a page whose posts were all far away came back empty and ended the scroll.
+      let pool = (await rawPage(0, CIRCLE_POOL)).filter(visible);
+      if (mode === 'near-me') {
+        const meLat = parseFloat(me?.lat);
+        const meLng = parseFloat(me?.lng);
+        if (!isNaN(meLat) && !isNaN(meLng)) {
+          pool = pool.filter(p => {
+            const aLat = parseFloat(p.author?.lat);
+            const aLng = parseFloat(p.author?.lng);
+            if (isNaN(aLat) || isNaN(aLng)) return false;
+            return haversine(meLat, meLng, aLat, aLng) <= 150;
+          });
+        } else if (me?.location) {
+          const myCity = me.location.toLowerCase();
+          pool = pool.filter(p => (p.author?.location || '').toLowerCase() === myCity);
+        } else {
+          return res.json({ posts: [], hasMore: false, noLocation: true });
         }
-        return { ...p, like_count: likeCounts[p.id] || 0, liked_by_me: likedByMe.has(p.id) };
-      });
+      }
+      if (!group_id) {
+        pool = pool.map(p => ({ p, s: circleRelevanceScore(me, p) })).sort((a, b) => b.s - a.s).map(x => x.p);
+      }
+      page = pool.slice(off, off + lim);
+      nextOffset = off + page.length;
+      hasMore = nextOffset < pool.length;
+    } else {
+      // Latest, My circles and a single circle: newest first. Keep reading until the page is full, so
+      // hidden posts never leave a short or empty page in the middle of the feed.
+      page = [];
+      nextOffset = off;
+      hasMore = true;
+      for (let i = 0; i < 5 && hasMore && page.length < lim; i++) {
+        const rows = await rawPage(nextOffset, lim);
+        hasMore = rows.length === lim;
+        for (const row of rows) {
+          if (page.length === lim) { hasMore = true; break; }
+          nextOffset++;
+          if (visible(row)) page.push(row);
+        }
+      }
+    }
 
-    res.json({ posts: ranked, hasMore: (data || []).length === lim });
+    // next_offset counts rows read, not posts shown: a client that adds up what it received would
+    // drift by every hidden post and load some posts twice.
+    res.json({ posts: await presentCirclePosts(page, req.user.id, roles, blocked), hasMore, next_offset: nextOffset });
   } catch (e) {
     console.error('[circles/feed]', e.message);
     res.status(500).json({ error: 'Failed to fetch feed' });
@@ -11682,14 +11829,39 @@ app.get('/api/circles/feed', auth, async (req, res) => {
 async function attachMyRole(groups, userId) {
   if (groups.length === 0) return groups;
   const groupIds = groups.map(g => g.id);
-  const [{ data: myMemberships }, { data: allMembers }] = await Promise.all([
-    supabase.from('circle_group_members').select('group_id, role').eq('user_id', userId).in('group_id', groupIds),
+  const [roles, { data: allMembers, error: membersErr }, recent] = await Promise.all([
+    myCircleRoles(userId),
     supabase.from('circle_group_members').select('group_id').in('group_id', groupIds),
+    circleExtra('recent posts', supabase.from('circle_posts').select('group_id').in('group_id', groupIds)
+      .gte('created_at', new Date(Date.now() - 7 * 24 * 3600000).toISOString())),
   ]);
-  const roleByGroup = Object.fromEntries((myMemberships || []).map(m => [m.group_id, m.role]));
-  const countByGroup = {};
-  (allMembers || []).forEach(m => { countByGroup[m.group_id] = (countByGroup[m.group_id] || 0) + 1; });
-  return groups.map(g => ({ ...g, my_role: roleByGroup[g.id] || null, member_count: countByGroup[g.id] || 0 }));
+  if (membersErr) throw membersErr;
+  const tally = rows => rows.reduce((m, r) => { m[r.group_id] = (m[r.group_id] || 0) + 1; return m; }, {});
+  const countByGroup = tally(allMembers || []);
+  const postsByGroup = tally(recent);
+  return groups.map(g => ({ ...g, my_role: roles.get(g.id) || null, member_count: countByGroup[g.id] || 0, posts_this_week: postsByGroup[g.id] || 0 }));
+}
+
+// Invitations. A private circle said "invite only" but there was no way to invite anyone, so its
+// creator could never have a second member. An invitation is a circle_invite notification (no new
+// table): it lets that person join, and it counts only while its sender could still send it - an admin
+// for a private circle, any member for a public one.
+async function pendingCircleInvites(userId, onlyGroupId) {
+  let q = supabase.from('notifications').select('ref_id, actor_id').eq('user_id', userId).eq('type', 'circle_invite');
+  if (onlyGroupId) q = q.eq('ref_id', onlyGroupId);
+  const { data: rows, error } = await q;
+  if (error) throw error;
+  const invites = (rows || []).filter(r => r.actor_id && r.ref_id);
+  if (!invites.length) return [];
+  const groupIds = [...new Set(invites.map(i => i.ref_id))];
+  const [{ data: groups, error: gErr }, { data: senders, error: sErr }, roles, blocked] = await Promise.all([
+    supabase.from('circle_groups').select('id, name, description, photo_url, privacy, creator_id, created_at').in('id', groupIds),
+    supabase.from('circle_group_members').select('group_id, user_id, role').in('group_id', groupIds).in('user_id', [...new Set(invites.map(i => i.actor_id))]),
+    myCircleRoles(userId), blockedCounterparts(userId),
+  ]);
+  if (gErr || sErr) throw gErr || sErr;
+  return (groups || []).filter(g => !roles.has(g.id) && invites.some(i => i.ref_id === g.id && !blocked.has(i.actor_id)
+    && (senders || []).some(s => s.group_id === g.id && s.user_id === i.actor_id && (g.privacy !== 'private' || s.role === 'admin'))));
 }
 
 app.post('/api/circle-groups', circleGroupCreateLimiter, auth, profileGuard, async (req, res) => {
@@ -11709,7 +11881,11 @@ app.post('/api/circle-groups', circleGroupCreateLimiter, auth, profileGuard, asy
     const { error: memberErr } = await supabase.from('circle_group_members').insert({
       id: uuidv4(), group_id: id, user_id: req.user.id, role: 'admin', joined_at: new Date().toISOString(),
     });
-    if (memberErr) throw memberErr;
+    if (memberErr) {
+      // A circle nobody belongs to can never be managed: undo it rather than list it.
+      await supabase.from('circle_groups').delete().eq('id', id);
+      throw memberErr;
+    }
     res.status(201).json({ ok: true, id });
   } catch (e) {
     console.error('[circle-groups POST]', e.message);
@@ -11721,22 +11897,24 @@ app.get('/api/circle-groups', auth, async (req, res) => {
   try {
     const { mine } = req.query;
     if (mine === 'true') {
-      const { data: memberships } = await supabase.from('circle_group_members')
-        .select('group_id').eq('user_id', req.user.id);
-      const groupIds = (memberships || []).map(m => m.group_id);
-      if (groupIds.length === 0) return res.json({ groups: [] });
+      const [roles, invited] = await Promise.all([myCircleRoles(req.user.id), pendingCircleInvites(req.user.id)]);
+      const invites = await attachMyRole(invited, req.user.id);
+      if (roles.size === 0) return res.json({ groups: [], invites });
       const { data: groups, error } = await supabase.from('circle_groups')
         .select('id, name, description, photo_url, privacy, creator_id, created_at')
-        .in('id', groupIds).order('created_at', { ascending: false });
+        .in('id', [...roles.keys()]).order('created_at', { ascending: false });
       if (error) throw error;
-      return res.json({ groups: await attachMyRole(groups || [], req.user.id) });
+      return res.json({ groups: await attachMyRole(groups || [], req.user.id), invites });
     }
     // Discover: public groups only
     const { data: groups, error } = await supabase.from('circle_groups')
       .select('id, name, description, photo_url, privacy, creator_id, created_at')
       .eq('privacy', 'public').order('created_at', { ascending: false }).limit(50);
     if (error) throw error;
-    res.json({ groups: await attachMyRole(groups || [], req.user.id) });
+    // Circles with something going on first (sort is stable: ties stay newest first)
+    const withRole = await attachMyRole(groups || [], req.user.id);
+    withRole.sort((a, b) => b.posts_this_week - a.posts_this_week || b.member_count - a.member_count);
+    res.json({ groups: withRole });
   } catch (e) {
     console.error('[circle-groups GET]', e.message);
     res.status(500).json({ error: 'Failed to fetch circles' });
@@ -11750,10 +11928,114 @@ app.get('/api/circle-groups/:id', auth, async (req, res) => {
       .eq('id', req.params.id).maybeSingle();
     if (error || !group) return res.status(404).json({ error: 'Circle not found' });
     const [withRole] = await attachMyRole([group], req.user.id);
-    if (group.privacy === 'private' && !withRole.my_role) return res.status(403).json({ error: 'This circle is private' });
-    res.json(withRole);
+    // Someone invited sees what they were invited to (name, description, size), not the posts.
+    const invited = !withRole.my_role && (await pendingCircleInvites(req.user.id, group.id)).length > 0;
+    if (group.privacy === 'private' && !withRole.my_role && !invited) return res.status(403).json({ error: 'This circle is private' });
+    res.json({ ...withRole, invited });
   } catch (e) {
+    console.error('[circle-groups/:id GET]', e.message);
     res.status(500).json({ error: 'Failed to fetch circle' });
+  }
+});
+
+// Name and description only. Privacy is fixed at creation: opening a private circle would expose
+// posts people wrote for its members.
+app.patch('/api/circle-groups/:id', circleGroupActionLimiter, auth, async (req, res) => {
+  try {
+    if (!await requireGroupAdmin(req.params.id, req.user.id)) return res.status(403).json({ error: 'Admins only' });
+    const { name, description } = req.body;
+    if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Name required' });
+    if (name.trim().length > 60) return res.status(400).json({ error: 'Name too long (60 char max)' });
+    if (description && String(description).length > 300) return res.status(400).json({ error: 'Description too long (300 char max)' });
+    const { error } = await supabase.from('circle_groups')
+      .update({ name: name.trim(), description: description ? String(description).trim() || null : null }).eq('id', req.params.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[circle-groups PATCH]', e.message);
+    res.status(500).json({ error: 'Failed to update circle' });
+  }
+});
+
+// Who the caller may invite: their own connections who are not in the circle yet.
+async function invitableConnections(groupId, callerId) {
+  const conns = await openCircleConnections(callerId);
+  const otherIds = [...new Set(conns.map(c => c.user1 === callerId ? c.user2 : c.user1))];
+  if (!otherIds.length) return [];
+  const [people, { data: members, error }, blocked] = await Promise.all([
+    selectUsersByIds(otherIds, 'id, name, photos, headline, banned, deleted_at'),
+    supabase.from('circle_group_members').select('user_id').eq('group_id', groupId),
+    blockedCounterparts(callerId),
+  ]);
+  if (error) throw error;
+  const inCircle = new Set((members || []).map(m => m.user_id));
+  return people.filter(u => isLiveTarget(u) && !blocked.has(u.id) && !inCircle.has(u.id));
+}
+// The circle if the caller may invite to it, else null after answering.
+async function circleForInviting(req, res) {
+  const [{ data: group, error }, roles] = await Promise.all([
+    supabase.from('circle_groups').select('id, name, privacy').eq('id', req.params.id).maybeSingle(),
+    myCircleRoles(req.user.id),
+  ]);
+  if (error) throw error;
+  const role = group && roles.get(group.id);
+  if (!role) { res.status(404).json({ error: 'Circle not found' }); return null; }
+  if (group.privacy === 'private' && role !== 'admin') { res.status(403).json({ error: 'Only admins can invite people to a private circle' }); return null; }
+  return group;
+}
+
+app.get('/api/circle-groups/:id/invitable', auth, async (req, res) => {
+  try {
+    const group = await circleForInviting(req, res);
+    if (!group) return;
+    const [people, sent] = await Promise.all([
+      invitableConnections(group.id, req.user.id),
+      circleExtra('sent invites', supabase.from('notifications').select('user_id').eq('ref_id', group.id).eq('type', 'circle_invite')),
+    ]);
+    const invited = new Set(sent.map(n => n.user_id));
+    res.json({ people: people.map(u => ({ id: u.id, name: u.name, photo: u.photos?.[0] || null, headline: u.headline || null, invited: invited.has(u.id) })) });
+  } catch (e) {
+    console.error('[circle-groups/invitable]', e.message);
+    res.status(500).json({ error: 'Failed to load your connections' });
+  }
+});
+
+app.post('/api/circle-groups/:id/invite', circleGroupActionLimiter, auth, async (req, res) => {
+  try {
+    const group = await circleForInviting(req, res);
+    if (!group) return;
+    const target = (await invitableConnections(group.id, req.user.id)).find(u => u.id === req.body.userId);
+    if (!target) return res.status(400).json({ error: 'You can invite your connections who are not in this circle yet' });
+    // One invitation from each sender: repeated taps never notify the same person again.
+    const { data: existing, error: exErr } = await supabase.from('notifications').select('id')
+      .eq('user_id', target.id).eq('ref_id', group.id).eq('type', 'circle_invite').eq('actor_id', req.user.id).limit(1);
+    if (exErr) throw exErr;
+    if (existing?.length) return res.json({ ok: true });
+    const { data: actor } = await supabase.from('users').select('name, photos').eq('id', req.user.id).single();
+    const { error } = await supabase.from('notifications').insert({
+      id: uuidv4(), user_id: target.id, type: 'circle_invite', actor_id: req.user.id,
+      actor_name: actor?.name || 'Someone', actor_photo: actor?.photos?.[0] || null,
+      ref_id: group.id, ref_type: 'circle_group', ref_text: group.name, read: false, created_at: new Date().toISOString(),
+    });
+    if (error) throw error;
+    const title = `${actor?.name || 'Someone'} invited you to a circle`;
+    sendPush([target.id], title, group.name, { screen: 'Circles', groupId: group.id }).catch(() => {});
+    sendWebPush([target.id], title, group.name, { screen: 'Circles', groupId: group.id }).catch(() => {});
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[circle-groups/invite]', e.message);
+    res.status(500).json({ error: 'Failed to send invitation' });
+  }
+});
+
+app.post('/api/circle-groups/:id/decline', circleGroupActionLimiter, auth, async (req, res) => {
+  try {
+    const { error } = await supabase.from('notifications').delete()
+      .eq('user_id', req.user.id).eq('ref_id', req.params.id).eq('type', 'circle_invite');
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to decline invitation' });
   }
 });
 
@@ -11763,10 +12045,16 @@ app.get('/api/circle-groups/:id/members', auth, async (req, res) => {
       .select('id').eq('group_id', req.params.id).eq('user_id', req.user.id).maybeSingle();
     if (!membership) return res.status(403).json({ error: 'Join this circle to see its members' });
     const { data: members, error } = await supabase.from('circle_group_members')
-      .select('user_id, role, joined_at, user:users!circle_group_members_user_id_fkey(id, name, photos, headline, trust_score)')
+      .select('user_id, role, joined_at, user:users!circle_group_members_user_id_fkey(id, name, photos, headline, trust_score, banned, deleted_at)')
       .eq('group_id', req.params.id).order('joined_at', { ascending: true });
     if (error) throw error;
-    res.json({ members: (members || []).filter(m => m.user) });
+    // Same rule as the feed: no banned, deleted or blocked people.
+    const blocked = await blockedCounterparts(req.user.id);
+    res.json({ members: (members || []).filter(m => isLiveTarget(m.user) && !blocked.has(m.user_id)).map(m => {
+      // eslint-disable-next-line no-unused-vars
+      const { banned, deleted_at, ...user } = m.user;
+      return { ...m, user };
+    }) });
   } catch (e) {
     res.status(500).json({ error: 'Failed to fetch members' });
   }
@@ -11776,14 +12064,16 @@ app.post('/api/circle-groups/:id/join', circleGroupActionLimiter, auth, profileG
   try {
     const { data: group } = await supabase.from('circle_groups').select('privacy').eq('id', req.params.id).maybeSingle();
     if (!group) return res.status(404).json({ error: 'Circle not found' });
-    if (group.privacy === 'private') return res.status(403).json({ error: 'This circle is invite-only' });
     const { data: existing } = await supabase.from('circle_group_members')
       .select('id').eq('group_id', req.params.id).eq('user_id', req.user.id).maybeSingle();
     if (existing) return res.json({ ok: true });
+    if (group.privacy === 'private' && !(await pendingCircleInvites(req.user.id, req.params.id)).length) {
+      return res.status(403).json({ error: 'This circle is invite-only' });
+    }
     const { error } = await supabase.from('circle_group_members').insert({
       id: uuidv4(), group_id: req.params.id, user_id: req.user.id, role: 'member', joined_at: new Date().toISOString(),
     });
-    if (error) throw error;
+    if (error && error.code !== '23505') throw error; // 23505: a double tap already joined
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to join circle' });
@@ -11800,14 +12090,16 @@ app.post('/api/circle-groups/:id/leave', circleGroupActionLimiter, auth, async (
 
     if ((members || []).length === 1) {
       // Last member leaving — delete the group entirely rather than orphan it.
-      await supabase.from('circle_groups').delete().eq('id', req.params.id);
+      const { error: delErr } = await supabase.from('circle_groups').delete().eq('id', req.params.id);
+      if (delErr) throw delErr;
       return res.json({ ok: true, groupDeleted: true });
     }
     const admins = (members || []).filter(m => m.role === 'admin');
     if (me.role === 'admin' && admins.length === 1) {
       return res.status(400).json({ error: 'Promote another member to admin before leaving' });
     }
-    await supabase.from('circle_group_members').delete().eq('id', me.id);
+    const { error: leaveErr } = await supabase.from('circle_group_members').delete().eq('id', me.id);
+    if (leaveErr) throw leaveErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to leave circle' });
@@ -11835,8 +12127,11 @@ app.post('/api/circle-groups/:id/members/:userId/promote', circleGroupActionLimi
 app.post('/api/circle-groups/:id/members/:userId/demote', circleGroupActionLimiter, auth, async (req, res) => {
   try {
     if (!await requireGroupAdmin(req.params.id, req.user.id)) return res.status(403).json({ error: 'Admins only' });
-    const { data: members } = await supabase.from('circle_group_members')
+    const { data: group } = await supabase.from('circle_groups').select('creator_id').eq('id', req.params.id).maybeSingle();
+    if (group?.creator_id === req.params.userId) return res.status(400).json({ error: "The circle's creator stays an admin" });
+    const { data: members, error: membersErr } = await supabase.from('circle_group_members')
       .select('user_id, role').eq('group_id', req.params.id);
+    if (membersErr) throw membersErr;
     const admins = (members || []).filter(m => m.role === 'admin');
     if (admins.length === 1 && admins[0].user_id === req.params.userId) {
       return res.status(400).json({ error: 'A circle must have at least one admin' });
@@ -11859,6 +12154,10 @@ app.post('/api/circle-groups/:id/members/:userId/remove', circleGroupActionLimit
     const { error } = await supabase.from('circle_group_members')
       .delete().eq('group_id', req.params.id).eq('user_id', req.params.userId);
     if (error) throw error;
+    // Their old invitation must not let them straight back into a private circle.
+    const { error: invErr } = await supabase.from('notifications').delete()
+      .eq('user_id', req.params.userId).eq('ref_id', req.params.id).eq('type', 'circle_invite');
+    if (invErr) throw invErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to remove member' });
@@ -11870,7 +12169,8 @@ app.delete('/api/circle-groups/:id', auth, async (req, res) => {
     const { data: group } = await supabase.from('circle_groups').select('creator_id').eq('id', req.params.id).maybeSingle();
     if (!group) return res.status(404).json({ error: 'Circle not found' });
     if (group.creator_id !== req.user.id) return res.status(403).json({ error: "Only the circle's creator can delete it" });
-    await supabase.from('circle_groups').delete().eq('id', req.params.id);
+    const { error: delErr } = await supabase.from('circle_groups').delete().eq('id', req.params.id);
+    if (delErr) throw delErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to delete circle' });
@@ -11893,23 +12193,35 @@ async function circlePostAuthorReachable(post, callerId) {
   return !(await isBlockedEitherWay(callerId, post.user_id));   // post.user_id comes from the database
 }
 
+// The post if the caller may see it, else null: its author is reachable (above) and, in a private
+// circle, the caller is a member. `columns` must include user_id and group_id.
+async function loadCirclePostFor(postId, callerId, columns) {
+  const { data: post, error } = await supabase.from('circle_posts').select(columns).eq('id', postId).maybeSingle();
+  if (error) throw error;
+  if (!post || !(await circlePostAuthorReachable(post, callerId))) return null;
+  if (!post.group_id) return post;
+  const { data: group, error: gErr } = await supabase.from('circle_groups').select('privacy').eq('id', post.group_id).maybeSingle();
+  if (gErr) throw gErr;
+  return group && (group.privacy !== 'private' || (await myCircleRoles(callerId)).has(post.group_id)) ? post : null;
+}
+
 app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (req, res) => {
   try {
-    const { data: post, error: postErr } = await supabase
-      .from('circle_posts').select('user_id, text').eq('id', req.params.id).single();
-    if (postErr || !post) return res.status(404).json({ error: 'Post not found' });
-    if (!(await circlePostAuthorReachable(post, req.user.id))) return res.status(404).json({ error: 'Post not found' });
+    const post = await loadCirclePostFor(req.params.id, req.user.id, 'user_id, text, group_id');
+    if (!post) return res.status(404).json({ error: 'Post not found' });
 
     const { data: existing } = await supabase.from('circle_post_likes')
       .select('id').eq('post_id', req.params.id).eq('user_id', req.user.id).maybeSingle();
 
     if (existing) {
-      await supabase.from('circle_post_likes').delete().eq('id', existing.id);
+      const { error: unlikeErr } = await supabase.from('circle_post_likes').delete().eq('id', existing.id);
+      if (unlikeErr) throw unlikeErr;
     } else {
-      await supabase.from('circle_post_likes').insert({
+      const { error: likeErr } = await supabase.from('circle_post_likes').insert({
         id: uuidv4(), post_id: req.params.id, user_id: req.user.id,
         created_at: new Date().toISOString(),
       });
+      if (likeErr && likeErr.code !== '23505') throw likeErr; // 23505: a double tap already liked it
       if (post.user_id !== req.user.id) {
         // Dedupe — one notification per (actor, post), same as collaborate
         const { data: existingNotif } = await supabase.from('notifications')
@@ -11935,8 +12247,8 @@ app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (r
           });
           const pushTitle = `❤️ ${actorName} liked your post`;
           const pushBody  = post.text.slice(0, 80);
-          sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
-          sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
+          sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
+          sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
         }
       }
     }
@@ -11952,11 +12264,9 @@ app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (r
 
 app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, async (req, res) => {
   try {
-    const { data: post, error: postErr } = await supabase
-      .from('circle_posts').select('user_id, text').eq('id', req.params.id).single();
-    if (postErr || !post) return res.status(404).json({ error: 'Post not found' });
+    const post = await loadCirclePostFor(req.params.id, req.user.id, 'user_id, text, group_id');
+    if (!post) return res.status(404).json({ error: 'Post not found' });
     if (post.user_id === req.user.id) return res.status(400).json({ error: 'Cannot collaborate on own post' });
-    if (!(await circlePostAuthorReachable(post, req.user.id))) return res.status(404).json({ error: 'Post not found' });
 
     // Deduplicate — one notification per (actor, post)
     const { data: existing } = await supabase.from('notifications')
@@ -11969,7 +12279,7 @@ app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, a
     const actorName  = actor?.name  || 'Someone';
     const actorPhoto = actor?.photos?.[0] || null;
     const notifId = uuidv4();
-    await supabase.from('notifications').insert({
+    const { error: notifErr } = await supabase.from('notifications').insert({
       id: notifId,
       user_id: post.user_id,
       type: 'circle_collaborate',
@@ -11982,10 +12292,11 @@ app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, a
       read: false,
       created_at: new Date().toISOString(),
     });
+    if (notifErr) throw notifErr; // the notification IS the interest: without it nobody was told
     const pushTitle = `🤝 ${actorName} wants to collaborate`;
     const pushBody  = post.text.slice(0, 80);
-    sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
-    sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
+    sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
+    sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/collaborate]', e.message);

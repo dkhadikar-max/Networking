@@ -20,7 +20,7 @@ export default function LinkPreviewCard({ preview }: { preview: LinkPreview }) {
       )}
       <div className="link-preview-body">
         <div className="link-preview-domain">{preview.domain}</div>
-        {preview.title && <div className="link-preview-title">{preview.title}</div>}
+        <div className="link-preview-title">{preview.title || preview.url.replace(/^https?:\/\/(www\.)?/, '')}</div>
         {preview.description && <div className="link-preview-desc">{preview.description}</div>}
       </div>
     </a>

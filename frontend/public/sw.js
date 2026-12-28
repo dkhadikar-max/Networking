@@ -26,7 +26,9 @@ self.addEventListener('notificationclick', function (event) {
   } else if (data.screen === 'Chat') {
     url = '/chat';
   } else if (data.screen === 'Circles') {
-    url = '/circles';
+    url = data.groupId ? `/circles/groups/${encodeURIComponent(data.groupId)}`
+      : data.postId ? `/circles?post=${encodeURIComponent(data.postId)}`
+      : '/circles';
   } else if (data.screen === 'PriorityMessages') {
     url = '/chat';
   } else if (data.screen === 'LikedMe' || data.screen === 'Likes') {

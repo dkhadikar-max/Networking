@@ -183,7 +183,7 @@ export type LinkPreview = {
 export type CircleNotification = {
   id: string;
   user_id: string;
-  type: 'circle_collaborate' | 'circle_like';
+  type: 'circle_collaborate' | 'circle_like' | 'circle_invite';
   actor_id: string | null;
   actor_name: string | null;
   actor_photo: string | null;
@@ -204,7 +204,11 @@ export type CircleGroup = {
   created_at: string;
   my_role: 'admin' | 'member' | null;
   member_count: number;
+  posts_this_week?: number;
+  invited?: boolean; // GET /api/circle-groups/:id only
 };
+
+export type CirclePerson = { id: string; name: string; photo: string | null; headline: string | null };
 
 export type CircleGroupMember = {
   user_id: string;
@@ -239,6 +243,14 @@ export type CirclePost = {
   like_count: number;
   liked_by_me: boolean;
   group_id: string | null;
+  group: { id: string; name: string; privacy: 'public' | 'private' } | null;
+  can_delete: boolean;
+  // Someone else's post:
+  interest_sent?: boolean;
+  connection_id?: string | null; // a chat with the author the viewer can open now
+  // The viewer's own post:
+  interested?: CirclePerson[];
+  public_opt_in?: boolean;
   author: {
     id: string;
     name: string;
@@ -246,7 +258,6 @@ export type CirclePost = {
     intent?: string;
     trust_score: number;
     verification?: { status: string; confidence: number };
-    last_active?: string;
     headline?: string;
   } | null; // author is a LEFT JOIN server-side — can be null if the account was deleted
 };

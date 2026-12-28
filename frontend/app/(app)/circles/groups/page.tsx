@@ -1,148 +1,146 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { apiGet, apiPost } from '@/lib/api';
+import { track } from '@/lib/analytics';
 import { useToast } from '@/components/ui/Toast';
 import CreateGroupModal from '@/components/circles/CreateGroupModal';
+import GroupTile from '@/components/circles/GroupTile';
+import FinishProfileSheet from '@/components/discover/FinishProfileSheet';
+import { FeedMessage, PostSkeletons } from '@/components/circles/FeedList';
+import { IconBack } from '@/components/ui/BynIcons';
 import type { CircleGroup } from '@/lib/types';
 
-type Tab = 'discover' | 'mine';
+type Lists = { mine: CircleGroup[]; invites: CircleGroup[]; open: CircleGroup[] };
 
 export default function CircleGroupsPage() {
   const router = useRouter();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('discover');
-  const [groups, setGroups] = useState<CircleGroup[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [lists, setLists] = useState<Lists | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
-  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [finishProfile, setFinishProfile] = useState(false);
 
-  const load = useCallback(async (t: Tab) => {
-    setLoading(true);
+  const load = useCallback(async () => {
+    setFailed(false);
     try {
-      const data = await apiGet<{ groups: CircleGroup[] }>(`/api/circle-groups${t === 'mine' ? '?mine=true' : ''}`);
-      setGroups(data.groups);
+      const [m, all] = await Promise.all([
+        apiGet<{ groups: CircleGroup[]; invites?: CircleGroup[] }>('/api/circle-groups?mine=true'),
+        apiGet<{ groups: CircleGroup[] }>('/api/circle-groups'),
+      ]);
+      const invites = m.invites ?? [];
+      setLists({ mine: m.groups, invites, open: all.groups.filter(g => !g.my_role && !invites.some(i => i.id === g.id)) });
     } catch {
-      toast('Failed to load circles', 'error');
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
-  }, [toast]);
+  }, []);
+  useEffect(() => { load(); }, [load]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(tab); }, [tab, load]);
-
-  async function handleJoin(g: CircleGroup) {
-    setJoiningId(g.id);
+  async function join(g: CircleGroup) {
+    setBusyId(g.id);
     try {
       await apiPost(`/api/circle-groups/${g.id}/join`, {});
+      track('circle_join', { privacy: g.privacy });
       router.push(`/circles/groups/${g.id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed to join', 'error');
-    } finally {
-      setJoiningId(null);
+      if ((e as { code?: string }).code === 'PROFILE_INCOMPLETE') setFinishProfile(true);
+      else toast(e instanceof Error ? e.message : 'Failed to join', 'error');
+      setBusyId(null);
     }
   }
+
+  async function decline(g: CircleGroup) {
+    setBusyId(g.id);
+    try {
+      await apiPost(`/api/circle-groups/${g.id}/decline`, {});
+      await load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not decline', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const needle = search.trim().toLowerCase();
+  const match = (g: CircleGroup) => !needle || `${g.name} ${g.description ?? ''}`.toLowerCase().includes(needle);
+
+  const section = (title: string, groups: CircleGroup[], actions: (g: CircleGroup) => React.ReactNode) => {
+    const shown = groups.filter(match);
+    return shown.length > 0 && (
+      <section>
+        <h2 className="circles-section">{title}</h2>
+        {shown.map(g => (
+          <div key={g.id} className="circle-row">
+            <Link href={`/circles/groups/${g.id}`} className="circle-row-main">
+              <GroupTile name={g.name} />
+              <span className="circle-row-text">
+                <strong>{g.name}</strong>
+                {g.description && <span className="circle-row-desc">{g.description}</span>}
+                <span className="circle-row-meta">
+                  {g.privacy === 'private' && 'Private · '}{g.member_count} {g.member_count === 1 ? 'member' : 'members'}
+                  {!!g.posts_this_week && ` · ${g.posts_this_week} ${g.posts_this_week === 1 ? 'post' : 'posts'} this week`}
+                </span>
+              </span>
+            </Link>
+            {actions(g)}
+          </div>
+        ))}
+      </section>
+    );
+  };
+
+  const total = lists ? lists.mine.length + lists.invites.length + lists.open.length : 0;
+  const found = lists ? [...lists.mine, ...lists.invites, ...lists.open].some(match) : false;
 
   return (
     <div className="circles-wrap">
       <div className="circles-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link href="/circles" style={{ color: 'var(--text-soft)', display: 'flex' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          </Link>
-          <span className="circles-title">Circles</span>
+        <div className="circles-header-title">
+          <Link href="/circles" className="circle-icon-btn" aria-label="Back to the feed"><IconBack size={20} /></Link>
+          <h1 className="circles-title font-display">Find circles</h1>
         </div>
-        <button
-          onClick={() => setCreating(true)}
-          style={{ padding: '7px 14px', borderRadius: 'var(--r-lg)', background: 'linear-gradient(135deg,var(--primary),var(--primary-2))', color: 'white', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-        >
-          + Create
-        </button>
-      </div>
-
-      <div className="circles-mode-bar">
-        <button className={`circles-mode-btn${tab === 'discover' ? ' active' : ''}`} onClick={() => setTab('discover')}>
-          {tab === 'discover' && <motion.div layoutId="groups-tab-pill" className="circles-mode-pill-bg" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
-          <span className="circles-mode-btn-label">Discover</span>
-        </button>
-        <button className={`circles-mode-btn${tab === 'mine' ? ' active' : ''}`} onClick={() => setTab('mine')}>
-          {tab === 'mine' && <motion.div layoutId="groups-tab-pill" className="circles-mode-pill-bg" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
-          <span className="circles-mode-btn-label">My Circles</span>
-        </button>
+        <button type="button" className="circle-btn circle-btn-primary" onClick={() => setCreating(true)}>+ Create</button>
       </div>
 
       <div className="circles-feed">
-        {loading && (
-          <div className="circles-empty">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
+        {total > 5 && (
+          <div className="circles-search">
+            <input type="search" className="circle-field" placeholder="Search circles" aria-label="Search circles" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
         )}
-
-        {!loading && groups.length === 0 && (
-          <div className="circles-empty">
-            <div className="circles-empty-icon">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-              </svg>
-            </div>
-            <div className="circles-empty-title">{tab === 'mine' ? "You haven't joined any circles yet" : 'No circles yet'}</div>
-            <div className="circles-empty-sub">
-              {tab === 'mine' ? 'Discover a circle or create your own.' : 'Be the first to start one.'}
-            </div>
-          </div>
-        )}
-
-        {!loading && groups.map(g => (
-          <div key={g.id} className="circle-post">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{g.name}</span>
-                {g.privacy === 'private' && (
-                  <span className="circle-tag" style={{ flexShrink: 0 }}>Private</span>
-                )}
-              </div>
-              {g.description && <p style={{ fontSize: 13, color: 'var(--text-soft)', margin: 0 }}>{g.description}</p>}
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {g.member_count} {g.member_count === 1 ? 'member' : 'members'}
-                {g.my_role === 'admin' && ' · You\'re an admin'}
-                {g.my_role === 'member' && ' · You\'re a member'}
+        {failed ? (
+          <FeedMessage title="Could not load circles"><button type="button" className="circle-btn circle-btn-primary" onClick={load}>Try again</button></FeedMessage>
+        ) : !lists ? <PostSkeletons /> : total === 0 ? (
+          <FeedMessage title="No circles yet" sub="Start one around a topic you care about, then invite your connections.">
+            <button type="button" className="circle-btn circle-btn-primary" onClick={() => setCreating(true)}>Create a circle</button>
+          </FeedMessage>
+        ) : !found ? <FeedMessage title="No circle matches your search" /> : (
+          <>
+            {section('Invitations', lists.invites, g => (
+              <span className="circle-confirm-actions">
+                <button type="button" className="circle-btn" disabled={busyId === g.id} onClick={() => decline(g)}>Decline</button>
+                <button type="button" className="circle-btn circle-btn-primary" disabled={busyId === g.id} onClick={() => join(g)}>Join</button>
               </span>
-            </div>
-            {!g.my_role && g.privacy === 'public' && (
-              <button
-                className="circle-collab-btn"
-                onClick={() => handleJoin(g)}
-                disabled={joiningId === g.id}
-                style={{ alignSelf: 'flex-start' }}
-              >
-                {joiningId === g.id ? 'Joining…' : 'Join'}
-              </button>
-            )}
-            {g.my_role && (
-              <button
-                className="circle-collab-btn"
-                onClick={() => router.push(`/circles/groups/${g.id}`)}
-                style={{ alignSelf: 'flex-start' }}
-              >
-                View
-              </button>
-            )}
-          </div>
-        ))}
+            ))}
+            {section('Your circles', lists.mine, () => null)}
+            {section('Open to join', lists.open, g => (
+              <button type="button" className="circle-btn" disabled={busyId === g.id} onClick={() => join(g)}>{busyId === g.id ? 'Joining…' : 'Join'}</button>
+            ))}
+          </>
+        )}
       </div>
 
       <AnimatePresence>
         {creating && (
-          <CreateGroupModal
-            onClose={() => setCreating(false)}
-            onCreated={(id) => { setCreating(false); router.push(`/circles/groups/${id}`); }}
-          />
+          <CreateGroupModal onClose={() => setCreating(false)} onDone={id => { setCreating(false); router.push(`/circles/groups/${id}?invite=1`); }} />
         )}
       </AnimatePresence>
+      <FinishProfileSheet open={finishProfile} onClose={() => setFinishProfile(false)} onReady={() => setFinishProfile(false)} />
     </div>
   );
 }
