@@ -330,20 +330,20 @@ const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { e
 const worksLimiter      = rateLimit({ windowMs: 60*1000, max: 5, message: { error: 'Works creation rate limit reached' } });
 // BUG FIX 9: Public profile scraping — per-IP cap
 const profileViewLimiter = rateLimit({ windowMs: 60*1000, max: 30, message: { error: 'Too many profile requests' } });
-const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again inan hour' } });
+const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again in an hour' } });
 const resetPasswordLimiter  = rateLimit({ windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts. Wait 15 minutes' } });
 // Strict limiter for DSA illegal-content reports — prevents mass auto-ban abuse
-const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again inan hour' } });
+const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' } });
 // A7: the ordinary report channel had no rate limit at all (unlike the DSA one above) — a single
 // account could fire unlimited reports against unlimited targets. Own separate quota, same shape, so
 // a burst on one channel never eats the other's budget. Keyed by the authenticated user id (auth()
 // already runs before this in POST /api/report's chain) rather than IP — a true per-user limit that
 // rotating X-Forwarded-For cannot bypass.
-const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again inan hour' },
+const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' },
   keyGenerator: (req) => req.user?.id || req.ip });
 const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached. Try again later' } });
 const circlePostLimiter = rateLimit({ windowMs: 5*60*1000,  max: 10, message: { error: 'You’re posting very quickly. Wait a few minutes' } });
-const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try again inan hour' } });
+const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try again in an hour' } });
 const circleGroupActionLimiter = rateLimit({ windowMs: 60*1000,     max: 20, message: { error: 'Slow down' } });
 
 // ── EMAIL-VERIFICATION ABUSE PROTECTION (2026-08-15 audit, revised 2026-08-25) ──
@@ -374,14 +374,14 @@ function otpIpBlockGate(req, res, next) {
   const v = otpIpViolations.get(req.ip);
   if (v && v.blockedUntil > Date.now()) {
     const waitMin = Math.ceil((v.blockedUntil - Date.now()) / 60000);
-    return res.status(429).json({ error: `Too many attempts from this network. Try again in${waitMin} minute(s)`, code: 'IP_BLOCKED' });
+    return res.status(429).json({ error: `Too many attempts from this network. Try again in ${waitMin} minute(s)`, code: 'IP_BLOCKED' });
   }
   next();
 }
 
 const otpIpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 10,
-  message: { error: 'Too many verification requests from this network. Please tryagain later' },
+  message: { error: 'Too many verification requests from this network. Please try again later' },
   handler: (req, res, _next, options) => {
     const v = otpIpViolations.get(req.ip) || { count: 0, blockedUntil: 0 };
     v.count += 1;
@@ -4234,7 +4234,7 @@ async function auth(req, res, next) {
     if (cached.deleted_at) return res.status(401).json({ error: 'Account not found' });
     if (cached.banned) return res.status(403).json({ error: 'Account restricted' });
     if (cached.password_changed_at && decoded.iat * 1000 < new Date(cached.password_changed_at).getTime()) {
-      return res.status(401).json({ error: 'Password was changed. Please signin again' });
+      return res.status(401).json({ error: 'Password was changed. Please sign in again' });
     }
 
     req.user     = decoded;
@@ -4265,7 +4265,7 @@ async function auth(req, res, next) {
 
     // SECURITY: invalidate tokens issued before a password reset
     if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime()) {
-      return res.status(401).json({ error: 'Password was changed. Please signin again' });
+      return res.status(401).json({ error: 'Password was changed. Please sign in again' });
     }
 
     authCacheSet(user.id, user); // caches the computed isPremiumActive(user), not raw user.premium
@@ -4314,7 +4314,7 @@ async function adminAuth(req, res, next) {
     if (!user || user.banned) return res.status(403).json({ error: 'Access denied' });
     if (user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
     if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime())
-      return res.status(401).json({ error: 'Session expired. Please login again' });
+      return res.status(401).json({ error: 'Session expired. Please log in again' });
     req.user = decoded;
     next();
   } catch (e) {
@@ -4600,6 +4600,27 @@ function generateOtp() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
+// users.otp_code never holds the code itself, only "<tries used>:<keyed hash>". Keeping both in one column
+// lets a single conditional UPDATE count a try, with no extra column to migrate.
+const OTP_TRIES = 5;
+const otpHash = (userId, code) =>
+  crypto.createHmac('sha256', String(JWT_SECRET)).update(`byn-sign-in|${userId}|${code}`).digest('hex');
+const newStoredOtp = (userId, code) => `0:${otpHash(userId, code)}`;
+
+// Checks a typed code against the row just read: 'ok', 'wrong', 'spent' (none, expired or out of tries) or 'error'.
+// The try is counted before the code is compared, and only from the state just read, so sending many guesses at
+// once gives no extra tries.
+async function checkOtp(userId, stored, expiresAt, typed) {
+  const m = /^(\d+):([0-9a-f]{64})$/.exec(stored || '');
+  if (!m || Number(m[1]) >= OTP_TRIES || !(Date.parse(expiresAt) > Date.now())) return 'spent';
+  const { data: counted, error } = await supabase.from('users')
+    .update({ otp_code: `${Number(m[1]) + 1}:${m[2]}` })
+    .eq('id', userId).eq('otp_code', stored).select('id');
+  if (error) { console.error('[OTP] counting a try failed:', error.message); return 'error'; }
+  if (!counted?.length) return 'wrong';
+  return timingSafeStringEqual(otpHash(userId, String(typed).trim()), m[2]) ? 'ok' : 'wrong';
+}
+
 // Resend's JS SDK (v2) never throws for an API-level rejection — fetchRequest()
 // always resolves `{ data, error }`, even for a 403/422 (suppressed recipient,
 // invalid address, domain not verified, etc.); it only throws for a genuine
@@ -4727,7 +4748,7 @@ async function issueAndSendOtp(user) {
   // race and gets zero rows back.
   const { data: claimed, error: claimErr } = await supabase.from('users')
     .update({
-      otp_code: otp, otp_expires_at: otpExpiry,
+      otp_code: newStoredOtp(user.id, otp), otp_expires_at: otpExpiry,
       otp_last_sent_at: nowIso,
       otp_hour_count: nextHourCount, otp_hour_window_start: hourStale ? nowIso : user.otp_hour_window_start,
       otp_day_count: nextDayCount, otp_day_window_start: dayStale ? nowIso : user.otp_day_window_start,
@@ -6025,13 +6046,13 @@ app.post('/api/auth/passwordless/otp/verify', verifyLimiter, async (req, res) =>
     const { data: user } = await supabase.from('users')
       .select('id, email, name, otp_code, otp_expires_at, onboarding_stage, magic_link_used_at, magic_link_token_hash, email_verified, referred_by')
       .eq('email', normalizedEmail).maybeSingle();
-    // Same shape of error for "no such account" and "wrong code" — an
-    // unauthenticated endpoint that distinguished them would let an
-    // attacker enumerate registered emails by trying a bogus code against
+    // One answer for "no such account", "wrong code", "expired" and "out of
+    // tries" — an unauthenticated endpoint that distinguished them would let
+    // an attacker enumerate registered emails by trying a bogus code against
     // each one and reading the response.
-    if (!user || !user.otp_code) return res.status(400).json({ error: 'Incorrect code', code: 'INVALID' });
-    if (new Date() > new Date(user.otp_expires_at)) return res.status(400).json({ error: 'Code expired. Request a new one', code: 'EXPIRED' });
-    if (String(code).trim() !== String(user.otp_code)) return res.status(400).json({ error: 'Incorrect code', code: 'INVALID' });
+    const checked = user ? await checkOtp(user.id, user.otp_code, user.otp_expires_at, code) : 'spent';
+    if (checked === 'error') return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+    if (checked !== 'ok') return res.status(400).json({ error: 'That code is wrong or has expired. Check it, or request a new one', code: 'INVALID' });
 
     const justVerified = !user.email_verified; // real false->true transition, not a re-verify
     const updates = { email_verified: true, otp_code: null, otp_expires_at: null };
@@ -6216,7 +6237,7 @@ app.post('/api/auth/send-otp', otpIpBlockGate, otpIpLimiter, otpSendLimiter, aut
           return res.status(429).json({ error: 'Please wait before requesting another code', code: 'COOLDOWN' });
         case 'HOURLY_LIMIT':
         case 'DAILY_LIMIT':
-          return res.status(429).json({ error: 'Too many attempts. Please tryagain later', code: 'TOO_MANY_ATTEMPTS' });
+          return res.status(429).json({ error: 'Too many attempts. Please try again later', code: 'TOO_MANY_ATTEMPTS' });
         case 'EMAIL_SUPPRESSED':
           return res.status(422).json({ error: 'This email could not receive mail', code: 'EMAIL_UNREACHABLE' });
         case 'GLOBAL_BUDGET_EXHAUSTED':
@@ -6248,11 +6269,10 @@ app.post('/api/auth/verify-otp', verifyLimiter, auth, async (req, res) => {
     // Always validate the actual OTP code — even for already-verified accounts.
     // Bypassing here lets any 6-digit number pass on web, since send-otp also skipped sending
     // a real code when email_verified was true. Both gates must be enforced together.
-    if (!user.otp_code) return res.status(400).json({ error: 'No verification code found. Request a new one' });
-    if (new Date() > new Date(user.otp_expires_at))
-      return res.status(400).json({ error: 'Code expired. Request a new one' });
-    if (String(code).trim() !== String(user.otp_code))
-      return res.status(400).json({ error: 'Incorrect code' });
+    const checked = await checkOtp(req.user.id, user.otp_code, user.otp_expires_at, code);
+    if (checked === 'error') return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+    if (checked === 'spent') return res.status(400).json({ error: 'That code no longer works. Request a new one' });
+    if (checked !== 'ok') return res.status(400).json({ error: 'Incorrect code' });
 
     const justVerified = !user.email_verified; // real false->true transition, not a re-verify
     // Mark email_verified = true (idempotent — safe to re-apply even if already true)
@@ -6317,10 +6337,9 @@ app.post('/api/auth/forgot-password', forgotPasswordLimiter, async (req, res) =>
 // /api/auth/verify-otp (requires an existing session) — instead mirrors
 // /api/auth/passwordless/otp/verify's shape: email+code, same-shaped error
 // for "no account" / "no pending code" / "wrong code" (anti-enumeration),
-// plaintext comparison against the stored code. No persisted per-account
-// wrong-attempt counter, matching every other OTP-verify route in this
-// codebase — resetPasswordLimiter (10/15min per IP) is this endpoint's
-// brute-force defense, same role verifyLimiter plays for the others.
+// checkOtp() for the comparison and the five tries per code. The per-IP
+// resetPasswordLimiter (10/15min) comes on top, as verifyLimiter does for the
+// others.
 app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
   try {
     const { email, code, newPassword } = req.body;
@@ -6338,9 +6357,9 @@ app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
     // Same shape of error for "no such account", "no pending code", and
     // "wrong code" — an unauthenticated endpoint that distinguished these
     // would let an attacker enumerate registered emails.
-    if (!user || !user.otp_code) return res.status(400).json({ error: INVALID });
-    if (new Date() > new Date(user.otp_expires_at)) return res.status(400).json({ error: INVALID });
-    if (String(code).trim() !== String(user.otp_code)) return res.status(400).json({ error: INVALID });
+    const checked = user ? await checkOtp(user.id, user.otp_code, user.otp_expires_at, code) : 'spent';
+    if (checked === 'error') return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.' });
+    if (checked !== 'ok') return res.status(400).json({ error: INVALID });
 
     const hashed = await bcrypt.hash(String(newPassword), 12);
     await supabase.from('users').update({
@@ -6357,7 +6376,7 @@ app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
     res.json({ ok: true });
   } catch(e) {
     console.error('Reset password error:', e);
-    res.status(500).json({ error: 'Reset failed. Please tryagain' });
+    res.status(500).json({ error: 'Reset failed. Please try again' });
   }
 });
 
@@ -6850,7 +6869,7 @@ app.put('/api/contact-sharing/settings', auth, async (req, res) => {
     }
     if (writeErr) {
       console.error('Contact settings write failed:', writeErr.message);
-      return res.status(500).json({ error: 'Failed to save your settings. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to save your settings. Please try again' });
     }
     // Race guard (see deleteContactSharingData): this account deleted itself (another tab) mid-save.
     if (!(await contactWriteStillLive([req.user.id]))) {
@@ -6986,7 +7005,7 @@ app.post('/api/contact-requests/:connId', msgLimiter, auth, async (req, res) => 
             console.error(`[contact sharing] consent revert FAILED for request ${row.id} - removing the request:`, revErr?.message || 'no row updated');
             const { error: delErr } = await supabase.from('contact_requests').delete().eq('id', row.id);
             if (delErr) console.error(`[contact sharing] CONSENT REVERT AND REMOVAL BOTH FAILED for request ${row.id} - manual cleanup needed:`, delErr.message);
-            return res.status(500).json({ error: 'Could not complete the request. Please tryagain' });
+            return res.status(500).json({ error: 'Could not complete the request. Please try again' });
           }
           finalRow = rev[0];
         }
@@ -7226,7 +7245,7 @@ app.put('/api/me', auth, async (req, res) => {
           { onConflict: 'user_id,intent' });
         if (goalErr) {
           console.error('Update me failed (goal):', goalErr.message);
-          return res.status(500).json({ error: 'Failed to save your changes. Please tryagain' });
+          return res.status(500).json({ error: 'Failed to save your changes. Please try again' });
         }
       }
     }
@@ -7244,7 +7263,7 @@ app.put('/api/me', auth, async (req, res) => {
     // logged - only the misleading TypeError.
     if (updateErr) {
       console.error('Update me failed:', updateErr.message);
-      return res.status(500).json({ error: 'Failed to save your changes. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to save your changes. Please try again' });
     }
 
     const { data: worksData } = await supabase.from('works')
@@ -7286,7 +7305,7 @@ app.post('/api/me/photos', uploadLimiter, auth, upload.single('photo'), async (r
     }).eq('id', user.id);
     if (addErr) {
       console.error('Add photo failed:', addErr.message);
-      return res.status(500).json({ error: 'Failed to save your photo. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to save your photo. Please try again' });
     }
 
     res.json({ url, photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
@@ -7330,7 +7349,7 @@ app.delete('/api/me/photos', auth, async (req, res) => {
     }).eq('id', user.id);
     if (deleteErr) {
       console.error('Delete photo failed:', deleteErr.message);
-      return res.status(500).json({ error: 'Failed to remove your photo. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to remove your photo. Please try again' });
     }
 
     deleteCloudinaryPhoto(photoUrl).catch(() => {});
@@ -7376,7 +7395,7 @@ app.put('/api/me/photos', auth, async (req, res) => {
     }).eq('id', user.id);
     if (reorderErr) {
       console.error('Reorder photos failed:', reorderErr.message);
-      return res.status(500).json({ error: 'Failed to reorder your photos. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to reorder your photos. Please try again' });
     }
 
     res.json({ photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
@@ -8833,7 +8852,7 @@ app.post('/api/report', auth, reportLimiter, async (req, res) => {
       .or('type.is.null,type.neq.illegal_content').limit(1);
     if (dupErr) {
       console.error('Report dedupe lookup failed:', dupErr.message);
-      return res.status(500).json({ error: 'Failed to process your report. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to process your report. Please try again' });
     }
     if (dupRows && dupRows.length) return res.status(400).json({ error: 'You have already reported this user' });
 
@@ -8851,7 +8870,7 @@ app.post('/api/report', auth, reportLimiter, async (req, res) => {
     if (insertErr) {
       if (insertErr.code === '23505') return res.status(400).json({ error: 'You have already reported this user' });
       console.error('Report insert failed:', insertErr.message);
-      return res.status(500).json({ error: 'Failed to process your report. Please tryagain' });
+      return res.status(500).json({ error: 'Failed to process your report. Please try again' });
     }
 
     // A22: a report is corroborating evidence, not itself a moderation penalty. trust_score is
@@ -8928,7 +8947,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
       .eq('type', 'illegal_content').limit(50);
     if (priorErr) {
       console.error(`[DSA] FAILED to persist illegal-content report from=${req.user.id} target=${targetId} category=${category}: could not check for a duplicate: ${priorErr.message}`);
-      return res.status(500).json({ error: 'Failed to record your report. Please tryagain', code: 'REPORT_NOT_PERSISTED' });
+      return res.status(500).json({ error: 'Failed to record your report. Please try again', code: 'REPORT_NOT_PERSISTED' });
     }
     const dupRow = (prior || []).find(r => typeof r.reason === 'string' && r.reason.startsWith(`[DSA:${category}]`));
     if (dupRow) {
@@ -8950,7 +8969,7 @@ app.post('/api/report/illegal-content', auth, dsaReportLimiter, async (req, res)
     });
     if (reportInsertErr) {
       console.error(`[DSA] FAILED to persist illegal-content report from=${req.user.id} target=${targetId} category=${category}: ${reportInsertErr.message}`);
-      return res.status(500).json({ error: 'Failed to record your report. Please tryagain', code: 'REPORT_NOT_PERSISTED' });
+      return res.status(500).json({ error: 'Failed to record your report. Please try again', code: 'REPORT_NOT_PERSISTED' });
     }
     // STOPGAP (audit A7): this endpoint no longer restricts any account. It used
     // to set users.banned = true on the target from ONE report by ANY authenticated

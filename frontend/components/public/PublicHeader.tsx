@@ -31,7 +31,7 @@ export default function PublicHeader() {
           <span>Build Your Network</span>
         </Link>
         <nav id="pub-nav" className="pub-nav" data-open={open} aria-label="Main">
-          {LINKS.map(l => <a key={l.href} href={l.href} onClick={close}>{l.label}</a>)}
+          {LINKS.map(l => <Link key={l.href} href={l.href} onClick={close}>{l.label}</Link>)}
           <a href="/login" onClick={close}>Log in</a>
         </nav>
         <a href="/signup" className="pub-btn pub-btn-small">Join free</a>
