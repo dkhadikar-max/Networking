@@ -74,11 +74,13 @@ export default function NotificationPanel({ onClose, onAllRead }: Props) {
     router.push(`/profile/${actorId}`);
   }
 
-  // Bug 2 fix: pass ref_id so circles page can scroll to the specific post
-  function goToPost(refId: string | null, e: React.MouseEvent) {
-    e.stopPropagation();
+  // Where each notification can be acted on: interest in your post is about the person (their profile
+  // has Connect), a like is about the post, an invitation is about the circle.
+  function openNotif(n: CircleNotification) {
     onClose();
-    router.push(refId ? `/circles?post=${refId}` : '/circles');
+    if (n.type === 'circle_invite') router.push(n.ref_id ? `/circles/groups/${n.ref_id}` : '/circles/groups');
+    else if (n.type === 'circle_collaborate' && n.actor_id) router.push(`/profile/${n.actor_id}`);
+    else router.push(n.ref_id ? `/circles?post=${encodeURIComponent(n.ref_id)}` : '/circles');
   }
 
   const hasUnread = notifs.some(n => !n.read);
@@ -132,7 +134,7 @@ export default function NotificationPanel({ onClose, onAllRead }: Props) {
             <div className="notif-empty">
               <div className="notif-empty-title">No notifications yet</div>
               <div className="notif-empty-sub">
-                When someone wants to collaborate on your post, you&apos;ll see it here.
+                Interest in your posts and invitations to circles show up here.
               </div>
             </div>
           )}
@@ -144,7 +146,7 @@ export default function NotificationPanel({ onClose, onAllRead }: Props) {
 
             return (
               // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-              <div key={n.id} className={`notif-item${n.read ? '' : ' unread'}`} onClick={e => goToPost(n.ref_id, e)}>
+              <div key={n.id} className={`notif-item${n.read ? '' : ' unread'}`} onClick={() => openNotif(n)}>
                 {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
                 <div
                   className="notif-avatar"
@@ -165,10 +167,10 @@ export default function NotificationPanel({ onClose, onAllRead }: Props) {
                     >
                       {n.actor_name ?? 'Someone'}
                     </span>
-                    <span className="notif-action"> {n.type === 'circle_like' ? 'liked your post' : 'wants to collaborate on your post'}</span>
+                    <span className="notif-action"> {n.type === 'circle_like' ? 'liked your post' : n.type === 'circle_invite' ? 'invited you to a circle' : 'wants to collaborate on your post'}</span>
                   </div>
                   {n.ref_text && (
-                    <div className="notif-excerpt">&ldquo;{n.ref_text}&rdquo;</div>
+                    <div className="notif-excerpt">{n.type === 'circle_invite' ? n.ref_text : <>&ldquo;{n.ref_text}&rdquo;</>}</div>
                   )}
                   <div className="notif-time">{timeAgo(n.created_at)}</div>
                 </div>

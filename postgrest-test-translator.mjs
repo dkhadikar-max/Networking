@@ -21,6 +21,7 @@ export function makeTranslator(pool) {
     else if (op === 'in') { args.push(val.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, ''))); sql = `${q} = ANY($${args.length}::${udt}[])`; }
     else if (['eq', 'neq', 'gt', 'gte', 'lt', 'lte'].includes(op)) { args.push(val); sql = `${q} ${{ eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }[op]} $${args.length}::${udt}`; }
     else if (op === 'ilike') { args.push(val); sql = `${q} ILIKE $${args.length}`; }
+    else if (op === 'ov') { args.push(val); sql = `${q} && $${args.length}::${udt}`; }
     else throw new PgLike(400, 'PGRST100', `unsupported operator ${op}`);
     return notFlag ? `NOT (${sql})` : sql;
   }
@@ -48,6 +49,13 @@ export function makeTranslator(pool) {
   function pick(row, sel, cols, table) {
     if (!sel || sel === '*' || sel.includes('(')) return row;
     const out = {}; for (const c of sel.split(',').map(s => s.trim()).filter(Boolean)) { if (!cols.has(c)) throw new PgLike(400, '42703', `column ${table}.${c} does not exist`); out[c] = row[c]; }
+    return out;
+  }
+  // alias:users!<table>_<column>_fkey(columns): the joined row, or null (a LEFT JOIN, like PostgREST).
+  function embeds(table, sel) {
+    let out = '';
+    for (const [, alias, target, col, list] of (sel || '').matchAll(new RegExp(`(\\w+):(\\w+)!${table}_(\\w+)_fkey\\(([^)]*)\\)`, 'g')))
+      out += ` || jsonb_build_object('${alias}', (SELECT to_jsonb(a) FROM (SELECT ${list.split(',').map(c => `"${c.trim()}"`).join(', ')} FROM "${target}" u WHERE u.id = t."${col}") a))`;
     return out;
   }
   const server = http.createServer((req, res) => {
@@ -78,8 +86,8 @@ export function makeTranslator(pool) {
         const args = [];
         if (req.method === 'GET' || req.method === 'HEAD') {
           const w = where(table, cols, url.searchParams, args);
-          const lim = `LIMIT ${Math.min(1000, parseInt(url.searchParams.get('limit') || '1000', 10))}`;
-          const rows = (await pool.query(`SELECT to_jsonb(t) AS r FROM "${table}" t ${w} ${orderBy(cols, url.searchParams)} ${lim}`, args)).rows.map(r => pick(r.r, url.searchParams.get('select'), cols, table));
+          const lim = `LIMIT ${Math.min(1000, parseInt(url.searchParams.get('limit') || '1000', 10))} OFFSET ${parseInt(url.searchParams.get('offset') || '0', 10)}`;
+          const rows = (await pool.query(`SELECT to_jsonb(t)${embeds(table, url.searchParams.get('select'))} AS r FROM "${table}" t ${w} ${orderBy(cols, url.searchParams)} ${lim}`, args)).rows.map(r => pick(r.r, url.searchParams.get('select'), cols, table));
           const n = /count=exact/.test(prefer) ? Number((await pool.query(`SELECT count(*) c FROM "${table}" t ${w}`, args)).rows[0].c) : rows.length;
           if (wantObject) return objectOr406(rows);
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Range': `*/${n}` });

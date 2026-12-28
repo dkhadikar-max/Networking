@@ -55,7 +55,7 @@ export const SAMPLE_CIRCLE_POST: CirclePost = {
   created_at: '2026-08-14T12:00:00.000Z',
   like_count: 12,
   liked_by_me: false,
-  group_id: null,
+  group_id: null, group: null, can_delete: false,
   author: {
     id: '',
     name: SAMPLE_USER.name,

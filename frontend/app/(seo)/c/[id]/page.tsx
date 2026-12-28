@@ -82,7 +82,7 @@ export default async function CirclePostPage({ params }: Props) {
                 Posted by {authorLabel} in <strong>{post.group_name}</strong> on <time dateTime={post.created_at}>{dateLabel}</time>{post.tags.length > 0 && `, about ${post.tags[0]}`}
               </p>
               <h2 className="pub-h2" style={{ marginTop: 56 }}>Continue the conversation</h2>
-              <p className="pub-text" style={{ marginBottom: 24 }}>This is a preview. Join free to read the full discussion and reply.</p>
+              <p className="pub-text" style={{ marginBottom: 24 }}>This is a preview. Join free to read the full post and get in touch with the author.</p>
               <a href={`/circles?post=${encodeURIComponent(id)}`} className="pub-btn">Open in {APP_NAME}</a>
             </div>
           </div>

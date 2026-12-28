@@ -8,6 +8,7 @@ import MatchModal from '@/components/discover/MatchModal';
 import CirclePostCard from '@/components/circles/CirclePostCard';
 import Avatar from '@/components/ui/Avatar';
 import { ToastProvider } from '@/components/ui/Toast';
+import { ProfileDrawerProvider } from '@/context/ProfileDrawerContext';
 import '../(app)/app.css';
 import type { DiscoverProfile, CirclePost, User } from '@/lib/types';
 
@@ -131,14 +132,13 @@ const SAMPLE_CIRCLE_POST: CirclePost = {
   created_at: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
   like_count: 24,
   liked_by_me: false,
-  group_id: null,
+  group_id: null, group: null, can_delete: false,
   author: {
     id: 'user-founder-1',
     name: 'Aarav Sharma',
     photos: [],
     intent: 'find-cofounder',
     trust_score: 95,
-    last_active: new Date().toISOString(),
     headline: 'Founder & CEO @ NeuroFlow',
   },
 };
@@ -223,7 +223,7 @@ export default function DesignPreviewPage() {
   }, []);
 
   return (
-    <ToastProvider>
+    <ToastProvider><ProfileDrawerProvider>
       <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans antialiased pb-24">
       {/* -- Top Header -------------------------------------------------------- */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 py-3.5 shadow-xs">
@@ -794,7 +794,7 @@ export default function DesignPreviewPage() {
 
             {/* Circle Post Card Preview */}
             <div className="max-w-2xl mx-auto bg-slate-50/80 p-4 sm:p-6 rounded-2xl border border-slate-200">
-              <CirclePostCard post={SAMPLE_CIRCLE_POST} />
+              <CirclePostCard post={SAMPLE_CIRCLE_POST} onPatch={() => {}} onRemove={async () => {}} onHide={() => {}} />
             </div>
           </section>
         )}
@@ -942,6 +942,6 @@ export default function DesignPreviewPage() {
         theirName={(currentProfile.user as { name?: string })?.name ?? 'Aarav Sharma'}
       />
     </div>
-    </ToastProvider>
+    </ProfileDrawerProvider></ToastProvider>
   );
 }
