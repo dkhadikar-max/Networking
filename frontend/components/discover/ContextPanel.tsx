@@ -27,7 +27,7 @@ export default function ContextPanel({ profile, onInspect }: Props) {
     <div className="discover-context-panel">
       {matchReasons.length > 0 && (
         <div className="ctx-panel-headline">
-          <div className="ctx-panel-headline-label">Why this person</div>
+          <div className="ctx-panel-headline-label">Why you match</div>
           {matchReasons.map((r, i) => (
             <div key={i} className="ctx-panel-reason">
               <IconConnect size={14} strokeWidth={2.5} />

@@ -300,7 +300,8 @@
 .auth-error { background: #FDECEC; color: #A32020; }
 .auth-notice { background: var(--mint); }
 .pub .auth-forgot { display: flex; align-items: center; min-height: 44px; margin: -10px 0 0 auto; width: fit-content; font-size: 15px; font-weight: 600; }
-.auth-social:not(:empty)::before { content: 'or'; display: block; margin: 20px 0; text-align: center; color: var(--ink-soft); font-size: 15px; }
+.auth-social:not(:empty) { margin-top: 20px; }
+.auth-social:not(:empty)::after { content: 'or'; display: block; margin: 20px 0; text-align: center; color: var(--ink-soft); font-size: 15px; }
 .auth-switch { margin-top: 24px; color: var(--ink-soft); }
 .auth-switch a, .auth-switch button { display: inline-block; padding: 10px 0; background: none; border: 0; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .auth-switch button:disabled { color: var(--ink-soft); text-decoration: none; cursor: not-allowed; }

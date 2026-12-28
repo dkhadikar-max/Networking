@@ -100,12 +100,12 @@ const uuidv4 = () => crypto.randomUUID();
 const SLACK_SIGNUP_WEBHOOK_URL   = process.env.SLACK_SIGNUP_WEBHOOK_URL   || null;
 const SLACK_FEEDBACK_WEBHOOK_URL = process.env.SLACK_FEEDBACK_WEBHOOK_URL || null;
 
-// Why Now (the seven-day match insight). On by default for new members; WHY_NOW_ENABLED=false switches it
-// off for everyone. Needs migrations/029_why_now.sql.
+// Why Now (the seven-day match insight). On by default for every member; WHY_NOW_ENABLED=false switches it
+// off. Needs migrations/029_why_now.sql.
 const WHY_NOW_ENABLED = whyNow.switchedOn(process.env.WHY_NOW_ENABLED);
-// Who gets it (why-now.js trialFrom): members who joined on or after WHY_NOW_JOINED_SINCE (YYYY-MM-DD, or
-// "all" for everyone; NEW_SINCE in why-now.js when not set), plus anyone named in WHY_NOW_MEMBERS (account
-// emails or ids, comma-separated). A date that can't be read lets nobody in by date.
+// Who gets it (why-now.js trialFrom): everyone, unless WHY_NOW_JOINED_SINCE is set to a date (YYYY-MM-DD).
+// Then it is members who joined on or after it, plus anyone named in WHY_NOW_MEMBERS (account emails or ids,
+// comma-separated). A date that can't be read lets nobody in by date.
 const WHY_NOW_TRIAL = whyNow.trialFrom(process.env.WHY_NOW_JOINED_SINCE, process.env.WHY_NOW_MEMBERS);
 if (WHY_NOW_ENABLED && WHY_NOW_TRIAL.badDate) console.error('[WhyNow] WHY_NOW_JOINED_SINCE is not a YYYY-MM-DD date: no member gets Why Now by join date');
 const whyNowOnFor = u => WHY_NOW_ENABLED && whyNow.inTrial(WHY_NOW_TRIAL, u);
@@ -3704,67 +3704,19 @@ function getInsight(a, b) {
 // (skills, interests, city names). Trim + lowercase both sides before
 // comparing, so "Product " and "Product" match — fixes a real pre-existing
 // bug that would silently drop shared-skill/interest matches at any
-// trailing whitespace. Used by getMatchReasons AND getIcebreakers so the
-// two systems can never disagree on whether a pair shares a tag. Empty
+// trailing whitespace. Used by getIcebreakers; the Discover card's reasons
+// (why-now.js cardReasons) compare tags the same way. Empty
 // string return also prevents two absent/nullish fields from ever matching
 // each other as "shared".
 function normalizeStr(s) {
   return typeof s === 'string' ? s.trim().toLowerCase() : '';
 }
 
-function getMatchReasons(a, b) {
-  const reasons = [];
-
-  // Same city
-  if (a.location && b.location) {
-    const aCity = normalizeStr(a.location.split(',')[0]);
-    const bCity = normalizeStr(b.location.split(',')[0]);
-    if (aCity && bCity && aCity === bCity) reasons.push(`Same city · ${a.location.split(',')[0].trim()}`);
-  }
-
-  // Both remote
-  if (a.remote && b.remote) reasons.push('Both working remotely');
-
-  // Intent — shared or theirs
-  if (b.intent) {
-    const bIntent = formatIntent(b.intent);
-    const aIntent = normalizeStr(formatIntent(a.intent));
-    if (aIntent && aIntent === bIntent.toLowerCase()) {
-      reasons.push(`Both looking for ${bIntent.toLowerCase()}`);
-    } else {
-      reasons.push(`Looking for ${bIntent.toLowerCase()}`);
-    }
-  }
-
-  // Shared skills
-  const sharedSkills = (a.skills||[]).filter(s => {
-    const na = normalizeStr(s);
-    return na && (b.skills||[]).some(x => normalizeStr(x) === na);
-  });
-  if (sharedSkills.length) reasons.push(`Shared skills · ${sharedSkills.slice(0,2).map(s => s.trim()).join(', ')}`);
-
-  // Shared interests
-  const sharedInterests = (a.interests||[]).filter(s => {
-    const na = normalizeStr(s);
-    return na && (b.interests||[]).some(x => normalizeStr(x) === na);
-  });
-  if (sharedInterests.length) reasons.push(`Both into ${sharedInterests.slice(0,2).map(s => s.trim()).join(' & ')}`);
-
-  // Exploring ↔ building overlap
-  if (exploringMatchesWorkingOn(a.currently_exploring, b.working_on)) {
-    reasons.push("Their work connects to what you're exploring");
-  }
-
-  return reasons.slice(0, 3);
-}
-
 // Shared "does this exploring-text overlap this working-on text" check, used
-// by both getMatchReasons (single direction, viewer→other) and getIcebreakers
-// (bidirectional, since either party's exploring can match the other party's
-// build). Words shorter than 4 chars are dropped as noise; the check is
-// substring inclusion (fast enough at chip-generation scale, matches the
-// pre-existing shape of the getMatchReasons detection so both systems agree
-// on when this signal fires).
+// by getIcebreakers (bidirectional, since either party's exploring can match
+// the other party's build). Words shorter than 4 chars are dropped as noise;
+// the check is substring inclusion. The Discover card (why-now.js cardReasons)
+// is stricter: whole words, and everyday words don't count.
 function exploringMatchesWorkingOn(exploringText, workingText) {
   if (typeof exploringText !== 'string' || typeof workingText !== 'string') return false;
   if (!exploringText.trim() || !workingText.trim()) return false;
@@ -3778,13 +3730,12 @@ function exploringMatchesWorkingOn(exploringText, workingText) {
 // Rule-based ice-breaker chips shown in a chat's empty state (frontend
 // consumes via `connection.icebreakers` on GET /api/connections/:connId).
 //
-// Uses the same underlying match signals as getMatchReasons (city / skills /
+// Uses the same profile fields as the Discover card's reasons (city / skills /
 // interests / intent / working_on / currently_exploring), but prioritizes
 // concrete conversational hooks over abstract match signals — a chip like
 // "You mentioned working on X — how did you get into that?" gives an obvious
 // answer path in a way that "we both matched on find-a-cofounder" doesn't.
-// This is a deliberate divergence from getMatchReasons's ranking, not
-// alignment with it — earlier code comment claiming they mirror was wrong.
+// It ranks them differently from the card on purpose.
 //
 // Pure function of its arguments: no Math.random, no Date.now, no closure
 // or global state — same (me, other) profile pair always produces the same
@@ -3865,9 +3816,8 @@ function getIcebreakers(me, other) {
 
   // 0. Mutual fit — the strongest possible personalization moment: one
   // party is building what the other is looking for. Two independent
-  // directions, each detected by the same exploringMatchesWorkingOn helper
-  // getMatchReasons uses, so the two systems can never disagree on when
-  // this signal fires. When it does fire, the chip references BOTH sides
+  // directions, each detected by exploringMatchesWorkingOn.
+  // When it does fire, the chip references BOTH sides
   // (not just the other party) — the only chip that does. Sits at priority
   // 0 above every other signal because it's both the highest-signal AND
   // the most conversationally actionable ("you need X, I do X" gives an
@@ -5345,7 +5295,7 @@ async function verifyGoogleIdToken(idToken) {
   }
 }
 
-// Creates the account for an email address that Google or LinkedIn has just confirmed. The caller has already
+// Creates the account for an email address that Google, LinkedIn or GitHub has just confirmed. The caller has already
 // checked that the person is 18+ and accepted the Terms. Returns { user }, or { error: 'RETRY' } when the
 // email was taken a moment ago, or { error: 'UNAVAILABLE' }.
 async function createVerifiedAccount({ email, rawName, refCode, tag }) {
@@ -5356,7 +5306,7 @@ async function createVerifiedAccount({ email, rawName, refCode, tag }) {
   const newUser = {
     id, email,
     // Random, never-disclosed hash (NOT NULL column). The account signs in
-    // with Google or LinkedIn; "Forgot password" can set a real password later.
+    // with that service; "Forgot password" can set a real password later.
     password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
     name: name.slice(0, 120),
     bio: '', photos: [], instagram: '', linkedin: '', website: '',
@@ -5467,7 +5417,7 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
   }
 });
 
-// ── CONNECTED ACCOUNTS: LinkedIn (also a way to sign in), GitHub and a work email ──
+// ── CONNECTED ACCOUNTS: LinkedIn and GitHub (also ways to sign in) and a work email ──
 // Protocols: linkedin-auth.js, github-auth.js. Which addresses count: work-email.js.
 // Storage: migrations/030_connected_accounts.sql.
 //
@@ -5516,31 +5466,54 @@ const linkedinLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, message: { er
 // Where a trip to connect started, and so where it ends. Never taken from the request as a path.
 const connectPage = from => (from === 'onboarding' ? '/onboarding' : '/profile');
 
-app.get('/api/auth/linkedin/config', (_req, res) => res.json({ enabled: LINKEDIN_ON }));
+// What differs between the two. `url` is where the browser goes, `identify` reads who came back.
+const TRIPS = {
+  linkedin: {
+    label: 'LinkedIn', on: LINKEDIN_ON, cookie: LINKEDIN_COOKIE, cookieOpts: LINKEDIN_COOKIE_OPTS,
+    url: ({ state }) => authorizeUrl({ clientId: LINKEDIN_CLIENT_ID, redirectUri: LINKEDIN_REDIRECT_URI, state }),
+    identify: code => fetchIdentity({ code, clientId: LINKEDIN_CLIENT_ID, clientSecret: LINKEDIN_CLIENT_SECRET, redirectUri: LINKEDIN_REDIRECT_URI }),
+  },
+  github: {
+    label: 'GitHub', on: GITHUB_ON, cookie: GITHUB_COOKIE, cookieOpts: GITHUB_COOKIE_OPTS,
+    // The email is asked for only to sign in; connecting doesn't need it.
+    url: ({ state, mode, verifier }) => githubAuthorizeUrl({ clientId: GITHUB_CLIENT_ID, redirectUri: GITHUB_REDIRECT_URI, state, verifier, withEmail: mode !== 'connect' }),
+    identify: (code, flow) => fetchGithubIdentity({ code, clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, redirectUri: GITHUB_REDIRECT_URI, verifier: flow.verifier, withEmail: flow.mode !== 'connect' }),
+    // Written so that a missing or unreadable date counts as too new.
+    tooNew: identity => !(Date.now() - identity.createdAt >= GITHUB_MIN_AGE_MS),
+  },
+};
+for (const [provider, t] of Object.entries(TRIPS)) {
+  app.get(`/api/auth/${provider}/config`, (_req, res) => res.json({ enabled: t.on }));
+}
 
-// Connecting needs a signed-in member; signing in does not.
-const authIfConnecting = (req, res, next) => (req.body?.mode === 'connect' ? auth(req, res, next) : next());
+// Connecting needs a signed-in member; signing in does not. No mode means connect, as older pages send for GitHub.
+const authIfConnecting = (req, res, next) => ((req.body?.mode ?? 'connect') === 'connect' ? auth(req, res, next) : next());
 
-app.post('/api/auth/linkedin/start', linkedinLimiter, authIfConnecting, (req, res) => {
-  if (!LINKEDIN_ON) return res.status(503).json({ error: 'LinkedIn is not available right now', code: 'LINKEDIN_OFF' });
-  const { mode, next, ref_code, age_confirmed, from } = req.body || {};
+const startTrip = provider => (req, res) => {
+  const t = TRIPS[provider];
+  if (!t.on) return res.status(503).json({ error: `${t.label} is not available right now`, code: `${provider.toUpperCase()}_OFF` });
+  const { mode = 'connect', next, ref_code, age_confirmed, from } = req.body || {};
   if (!['login', 'signup', 'connect'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
   if (mode === 'signup' && age_confirmed !== true) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
+  const verifier = provider === 'github' ? crypto.randomBytes(32).toString('base64url') : undefined;
   const { state, cookie } = createFlow(JWT_SECRET, {
-    mode,
+    mode, verifier,
     uid: mode === 'connect' ? req.user.id : undefined,
     page: mode === 'connect' ? connectPage(from) : undefined,
     age: mode === 'signup' ? true : undefined,
     next: safeNextPath(next) || undefined,
     ref: mode === 'signup' && typeof ref_code === 'string' ? ref_code.slice(0, 40) : undefined,
-  });
-  res.cookie(LINKEDIN_COOKIE, cookie, { ...LINKEDIN_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
-  res.json({ url: authorizeUrl({ clientId: LINKEDIN_CLIENT_ID, redirectUri: LINKEDIN_REDIRECT_URI, state }) });
-});
+  }, provider);
+  res.cookie(t.cookie, cookie, { ...t.cookieOpts, maxAge: FLOW_TTL_S * 1000 });
+  res.json({ url: t.url({ state, mode, verifier }) });
+};
+app.post('/api/auth/linkedin/start', linkedinLimiter, authIfConnecting, startTrip('linkedin'));
+app.post('/api/auth/github/start', linkedinLimiter, authIfConnecting, startTrip('github'));
 
 const connectionRow = (userId, provider, identity) => ({
   user_id: userId, provider, provider_user_id: identity.sub,
-  name: identity.name ?? null, email: identity.email ?? null, picture_url: identity.picture ?? null,
+  // GitHub's address is used to find or create the account and isn't kept a second time here.
+  name: identity.name ?? null, email: provider === 'github' ? null : identity.email ?? null, picture_url: identity.picture ?? null,
   connected_at: new Date().toISOString(),
 });
 
@@ -5602,27 +5575,29 @@ async function hasConnection(userId) {
 }
 
 // Finds or creates the account. Returns { user, isNew } or { code }.
-async function linkedinSignIn(flow, identity) {
-  const owner = await connectionOwner('linkedin', identity.sub);
-  if (owner.error) { console.error('[linkedin] connection lookup failed:', owner.error.message); return { code: 'unavailable' }; }
+async function outsideSignIn(provider, flow, identity) {
+  const owner = await connectionOwner(provider, identity.sub);
+  if (owner.error) { console.error(`[${provider}] connection lookup failed:`, owner.error.message); return { code: 'unavailable' }; }
+  // Someone already connected keeps getting in; the age rule is for new connections.
+  if (!owner.userId && TRIPS[provider].tooNew?.(identity)) return { code: 'too_new' };
 
   const emailOk = !!identity.email && EMAIL_REGEX.test(identity.email);
   const lookup = owner.userId ? ['id', owner.userId] : (emailOk ? ['email', identity.email] : null);
   if (!lookup) return { code: 'no_email' };
-  // Without LinkedIn's word that the email is theirs, it proves nothing: neither sign in nor create.
+  // Without the provider's word that the email is theirs, it proves nothing: neither sign in nor create.
   if (!owner.userId && !identity.emailVerified) return { code: 'email_unverified' };
 
   const { data: user, error } = await supabase.from('users').select('*').eq(...lookup).maybeSingle();
-  if (error) { console.error('[linkedin] user lookup failed:', error.message); return { code: 'unavailable' }; }
+  if (error) { console.error(`[${provider}] user lookup failed:`, error.message); return { code: 'unavailable' }; }
 
   if (!user) {
-    // An administrator account is never created or entered on the strength of LinkedIn's email alone.
+    // An administrator account is never created or entered on the strength of the provider's email alone.
     if (ADMIN_EMAILS.includes(identity.email)) return { code: 'connect_first' };
     if (flow.mode !== 'signup' || !flow.age) return { code: 'no_account' };
-    const made = await createVerifiedAccount({ email: identity.email, rawName: identity.name, refCode: flow.ref, tag: 'linkedin' });
+    const made = await createVerifiedAccount({ email: identity.email, rawName: identity.fullName || identity.name, refCode: flow.ref, tag: provider });
     if (made.error) return { code: made.error === 'RETRY' ? 'failed' : 'unavailable' };
-    // Not fatal: the account exists and is theirs; the next LinkedIn sign-in matches the email and tries again.
-    await saveConnection(made.user.id, 'linkedin', identity);
+    // Not fatal: the account exists and is theirs; the next sign-in this way matches the email and tries again.
+    await saveConnection(made.user.id, provider, identity);
     return { user: made.user, isNew: true };
   }
 
@@ -5631,49 +5606,52 @@ async function linkedinSignIn(flow, identity) {
   if (!owner.userId) {
     if (user.role === 'admin' || ADMIN_EMAILS.includes(user.email)) return { code: 'connect_first' };
     const { data: mine, error: mineErr } = await supabase.from('connected_accounts')
-      .select('provider_user_id').eq('user_id', user.id).eq('provider', 'linkedin').maybeSingle();
+      .select('provider_user_id').eq('user_id', user.id).eq('provider', provider).maybeSingle();
     if (mineErr) return { code: 'unavailable' };
     if (mine) return { code: 'other_account' };
     if (!user.email_verified) {
-      // Whoever opened this account never proved they own the email. LinkedIn just did that for this person,
+      // Whoever opened this account never proved they own the email. The provider just did that for this person,
       // so shut out any password or session set up before now. Whole seconds: a session's own issue time has
       // no finer resolution, and the one created below must stay valid.
       updates.email_verified = true;
       updates.password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
       updates.password_changed_at = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
     }
-    const code = await saveConnection(user.id, 'linkedin', identity);
+    const code = await saveConnection(user.id, provider, identity);
     if (code) return { code };
   }
   const { error: updErr } = await supabase.from('users').update(updates).eq('id', user.id);
   if (updErr) {
-    console.error('[linkedin] login update failed:', updErr.message);
+    console.error(`[${provider}] login update failed:`, updErr.message);
     if (updates.password) { await deleteConnectedAccounts(user.id); return { code: 'unavailable' }; }
   }
   authCacheInvalidate(user.id);
   if (updates.email_verified && user.referred_by) {
-    maybeGrantReferralReward(user.referred_by).catch(e => console.error('[ReferralReward] linkedin hook failed:', e.message));
+    maybeGrantReferralReward(user.referred_by).catch(e => console.error(`[ReferralReward] ${provider} hook failed:`, e.message));
   }
   return { user: { ...user, ...updates }, isNew: false };
 }
 
-app.get('/api/auth/linkedin/callback', linkedinLimiter, async (req, res) => {
+const finishTrip = provider => async (req, res) => {
+  const t = TRIPS[provider];
   res.set('Cache-Control', 'no-store');
-  const flow = readFlow(JWT_SECRET, req.cookies?.[LINKEDIN_COOKIE], req.query.state);
-  res.clearCookie(LINKEDIN_COOKIE, LINKEDIN_COOKIE_OPTS); // one use
+  const flow = readFlow(JWT_SECRET, req.cookies?.[t.cookie], req.query.state, provider);
+  res.clearCookie(t.cookie, t.cookieOpts); // one use
   // Redirects are built only from fixed paths, fixed codes and a `next` already checked by safeNextPath.
   const go = (page, params = {}) => {
     const q = new URLSearchParams(Object.entries({ ...params, next: flow?.next }).filter(([, v]) => v));
     res.redirect(303, `${LINKEDIN_SITE}${page}${q.size ? `?${q}` : ''}`);
   };
   const back = code => {
-    if (flow?.mode === 'connect') return go(flow.page, { linkedin: code });
-    if (code === 'no_account') return go('/signup', { linkedin: code });
+    if (flow?.mode === 'connect') return go(flow.page, { [provider]: code });
+    // An expired trip says nothing about where it began; someone signed in was connecting from their profile.
+    if (!flow && req.cookies?.byn_token) return go('/profile', { [provider]: code });
+    if (code === 'no_account') return go('/signup', { [provider]: code });
     // `ref`: a referred person who cancels must still be credited to their referrer if they join after all.
-    return go(flow?.mode === 'signup' ? '/signup' : '/login', { linkedin: code, ref: flow?.ref });
+    return go(flow?.mode === 'signup' ? '/signup' : '/login', { [provider]: code, ref: flow?.ref });
   };
   try {
-    if (!LINKEDIN_ON) return back('unavailable');
+    if (!t.on) return back('unavailable');
     if (!flow) return back('expired');
     if (req.query.error) return back(/cancel|denied/i.test(String(req.query.error)) ? 'cancelled' : 'failed');
     const code = req.query.code;
@@ -5681,72 +5659,32 @@ app.get('/api/auth/linkedin/callback', linkedinLimiter, async (req, res) => {
 
     let identity;
     try {
-      identity = await fetchIdentity({ code, clientId: LINKEDIN_CLIENT_ID, clientSecret: LINKEDIN_CLIENT_SECRET, redirectUri: LINKEDIN_REDIRECT_URI });
+      identity = await t.identify(code, flow);
     } catch (e) {
-      console.error('[linkedin] could not reach LinkedIn:', e.message);
+      console.error(`[${provider}] could not reach ${t.label}:`, e.message);
       return back('unavailable');
     }
     if (!identity) return back('failed');
 
     if (flow.mode === 'connect') {
       if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
-      return back((await connectAccount(flow.uid, 'linkedin', identity)) || 'connected');
+      if (t.tooNew?.(identity)) return back('too_new');
+      return back((await connectAccount(flow.uid, provider, identity)) || 'connected');
     }
 
-    const { user, code: problem } = await linkedinSignIn(flow, identity);
+    const { user, code: problem } = await outsideSignIn(provider, flow, identity);
     if (!user) return back(problem);
     const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
     res.cookie('byn_token', token, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
     if (user.onboarding_stage !== 'complete') return go('/onboarding');
     return res.redirect(303, LINKEDIN_SITE + (flow.next || '/discover'));
   } catch (e) {
-    console.error('LinkedIn callback error:', e);
+    console.error(`${t.label} callback error:`, e);
     return back('failed');
   }
-});
-
-// ── GitHub: connect only, never a way to sign in ──
-app.post('/api/auth/github/start', linkedinLimiter, auth, (req, res) => {
-  if (!GITHUB_ON) return res.status(503).json({ error: 'GitHub is not available right now', code: 'GITHUB_OFF' });
-  const { next, from } = req.body || {};
-  const verifier = crypto.randomBytes(32).toString('base64url');
-  const { state, cookie } = createFlow(JWT_SECRET, { uid: req.user.id, page: connectPage(from), next: safeNextPath(next) || undefined, verifier }, 'github');
-  res.cookie(GITHUB_COOKIE, cookie, { ...GITHUB_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
-  res.json({ url: githubAuthorizeUrl({ clientId: GITHUB_CLIENT_ID, redirectUri: GITHUB_REDIRECT_URI, state, verifier }) });
-});
-
-app.get('/api/auth/github/callback', linkedinLimiter, async (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  const flow = readFlow(JWT_SECRET, req.cookies?.[GITHUB_COOKIE], req.query.state, 'github');
-  res.clearCookie(GITHUB_COOKIE, GITHUB_COOKIE_OPTS); // one use
-  const back = code => {
-    const q = new URLSearchParams({ github: code, ...(flow?.next ? { next: flow.next } : {}) });
-    res.redirect(303, `${LINKEDIN_SITE}${flow?.page || '/profile'}?${q}`);
-  };
-  try {
-    if (!GITHUB_ON) return back('unavailable');
-    if (!flow) return back('expired');
-    if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
-    if (req.query.error) return back(req.query.error === 'access_denied' ? 'cancelled' : 'failed');
-    const code = req.query.code;
-    if (typeof code !== 'string' || !code || code.length > 4096) return back('failed');
-
-    let identity;
-    try {
-      identity = await fetchGithubIdentity({ code, clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, redirectUri: GITHUB_REDIRECT_URI, verifier: flow.verifier });
-    } catch (e) {
-      console.error('[github] could not reach GitHub:', e.message);
-      return back('unavailable');
-    }
-    if (!identity) return back('failed');
-    // Written so that a missing or unreadable date counts as too new.
-    if (!(Date.now() - identity.createdAt >= GITHUB_MIN_AGE_MS)) return back('too_new');
-    return back((await connectAccount(flow.uid, 'github', identity)) || 'connected');
-  } catch (e) {
-    console.error('GitHub callback error:', e);
-    return back('failed');
-  }
-});
+};
+app.get('/api/auth/linkedin/callback', linkedinLimiter, finishTrip('linkedin'));
+app.get('/api/auth/github/callback', linkedinLimiter, finishTrip('github'));
 
 // ── Work email: a code sent to the address and typed in here ──
 const WORK_CODE_TRIES = 5;
@@ -7753,7 +7691,7 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
       return Object.assign({}, cleanPublic(u), {
         matchScore:    Math.min(base + (isActive ? ACTIVE_BOOST : 0), 99),
         insight:       getInsight(me, u),
-        matchReasons:  getMatchReasons(me, u),
+        matchReasons:  whyNow.cardReasons(me, u),
         works:      worksMap[u.id] || [],
         distance:   dist,
       });

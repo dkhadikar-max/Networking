@@ -67,7 +67,7 @@ export default function GoogleSignInButton({
   const router = useRouter();
   const { setUser } = useAuth();
   const holder = useRef<HTMLDivElement | null>(null);
-  const [clientId, setClientId] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null | undefined>(undefined); // undefined: still asking
   const [busy, setBusy] = useState(false);
   // The GSI callback is registered once; read the latest props through refs.
   const latest = useRef({ consentGiven, refCode, next, mode, onError, onConsentMissing });
@@ -79,7 +79,7 @@ export default function GoogleSignInButton({
     let alive = true;
     apiGet<{ clientId: string | null }>('/api/auth/google/config')
       .then(r => { if (alive) setClientId(r.clientId || null); })
-      .catch(() => { /* not configured or backend down: no button */ });
+      .catch(() => { if (alive) setClientId(null); });
     return () => { alive = false; };
   }, []);
 
@@ -129,6 +129,8 @@ export default function GoogleSignInButton({
     return () => { cancelled = true; };
   }, [clientId, mode, text, router, setUser]);
 
+  // Holds the button's place, so nothing below it jumps under a finger when it appears.
+  if (clientId === undefined) return <div aria-hidden="true" style={{ height: 44 }} />;
   if (!clientId) return null;
 
   return (
