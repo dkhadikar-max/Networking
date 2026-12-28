@@ -340,6 +340,8 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
         if (/discoverGuard|activeGuard/.test(srcLines[j])) return;
         offenders.push(`${i + 1}: ${code}   (route without discoverGuard: ${srcLines[j].trim().slice(0, 80)})`); return;
       }
+      if (code === 'const me = needsMe ? fresh.data : req.userData;'                  // circles feed: the test for _cached, and the re-fetch it decides, sit above
+        && srcLines.slice(Math.max(0, i - 12), i).map(codeOf).some(l => /^const needsMe = .*req\.userData\._cached/.test(l))) return;
       if (code === ': Promise.resolve({ data: req.userData }),') return;             // the warm/cold branch right after meNeedsFetch (A17)
       if (code === 'const sender = req.userData;') {                                 // reply tracking (A17): the re-fetch sits a few statements further down
         const rest = srcLines.slice(i + 1, i + 41).filter(l => !isCommentLine(l.trim())).map(codeOf).join('\n');
