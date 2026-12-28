@@ -5,8 +5,8 @@ export const metadata: Metadata = {
   description: 'How Build Your Network collects, uses, and protects your personal data.',
 };
 
-// Set to the date the Contact Sharing release goes live (section 10 promises 14 days' notice of material changes).
-const LAST_UPDATED = 'October 14, 2026';
+// Set to the date a change goes live (section 10 promises 14 days' notice of material changes).
+const LAST_UPDATED = 'December 28, 2026';
 const CONTACT_EMAIL = 'privacy@buildyournetwork.online';
 
 export default function PrivacyPage() {
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
           <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these in <em>Edit Profile</em>.</li>
           <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your matches asked for and what you chose to share.</li>
           <li><strong>LinkedIn data:</strong> only if you continue with or connect LinkedIn: your LinkedIn account ID, name, email address and photo address. Other users see only the words &ldquo;LinkedIn connected&rdquo;.</li>
-          <li><strong>GitHub data:</strong> only if you connect GitHub: your GitHub account ID, username and photo address. We check that the account is at least 30 days old but do not keep its date. Other users see only the words &ldquo;GitHub connected&rdquo;.</li>
+          <li><strong>GitHub data:</strong> only if you continue with or connect GitHub: your GitHub account ID, username and photo address. If you sign in with GitHub, we also use your GitHub name and main email address to find or create your account. We check that the account is at least 30 days old but do not keep its date. Other users see only the words &ldquo;GitHub connected&rdquo;.</li>
           <li><strong>Work email:</strong> only if you connect one: the address, and for up to a day a scrambled copy of the code we sent to it. Other users see only the words &ldquo;Work email confirmed&rdquo;, plus the company part of the address if you choose to show it.</li>
           <li><strong>Location data:</strong> approximate GPS coordinates (rounded to ~1 km) if you enable location-based discovery. We never collect precise real-time location.</li>
           <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             {[
               ['Provide the platform and match you with other users', 'Contract (Art. 6.1.b)'],
               ['Verify your email address', 'Contract (Art. 6.1.b)'],
-              ['Sign you in with LinkedIn, if you choose to use it', 'Consent (Art. 6.1.a)'],
+              ['Sign you in with LinkedIn or GitHub, if you choose to use one', 'Consent (Art. 6.1.a)'],
               ['Check that a real person is joining, by asking new members to connect LinkedIn, GitHub or a work email, and show which one is connected', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
               ['Share your phone number or contact email with a match who asks for it, only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
               ['Send transactional emails (OTP, receipts, deletion warnings)', 'Contract (Art. 6.1.b)'],
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
           <li><strong>Cloudflare</strong> (network delivery and Cloudflare Web Analytics): cookieless, aggregated page-view and performance statistics.</li>
           <li><strong>Google Sign-In</strong> (optional): if you choose &ldquo;Sign in with Google&rdquo;, Google confirms your identity and shares your name, email address and whether that email is verified. We do not receive your Google password or access your Google account.</li>
           <li><strong>LinkedIn</strong> (optional): if you choose &ldquo;Continue with LinkedIn&rdquo; or &ldquo;Connect with LinkedIn&rdquo;, LinkedIn shares your LinkedIn account ID, name, email address, whether that email is confirmed, and photo. We do not receive your LinkedIn password, read your connections or post for you.</li>
-          <li><strong>GitHub</strong> (optional): if you connect GitHub, GitHub shares your public profile. We do not ask for your GitHub email, code or private data.</li>
+          <li><strong>GitHub</strong> (optional): if you choose &ldquo;Continue with GitHub&rdquo;, GitHub shares your public profile, your email addresses and whether they are confirmed; we use only the main one. If you only connect GitHub from your profile, it shares just your public profile. We do not ask for your code or private repositories.</li>
           <li><strong>Railway</strong> (hosting): runs the application server.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>

@@ -7,8 +7,8 @@ import { apiPost } from '@/lib/api';
 import { safeNext, withNext } from '@/lib/authRedirect';
 import { track } from '@/lib/analytics';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
-import LinkedInButton from '@/components/auth/LinkedInButton';
-import { connectMessage } from '@/lib/connect';
+import ContinueWithButton from '@/components/auth/ContinueWithButton';
+import { NAMES, signInTripMessage } from '@/lib/connect';
 
 const MAGIC_LINK_COOLDOWN_S = 60;
 
@@ -18,7 +18,7 @@ function magicLinkErrorMessage(err: unknown): string {
     case 'COOLDOWN':           return 'Please wait before requesting another link';
     case 'TOO_MANY_ATTEMPTS':  return 'Too many attempts';
     case 'IP_BLOCKED':         return err instanceof Error ? err.message : 'Too many attempts';
-    case 'EMAIL_SERVICE_DOWN': return 'Email service temporarily unavailable';
+    case 'EMAIL_SERVICE_DOWN': return 'We can’t send email right now. Please use one of the buttons above.';
     default:                   return err instanceof Error ? err.message : 'Failed to send link';
   }
 }
@@ -38,9 +38,9 @@ function SignupInner() {
   const refCode = searchParams.get('ref');
   // Arrived from "Sign in with Google" on /login with no account yet.
   const fromGoogle = searchParams.get('google') === '1';
-  // Back from LinkedIn: 'no_account' = tried to sign in without an account yet; anything else is a problem to show.
-  const linkedInCode = searchParams.get('linkedin');
-  const fromLinkedIn = linkedInCode === 'no_account';
+  // Back from LinkedIn or GitHub: 'no_account' = tried to sign in without an account yet; anything else is a
+  // problem to show.
+  const triedWith = (['linkedin', 'github'] as const).find(p => searchParams.get(p) === 'no_account');
 
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -54,11 +54,13 @@ function SignupInner() {
   // -> Magic Link Verification -> Onboarding -> Active. Magic link is the
   // ONLY registration path now — password-based signup (/api/signup) was
   // retired server-side; there is no fallback form on this page anymore.
+  // Email comes second: it depends on a message arriving.
+  const [emailOpen, setEmailOpen] = useState(false);
   const [magicName, setMagicName] = useState('');
   const [magicEmail, setMagicEmail] = useState('');
   const [magicSubmitting, setMagicSubmitting] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
-  const [magicError, setMagicError] = useState(fromLinkedIn ? '' : connectMessage('linkedin', linkedInCode));
+  const [magicError, setMagicError] = useState(triedWith ? '' : signInTripMessage(searchParams));
   const [magicCooldown, setMagicCooldown] = useState(0);
   const magicCooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -133,17 +135,42 @@ function SignupInner() {
   return (
     <>
       <h1 className="auth-title">Create your account</h1>
-      <p className="auth-intro">Free to join, with no card. We&apos;ll email you a link to get in.</p>
+      <p className="auth-intro">Free to join, with no card.</p>
 
-      {(fromGoogle || fromLinkedIn) && (
+      {(fromGoogle || triedWith) && (
         <p className="auth-notice">
-          {fromLinkedIn
-            ? 'No account yet for that LinkedIn account. Tick both boxes below, then continue with LinkedIn to create one.'
+          {triedWith
+            ? `No account yet for that ${NAMES[triedWith]} account. Tick both boxes below, then continue with ${NAMES[triedWith]} to create one.`
             : 'No account yet for that Google address. Tick both boxes below, then continue with Google to create one.'}
         </p>
       )}
 
-      <form onSubmit={handleMagicLinkSubmit} noValidate>
+      <label htmlFor="signup-age" className="auth-check">
+        <input type="checkbox" id="signup-age" checked={ageConfirmed} onChange={e => setAgeConfirmed(e.target.checked)} />
+        <span>I confirm I am at least 18 years old</span>
+      </label>
+      <label htmlFor="signup-terms" className="auth-check">
+        <input type="checkbox" id="signup-terms" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
+        <span>
+          I agree to the{' '}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Terms of Service</a>
+          {' '}and{' '}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Privacy Policy</a>
+        </span>
+      </label>
+
+      {/* First, because they work without us sending an email. Each hides itself while switched off. */}
+      <div className="auth-social">
+        <GoogleSignInButton mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} text="continue_with" />
+        <ContinueWithButton provider="linkedin" mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} />
+        <ContinueWithButton provider="github" mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} />
+      </div>
+      {magicError && <p className="auth-error" role="alert">{magicError}</p>}
+
+      {!emailOpen && (
+        <button type="button" className="auth-submit auth-quiet" onClick={() => setEmailOpen(true)}>Use email instead</button>
+      )}
+      {emailOpen && <form onSubmit={handleMagicLinkSubmit} noValidate>
         {/* Honeypot — positioned off-screen rather than display:none (some
             scrapers skip display:none fields), not tab-reachable, no label
             a screen reader would announce as a real field.
@@ -176,32 +203,10 @@ function SignupInner() {
           <input type="email" id="signup-email" value={magicEmail} onChange={e => setMagicEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
         </div>
 
-        <label htmlFor="signup-age" className="auth-check">
-          <input type="checkbox" id="signup-age" checked={ageConfirmed} onChange={e => setAgeConfirmed(e.target.checked)} />
-          <span>I confirm I am at least 18 years old</span>
-        </label>
-        <label htmlFor="signup-terms" className="auth-check">
-          <input type="checkbox" id="signup-terms" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
-          <span>
-            I agree to the{' '}
-            <a href="/terms" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Terms of Service</a>
-            {' '}and{' '}
-            <a href="/privacy" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Privacy Policy</a>
-          </span>
-        </label>
-
-        {/* Next to both ways of signing up, so it is on screen whichever one raised it. */}
-        {magicError && <p className="auth-error" role="alert">{magicError}</p>}
         <button type="submit" disabled={magicSubmitting || magicCooldown > 0} className="auth-submit">
-          {magicSubmitting ? 'Sending…' : 'Continue with email'}
+          {magicSubmitting ? 'Sending…' : 'Email me a link'}
         </button>
-      </form>
-
-      {/* Both buttons render nothing when switched off, which also hides the "or". */}
-      <div className="auth-social">
-        <LinkedInButton mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} />
-        <GoogleSignInButton mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} />
-      </div>
+      </form>}
 
       <p className="auth-switch">Already have an account? <Link href={withNext('/login', next)}>Log in</Link></p>
     </>

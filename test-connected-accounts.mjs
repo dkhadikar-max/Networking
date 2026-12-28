@@ -6,7 +6,7 @@
 //     needs the 18+ confirmation; administrators must connect from their profile first.
 //   * One LinkedIn account belongs to at most one BYN account, also when two members race for it.
 //   * Other members see only whether LinkedIn is connected. Export has the data; every deletion path removes it.
-//   * A GitHub account must be 30 days old; a work email needs the code sent to it, with few tries and few emails.
+//   * GitHub signs people in under the same rules as LinkedIn. Its account must be 30 days old when connected; a work email needs the code sent to it, with few tries and few emails.
 //   * With the rule on, nobody joins without connecting one, by any route, and joined members keep one.
 //     Members who joined before are untouched.
 //   * Switched off, or before migration 030, everything else works and accounts can still be deleted.
@@ -76,6 +76,10 @@ const linkedin = http.createServer((req, res) => {
       if (!who || b.get('client_secret') !== 'gh-secret' || b.get('redirect_uri') !== `${SITE}/api/auth/github/callback` || challenge !== who.challenge) return send(200, { error: 'bad_verification_code' });
       return send(200, { access_token: Buffer.from(JSON.stringify(who)).toString('base64url') });
     }
+    if (req.url === '/gh/emails') {
+      const who = JSON.parse(Buffer.from(req.headers.authorization.slice(7), 'base64url'));
+      return who.emails ? send(200, who.emails) : send(404, {});
+    }
     if (req.url === '/keys') return send(200, { keys: [{ ...key.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' }] });
     if (req.url === '/token') {
       const b = new URLSearchParams(raw), code = b.get('code'), who = codes.get(code); codes.delete(code); usedCodes.push(code);
@@ -98,7 +102,7 @@ async function startServer(translatorPort, linkedinPort, extraEnv) {
 Module._load = function (request) {
   if (request === 'resend') return { Resend: class { constructor() { this.emails = { send: async m => { require('fs').appendFileSync(${JSON.stringify(path.join(cwd, 'mail'))}, JSON.stringify(m) + '\\n'); return process.env.MAIL_FAILS && /broken/.test(m.to) ? { data: null, error: { message: 'suppressed' } } : { data: { id: 'stub' }, error: null }; } }; } } };
   return orig.apply(this, arguments); };
-const real = globalThis.fetch, to = { 'https://www.linkedin.com/oauth/v2/accessToken': '/token', 'https://api.linkedin.com/v2/userinfo': '/me', 'https://www.linkedin.com/oauth/openid/jwks': '/keys', 'https://github.com/login/oauth/access_token': '/gh/token', 'https://api.github.com/user': '/me' };
+const real = globalThis.fetch, to = { 'https://www.linkedin.com/oauth/v2/accessToken': '/token', 'https://api.linkedin.com/v2/userinfo': '/me', 'https://www.linkedin.com/oauth/openid/jwks': '/keys', 'https://github.com/login/oauth/access_token': '/gh/token', 'https://api.github.com/user': '/me', 'https://api.github.com/user/emails': '/gh/emails' };
 globalThis.fetch = (u, o) => { const s = String(u && u.url || u); if (to[s]) return real('http://127.0.0.1:${linkedinPort}' + to[s], o);
   if (new URL(s).hostname !== '127.0.0.1') throw new Error('test netguard: blocked ' + s); return real(u, o); };`);
   const port = await freePort();
@@ -297,6 +301,40 @@ async function main() {
     check('a member from before the rule can disconnect everything', (await rule.call('DELETE', '/api/connected-accounts/github', g1jar)).status === 200 && !(await connOf(g1, 'github')));
 
     console.log('\n--- work email ---');
+    console.log('\n--- signing in with GitHub ---');
+    const inbox = (email, verified = true) => ({ emails: [{ email: 'spare@example.test', primary: false, verified: true }, { email, primary: true, verified }] });
+    check('its button shows', (await rule.call('GET', '/api/auth/github/config')).body?.enabled === true && (await on.call('GET', '/api/auth/github/config')).body?.enabled === false);
+    r = await rule.call('POST', '/api/auth/github/start', {}, { mode: 'login' });
+    check('asks for the email and nothing more, without a session', new URL(r.body.url).searchParams.get('scope') === 'user:email', r.body);
+    check('signing up needs the 18+ confirmation', (await rule.call('POST', '/api/auth/github/start', {}, { mode: 'signup' })).body?.code === 'AGE_REQUIRED');
+    r = await rule.github(jar = {}, dev(701, 400, inbox('gia@example.test')), { mode: 'login' });
+    check('without an account it goes to signup and creates nothing', sentTo(r, '/signup?github=no_account') && !jar.byn_token && !(await byEmail('gia@example.test')), r);
+    r = await rule.github(jar = {}, dev(701, 400, { name: 'Gia Sen', ...inbox('Gia@Example.test') }), { mode: 'signup', age_confirmed: true, next: '/circles' });
+    const gia = await byEmail('gia@example.test');
+    check('signing up creates a confirmed account under the main address and their real name', sentTo(r, '/onboarding?next=%2Fcircles') && !!jar.byn_token && gia?.email_verified && gia.name === 'Gia Sen' && gia.role === 'user', r);
+    const giaLink = await connOf(gia?.id, 'github');
+    check('it is connected, without a second copy of the email', giaLink?.provider_user_id === '701' && giaLink.email === null, giaLink);
+    await q('UPDATE users SET email=\'gia2@example.test\', onboarding_stage=\'complete\' WHERE id=$1', [gia.id]);
+    r = await rule.github(jar = {}, dev(701, 400), { mode: 'login' });
+    check('signing in again finds them by GitHub ID, even without an email', sentTo(r, '/discover') && jwt.decode(jar.byn_token)?.id === gia.id, r);
+    const hari = await mk('Hari');
+    for (const [label, extra, want] of [['unconfirmed', inbox('hari@example.test', false), 'email_unverified'], ['withheld', {}, 'no_email']]) {
+      r = await rule.github(jar = {}, dev(702, 400, extra), { mode: 'login' });
+      check(`an ${label} email doesn't sign in`, sentTo(r, `/login?github=${want}`) && !jar.byn_token && !(await connOf(hari, 'github')), r);
+    }
+    r = await rule.github(jar = {}, dev(703, 29, inbox('hari@example.test')), { mode: 'login' });
+    check('nor does an account under 30 days old', sentTo(r, '/login?github=too_new') && !jar.byn_token, r);
+    r = await rule.github(jar = {}, dev(704, 400, inbox('hari@example.test')), { mode: 'login' });
+    check('a confirmed one signs in and connects', sentTo(r, '/discover') && jwt.decode(jar.byn_token)?.id === hari && (await connOf(hari, 'github'))?.provider_user_id === '704', r);
+    r = await rule.github(jar = {}, dev(705, 400, inbox('hari@example.test')), { mode: 'login' });
+    check('a second GitHub account with the same email can\'t enter', sentTo(r, '/login?github=other_account') && !jar.byn_token, r);
+    const chief = await mk('Chief', { role: 'admin' });
+    r = await rule.github(jar = {}, dev(706, 400, inbox('chief@example.test')), { mode: 'login' });
+    check('an administrator can\'t be entered by email match', sentTo(r, '/login?github=connect_first') && !jar.byn_token && !(await connOf(chief, 'github')), r);
+    const barred = await mk('Barred', { banned: true });
+    r = await rule.github(jar = {}, dev(707, 400, inbox('barred@example.test')), { mode: 'login' });
+    check('a restricted account can\'t sign in', sentTo(r, '/login?github=account') && !jar.byn_token && !(await connOf(barred, 'github')), r);
+
     const w1 = await mk('Work One'), w1jar = signedIn(w1), w2 = await mk('Work Two'), w2jar = signedIn(w2);
     const begin = (jar2, email) => rule.call('POST', '/api/work-email/start', jar2, { email });
     const confirm = (jar2, c) => rule.call('POST', '/api/work-email/confirm', jar2, { code: c });
