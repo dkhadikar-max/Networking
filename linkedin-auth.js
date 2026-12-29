@@ -13,7 +13,8 @@ const AUTHORIZE_URL = 'https://www.linkedin.com/oauth/v2/authorization';
 const TOKEN_URL     = 'https://www.linkedin.com/oauth/v2/accessToken';
 const USERINFO_URL  = 'https://api.linkedin.com/v2/userinfo';
 const JWKS_URL      = 'https://www.linkedin.com/oauth/openid/jwks';
-const ISSUER        = 'https://www.linkedin.com';
+// LinkedIn's discovery document names the second one (seen 2026-12-29); tokens used to carry the first.
+const ISSUERS       = ['https://www.linkedin.com', 'https://www.linkedin.com/oauth'];
 const TIMEOUT_MS    = 10_000;
 
 // The member can come back to a stale tab; LinkedIn's own codes expire on their side as well.
@@ -66,7 +67,8 @@ async function verifyIdToken(idToken, clientId) {
   if (decoded?.header?.alg !== 'RS256' || !decoded.header.kid) return null;
   const key = await signingKey(decoded.header.kid);
   if (!key) return null;
-  try { return jwt.verify(idToken, key, { algorithms: ['RS256'], audience: clientId, issuer: ISSUER }); } catch { return null; }
+  try { return jwt.verify(idToken, key, { algorithms: ['RS256'], audience: clientId, issuer: ISSUERS }); }
+  catch (e) { console.warn(`[linkedin] ID token refused: ${e.message}`); return null; } // the reason only, never the token
 }
 
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);

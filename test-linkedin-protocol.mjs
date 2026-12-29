@@ -56,6 +56,8 @@ let r = await run();
 check('returns only ID, name, lowercased email, whether confirmed, and photo', JSON.stringify(r) === JSON.stringify({ sub: 'li-1', name: 'Maya Rao', email: 'maya@example.test', emailVerified: true, picture: 'https://media.licdn.com/p.jpg' }), r);
 const body = calls[0].opts.body;
 check('the secret goes in the request body, never in an address', body.get('client_secret') === CLIENT.clientSecret && !calls.some(c => c.url.includes(CLIENT.clientSecret)));
+r = await run({ idToken: idToken({ iss: 'https://www.linkedin.com/oauth' }) });
+check('the issuer named in LinkedIn’s discovery document is accepted', r?.sub === 'li-1', r);
 r = await run({ info: { sub: 'li-1', given_name: 'Maya', family_name: 'Rao' } });
 check('no email from LinkedIn: null and unconfirmed; name from its parts', r.email === null && r.emailVerified === false && r.name === 'Maya Rao', r);
 for (const v of [undefined, false, 'false', 1, null]) {
@@ -74,6 +76,8 @@ await refused('signed with an unpublished key', { idToken: idToken({}, { key: ot
 await refused('unknown key id', { idToken: idToken({}, { kid: 'k2' }) });
 await refused('another app’s token', { idToken: idToken({ aud: 'someone-else' }) });
 await refused('another issuer', { idToken: idToken({ iss: 'https://evil.test' }) });
+await refused('an issuer that only starts like LinkedIn', { idToken: idToken({ iss: 'https://www.linkedin.com/oauth/x' }) });
+await refused('LinkedIn with no https', { idToken: idToken({ iss: 'http://www.linkedin.com/oauth' }) });
 await refused('expired', { idToken: idToken({ iat: now - 7200, exp: now - 3600 }) });
 await refused('HS256 (algorithm confusion)', { idToken: idToken({}, { key: 'shared', alg: 'HS256' }) });
 await refused('details about a different person than the token', { info: { sub: 'li-2', email: 'x@y.test', email_verified: true } });
