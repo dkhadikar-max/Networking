@@ -48,7 +48,7 @@ CREATE TABLE users (
   currently_exploring text DEFAULT '', working_on text DEFAULT '', interested_in text DEFAULT '', intent text, role text DEFAULT 'user',
   premium boolean DEFAULT false, premium_expires_at timestamptz, trust_score int DEFAULT 10, profile_score int DEFAULT 30,
   is_profile_complete boolean DEFAULT false, verification jsonb DEFAULT '{"status":"none","confidence":0}', banned boolean DEFAULT false, deleted_at timestamptz, deletion_scheduled_at timestamptz,
-  email_verified boolean DEFAULT true, onboarding_stage text DEFAULT 'complete', password_set boolean DEFAULT true, password_changed_at timestamptz, push_token text,
+  email_verified boolean DEFAULT true, onboarding_stage text DEFAULT 'complete', onboarding_completed_at timestamptz, password_set boolean DEFAULT true, password_changed_at timestamptz, push_token text,
   last_active timestamptz DEFAULT now(), created_at timestamptz DEFAULT now());
 CREATE TABLE swipes (id text PRIMARY KEY DEFAULT gen_random_uuid()::text, from_user text NOT NULL, to_user text NOT NULL, direction text NOT NULL, created_at timestamptz DEFAULT now(), UNIQUE (from_user, to_user));
 CREATE TABLE connections (id text PRIMARY KEY, user1 text NOT NULL, user2 text NOT NULL, created_at timestamptz DEFAULT now(), expires_at timestamptz, first_response_deadline timestamptz,
@@ -212,6 +212,11 @@ async function main() {
     await q(migration); await q(migration); // and it is safe to re-run
     const birthday = fs.readFileSync(path.join(here, 'migrations', '031_birthday_gender.sql'), 'utf8');
     await q(birthday); await q(birthday);
+    await q(`INSERT INTO users (id,email,name,company_name) VALUES ('00000000-0000-4000-8000-000000000032','before032@example.test','Before','Quiet Ltd')`);
+    const companyPublic = fs.readFileSync(path.join(here, 'migrations', '032_company_public.sql'), 'utf8');
+    await q(companyPublic); await q(companyPublic);
+    const typedBefore = await one(`SELECT company_name, company_public FROM users WHERE id='00000000-0000-4000-8000-000000000032'`);
+    await q(`DELETE FROM users WHERE id='00000000-0000-4000-8000-000000000032'`);
     const T = makeTranslator(pool), T0 = makeTranslator(before); translators.push(T.server, T0.server);
     for (const t of translators) await new Promise(r => t.listen(0, '127.0.0.1', r));
     const [on, off, trial] = await Promise.all([
@@ -381,6 +386,41 @@ async function main() {
     check('another member never gets them', r.status === 200 && !('birth_date' in r.body) && !('gender' in r.body) && !JSON.stringify(r.body).includes('1990-05-17'), Object.keys(r.body || {}));
     r = await on.call('GET', '/api/me/export', arjun);
     check('they are in the member\'s own export', String(r.body?.profile?.birth_date).startsWith('1990-05-17') && r.body.profile.gender === 'nonbinary', r.body?.profile);
+
+    console.log('\n--- role and company on the profile (migration 032) ---');
+    check('a company typed before is kept, and not made public', typedBefore.company_name === 'Quiet Ltd' && typedBefore.company_public === false, typedBefore);
+    const worker = await mk('Worker', { company_name: 'Quiet Ltd', onboarding_stage: 'complete', email_verified: true, trust_score: 40 });
+    const seen = async () => (await on.call('GET', `/api/profiles/${worker}`, maya)).body;
+    const card = async () => (await on.call('GET', '/api/discover', maya)).body?.profiles?.find(p => p.id === worker);
+    const stored = () => one('SELECT profession, company_name, company_public FROM users WHERE id=$1', [worker]);
+    check('others never get it, nor the setting', !JSON.stringify(await seen()).includes('Quiet') && !('company_public' in await seen()));
+    check('Discover shows the person without it', !!(await card()) && !JSON.stringify(await card()).includes('Quiet'), await card());
+    await on.call('PUT', '/api/me', worker, { bio: 'Another complete biography' });
+    check('saving something else does not show it', (await stored()).company_public === false);
+    for (const [body, why] of [[{ company_public: 'true' }, 'a setting that is not true or false'], [{ company_name: 'x'.repeat(81) }, 'a company over 80 characters'], [{ company_name: 5 }, 'a company that is not text']]) {
+      r = await on.call('PUT', '/api/me', worker, { ...body, profession: 'must not be saved' });
+      check(`${why} -> 400, nothing saved`, r.status === 400 && (await stored()).profession !== 'must not be saved', r);
+    }
+    r = await on.call('PUT', '/api/me', worker, { profession: 'Founder', company_name: '  Loud Ltd ', company_public: true });
+    check('saved, and the member sees their own setting', r.status === 200 && r.body.company_name === 'Loud Ltd' && r.body.company_public === true, r.body?.error);
+    check('now others see both on the profile', (await seen()).company_name === 'Loud Ltd' && (await seen()).profession === 'Founder');
+    check('...and on the Discover card', (await card())?.company_name === 'Loud Ltd' && (await card())?.profession === 'Founder' && !('company_public' in await card()), await card());
+    await on.call('PUT', '/api/me', worker, { company_public: false });
+    check('turned off: gone again, still stored', !('company_name' in await seen()) && (await stored()).company_name === 'Loud Ltd');
+    await on.call('PUT', '/api/me', worker, { company_public: true });
+    await on.call('PUT', '/api/me', worker, { company_name: '' });
+    await on.call('PUT', '/api/me', worker, { company_name: 'Next Ltd' });
+    check('after clearing it, the next company is not shown by itself', (await stored()).company_name === 'Next Ltd' && !('company_name' in await seen()), await stored());
+    r = await on.call('GET', '/api/me/export', worker);
+    check('the setting is in the member\'s export', r.body?.profile?.company_public === false, r.body?.profile);
+    r = await trial.call('PUT', '/api/me', worker, { company_name: 'Any Member Ltd' });
+    check('works for a member without the Why Now part', r.status === 200 && (await stored()).company_name === 'Any Member Ltd', r);
+    await q(`UPDATE users SET onboarding_stage='profile', company_name=NULL, company_public=false, profession=NULL WHERE id=$1`, [worker]);
+    r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'x'.repeat(81) });
+    check('joining with a company over 80 characters -> 400', r.status === 400 && (await stored()).profession === null, r);
+    r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'Join Ltd' });
+    check('role and company given while joining are shown', r.status === 200 && (await seen()).company_name === 'Join Ltd' && (await seen()).profession === 'Designer', r);
+    await q('UPDATE users SET deleted_at=now() WHERE id=$1', [worker]);
 
     console.log('\n--- export and deletion ---');
     r = await on.call('GET', '/api/me/export', arjun);

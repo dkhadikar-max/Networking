@@ -29,7 +29,7 @@ type Step = 'intent' | 'proof' | 'profile' | 'done';
 type StageReply = { stage: ServerStage; proof_required?: boolean; proof_missing?: boolean };
 
 type DiscoverProfile = {
-  id: string; name: string; headline: string | null; profession: string | null;
+  id: string; name: string; headline: string | null; profession: string | null; company_name?: string | null;
   location: string | null; photos: string[]; interests: string[]; intent: string | null; matchReasons?: string[];
 };
 
@@ -113,7 +113,7 @@ export default function OnboardingPage() {
     try {
       await apiPost('/api/onboarding/profile', data);
       const given = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
-      setUser({ ...user!, ...given, onboarding_stage: 'complete' });
+      setUser({ ...user!, ...given, ...(data.company_name && { company_public: true }), onboarding_stage: 'complete' });
       // "You're in" shows now. The matches and the saved profile arrive behind it.
       apiGet<{ profiles?: DiscoverProfile[] }>('/api/discover?limit=3')
         .then(r => setSuggestions((r.profiles ?? []).slice(0, 3)), () => setSuggestions([]));
@@ -192,6 +192,8 @@ export default function OnboardingPage() {
                     existingPhoto={user.photos?.[0] ?? null}
                     initialLocation={user.location ?? ''}
                     initialInterests={user.interests ?? []}
+                    initialRole={user.profession}
+                    initialCompany={user.company_name}
                     initialWorkingOn={user.working_on}
                     initialHelp={user.can_help}
                   />

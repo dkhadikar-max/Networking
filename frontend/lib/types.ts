@@ -54,7 +54,9 @@ export type User = {
   why_now_enabled?: boolean;
   right_now?: string | null;
   can_help?: { modes: HelpMode[]; topic: string } | null;
+  // On other members only when they chose to show it (company_public, sent only on the member's own row).
   company_name?: string | null;
+  company_public?: boolean;
   company_website?: string | null;
   careers_url?: string | null;
   company_update?: { text: string; source_url: string; date: string } | null;

@@ -1,6 +1,7 @@
 'use client';
 
 import { User } from '@/lib/types';
+import { workLine } from '@/lib/workLine';
 import {
   IconVerified,
   IconLocation,
@@ -20,7 +21,7 @@ export default function ProfileQuickPeek({ user, onViewFull }: Props) {
   // as a fake person. Missing fields hide their row instead (see 2026-08-29
   // Profile↔Discovery IA audit).
   const name = user.name || 'Someone';
-  const headline = user.headline;
+  const work = workLine(user);
   const location = user.location;
   const working_on = user.working_on;
   const currently_exploring = user.currently_exploring;
@@ -42,7 +43,7 @@ export default function ProfileQuickPeek({ user, onViewFull }: Props) {
               <IconVerified size={18} className="text-[#157A6E] shrink-0" />
             )}
           </h2>
-          {headline && <p className="text-sm font-medium text-slate-600 mt-0.5">{headline}</p>}
+          {work && <p className="text-sm font-medium text-slate-600 mt-0.5">{work}</p>}
           {location && (
             <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 font-medium">
               <IconLocation size={14} className="text-slate-400 shrink-0" />

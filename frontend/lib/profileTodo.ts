@@ -1,12 +1,13 @@
 import type { User } from '@/lib/types';
 
-// What a member hasn't told us yet, for the "finish your profile" reminders. The first three are what a match
-// insight is written from (server: why-now.js), so without them people only see "you're both here to network".
-export type TodoKey = 'seeking' | 'working' | 'help' | 'interests' | 'city' | 'bio';
+// What a member hasn't told us yet, for the "finish your profile" reminders. Seeking, working and help are what a
+// match insight is written from (server: why-now.js), so without them people only see "you're both here to network".
+export type TodoKey = 'work' | 'seeking' | 'working' | 'help' | 'interests' | 'city' | 'bio';
 
 export function missingAnswers(u: User): TodoKey[] {
   const blank = (v?: string | null) => !v?.trim();
   const out: TodoKey[] = [];
+  if (blank(u.profession) && blank(u.headline)) out.push('work'); // a headline already says what they do
   if (blank(u.currently_exploring)) out.push('seeking');
   if (blank(u.working_on)) out.push('working');
   if (u.why_now_enabled && !u.can_help) out.push('help');

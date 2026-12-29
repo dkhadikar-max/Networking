@@ -15,7 +15,7 @@ const KINDS: { id: Provider; name: string; icon: ReactNode; pitch: string }[] = 
 
 // Self-only section of ProfileView: connect or disconnect LinkedIn, GitHub and a work email. Other members see
 // only what is connected, never the names and addresses shown here.
-export default function ConnectedAccounts() {
+export default function ConnectedAccounts({ company }: { company?: string | null }) {
   const toast = useToast();
   const [status, setStatus] = useState<ConnectedStatus | null>(null);
   const [busy, setBusy] = useState<Provider | null>(null);
@@ -74,7 +74,8 @@ export default function ConnectedAccounts() {
         {shown.map(({ id, name, icon, pitch }) => {
           const a = accounts[id];
           const domain = id === 'work_email' ? a.email?.split('@').pop() : null;
-          const detail = a.connected ? [a.name, a.email].filter(Boolean).join(' · ') || 'Connected' : pitch;
+          const detail = a.connected ? [a.name, a.email].filter(Boolean).join(' · ') || 'Connected'
+            : id === 'work_email' && company ? `Back up that you work at ${company}. We send a code to your address there.` : pitch;
           return (
             <li key={id} className="py-3">
               <div className="flex items-center gap-3">
@@ -106,7 +107,7 @@ export default function ConnectedAccounts() {
               {id === 'work_email' && a.connected && domain && (
                 <label className="flex items-center gap-2 mt-2 text-[13px] text-slate-600 cursor-pointer">
                   <input type="checkbox" checked={!!a.show_domain} disabled={!!busy} onChange={e => showDomain(e.target.checked)} className="w-4 h-4 accent-[#157A6E]" />
-                  Show {domain} on my profile
+                  Show {domain} on my profile{company && !a.show_domain ? `, to back up that you work at ${company}` : ''}
                 </label>
               )}
               {id === 'work_email' && !a.connected && emailOpen && (

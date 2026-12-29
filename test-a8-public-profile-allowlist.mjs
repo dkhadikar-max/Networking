@@ -56,7 +56,7 @@ const USER_COLS = {
   location: 'text', lat: 'numeric', lng: 'numeric', remote: 'boolean DEFAULT false',
   skills: "jsonb DEFAULT '[]'", interests: "jsonb DEFAULT '[]'",
   currently_exploring: 'text', working_on: 'text', interested_in: 'text', intent: 'text',
-  profession: 'text', industry: 'text', experience_level: 'text',
+  profession: 'text', company_name: 'text', company_public: 'boolean DEFAULT false', industry: 'text', experience_level: 'text',
   role: "text DEFAULT 'user'", premium: 'boolean DEFAULT false', premium_expires_at: 'timestamptz', premium_plan: 'text', premium_since: 'timestamptz', is_premium: 'boolean DEFAULT false',
   trust_score: 'int DEFAULT 10', profile_score: 'int DEFAULT 30', is_profile_complete: 'boolean DEFAULT false',
   verification: `jsonb DEFAULT '{"status":"none","confidence":0}'`, banned: 'boolean DEFAULT false', deleted_at: 'timestamptz', deletion_scheduled_at: 'timestamptz',
@@ -198,6 +198,7 @@ async function main() {
     id, name, bio: `Bio of ${name}, long enough`, headline: `Headline ${id}`, photos: [`https://img.test/${id}-1.jpg`, `https://img.test/${id}-2.jpg`],
     location: 'Mumbai', remote: true, intent: 'collaborate', interests: ['ai', 'design', 'music'], skills: ['react', 'node'],
     currently_exploring: `exploring-${id}`, working_on: `working-${id}`, interested_in: `interested-${id}`,
+    company_name: `Secret Company ${id}`, // typed, but not chosen to be shown
     profession: `Engineer-${id}`, industry: `Fintech-${id}`, experience_level: 'senior',
     instagram: `https://instagram.test/${id}`, linkedin: `https://linkedin.test/${id}`, website: `https://site.test/${id}`, github: `https://github.test/${id}`, twitter: `https://twitter.test/${id}`, portfolio: `https://portfolio.test/${id}`,
     verification: { status: 'verified', confidence: 90 }, trust_score: 55, profile_score: 90, is_profile_complete: true, last_active: NOW, created_at: '2026-01-15T00:00:00.000Z',
@@ -258,7 +259,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
       // discover and the chat list load a NARROWER column list than the other four endpoints (their own
       // select: DISCOVER_FIELDS / CONNECTION_USER_FIELDS), so these are legitimately absent there.
       const missing = ALLOWED.filter(k => !['is_recently_active', 'is_online'].includes(k) && !(k in o0));
-      const expectedMissing = ep.name === 'GET /api/connections' ? ['bio', 'remote', 'interested_in', 'profession', 'industry', 'experience_level', 'github', 'twitter', 'portfolio'] : ep.name === 'GET /api/discover' ? ['headline', 'profession', 'industry', 'experience_level', 'github', 'twitter', 'portfolio'] : [];
+      const expectedMissing = ep.name === 'GET /api/connections' ? ['bio', 'remote', 'interested_in', 'profession', 'industry', 'experience_level', 'github', 'twitter', 'portfolio'] : ep.name === 'GET /api/discover' ? ['industry', 'experience_level', 'github', 'twitter', 'portfolio'] : [];
       const trulyMissing = missing.filter(k => !expectedMissing.includes(k));
       check('the public profile content the clients render is STILL there', trulyMissing.length === 0, `missing: ${trulyMissing.join(', ')}`);
       check('...with the right values (name / bio / headline / links / photos / verification / scores)', o0.name && (o0.name.startsWith('Pat ')) && o0.id && JSON.stringify(o0.photos) === JSON.stringify([`https://img.test/${o0.id}-1.jpg`, `https://img.test/${o0.id}-2.jpg`]) && o0.trust_score === 55 && o0.profile_score === 90 && o0.verification?.status === 'verified' && o0.linkedin === `https://linkedin.test/${o0.id}`, JSON.stringify(o0).slice(0, 220));

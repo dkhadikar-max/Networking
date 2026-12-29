@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { workLine } from '@/lib/workLine';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,6 +33,8 @@ export type DrawerProfile = {
   name?: string;
   photos?: string[];
   headline?: string;
+  profession?: string;
+  company_name?: string | null;
   bio?: string;
   location?: string;
   intent?: string;
@@ -78,6 +81,7 @@ export default function ProfileDrawer({ profile, onClose, onConnect, onSkip }: P
   }, [profile, onClose]);
 
   const raw = profile?.user ?? profile;
+  const work = raw ? workLine(raw) : null;
   const connected = !!profile?.connection;
   const score = profile?.match_score ?? profile?.matchScore;
   const trustScore = profile?.trust_score ?? (profile?.user as DrawerProfile | undefined)?.trust_score;
@@ -172,9 +176,9 @@ export default function ProfileDrawer({ profile, onClose, onConnect, onSkip }: P
               )}
             </div>
 
-            {(raw?.headline || raw?.location) && (
+            {(work || raw?.location) && (
               <div className="text-sm sm:text-[15px] text-slate-600 font-medium leading-relaxed flex flex-col gap-0.5">
-                {raw?.headline && <span className="text-slate-700">{raw.headline}</span>}
+                {work && <span className="text-slate-700">{work}</span>}
                 {raw?.location && (
                   <span className="inline-flex items-center gap-1 text-slate-500 text-xs sm:text-sm">
                     <IconLocation size={13} className="text-[#157A6E]" />

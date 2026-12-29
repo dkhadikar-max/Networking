@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { workLine } from '@/lib/workLine';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { goToUpgrade } from '@/lib/upgrade';
@@ -71,7 +72,8 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
   // silently render as a fake person (see 2026-08-29 IA audit). Missing
   // fields hide their section instead of showing invented content.
   const name = user.name || 'Unknown';
-  const headline = user.headline;
+  const work = workLine(user);
+  const headline = user.headline?.trim() === work ? null : user.headline;
   const photos = user.photos && user.photos.length > 0 ? user.photos : [];
 
   const location = user.location;
@@ -182,8 +184,11 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
                 <span>{name}</span>
                 {verified && <IconVerified size={20} className="shrink-0" />}
               </h1>
+              {work && (
+                <p className="text-[15px] font-semibold text-white/95 mt-1" style={{ lineHeight: 1.35 }}>{work}</p>
+              )}
               {headline && (
-                <p className="text-[15px] font-semibold text-white/95 mt-1" style={{ lineHeight: 1.35 }}>{headline}</p>
+                <p className="text-[13px] text-white/90 mt-1 font-medium" style={{ lineHeight: 1.35 }}>{headline}</p>
               )}
               {location && (
                 <p className="text-[13px] text-white/85 flex items-center gap-1.5 mt-1 font-medium">
@@ -356,7 +361,7 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
         )}
 
         {/* -- CONNECTED ACCOUNTS — self only (see ConnectedAccounts). -- */}
-        {isSelf && <div id="connected-accounts" style={{ scrollMarginTop: 64 }}><ConnectedAccounts /></div>}
+        {isSelf && <div id="connected-accounts" style={{ scrollMarginTop: 64 }}><ConnectedAccounts company={user.company_name} /></div>}
 
         {/* -- CONTACT SHARING — self only (see ContactSharingSettings). -- */}
         {isSelf && <ContactSharingSettings />}
