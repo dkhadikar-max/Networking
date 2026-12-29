@@ -37,7 +37,10 @@ function LoginInner() {
       if (user.onboarding_stage !== 'complete') { router.replace(withNext('/onboarding', next)); return; }
       router.replace(safeNext(next));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      // Someone who joined with a button never chose a password. Said to everyone, so it gives nothing away.
+      setError((err as { status?: number })?.status === 401
+        ? 'Wrong email or password. If you joined with Google or LinkedIn, use that button above instead.'
+        : err instanceof Error ? err.message : 'Login failed');
     } finally { setLoading(false); }
   }
 

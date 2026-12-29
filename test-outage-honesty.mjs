@@ -130,6 +130,11 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     r = await call('GET', '/api/health/deep');
     check('/api/health/deep reports the email outage (503, email:failing)', r.status === 503 && r.body?.db === 'ok' && r.body?.email === 'failing', JSON.stringify(r));
 
+    const forgot = email => call('POST', '/api/auth/forgot-password', { email });
+    const [known, unknown] = [await forgot('new-emaildown@example.test'), await forgot('nobody@example.test')];
+    check('forgot-password says email is down instead of "check your email"', known.status === 503 && known.body?.code === 'EMAIL_SERVICE_DOWN', JSON.stringify(known));
+    check('...with the same answer for an address that has no account', known.status === unknown.status && JSON.stringify(known.body) === JSON.stringify(unknown.body), JSON.stringify(unknown));
+
     console.log('\n--- everything UP ---');
     fs.rmSync(flag);
     r = await signup('new-emaildown@example.test');
@@ -138,6 +143,8 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     check('a sign-in email was actually handed to the provider on retry', sentAfter.length > sentBefore.length && /Sign in/.test(sentAfter.slice(sentBefore.length)), sentAfter);
     r = await call('GET', '/api/health/deep');
     check('/api/health/deep is green once db and email work', r.status === 200 && r.body?.ok === true && r.body?.email === 'ok', JSON.stringify(r));
+    r = await forgot('nobody@example.test');
+    check('forgot-password answers normally once email works again', r.status === 200 && r.body?.ok === true, JSON.stringify(r));
     r = await call('POST', '/api/login', { email: 'nobody@example.test', password: 'whatever-123' });
     check('login with an unknown email is still a plain 401 when the db is healthy', r.status === 401, JSON.stringify(r));
     r = await call('POST', '/api/auth/magic-link/request', { name: 'X', email: 'underage@example.test' });
