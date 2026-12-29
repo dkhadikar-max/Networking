@@ -149,18 +149,25 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
   }
 
   async function detectGps() {
-    if (!navigator.geolocation) { toast('Geolocation not supported', 'error'); return; }
+    if (!navigator.geolocation) { toast('This browser can’t detect your location', 'error'); return; }
     setDetectingGps(true);
     navigator.geolocation.getCurrentPosition(
       async pos => {
         try {
-          await apiPut('/api/me', { lat: pos.coords.latitude, lng: pos.coords.longitude });
-          toast('Location detected', 'success');
+          // About 1 km, as the privacy policy says. The server rounds the same way.
+          const round = (n: number) => Math.round(n * 100) / 100;
+          await apiPut('/api/me', { lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) });
+          toast(form.location.trim() ? 'Location saved' : 'Location saved. Add your city so people can see it.', 'success');
         } catch { toast('Could not save location', 'error'); }
         finally { setDetectingGps(false); }
       },
-      () => { toast('Location permission denied', 'error'); setDetectingGps(false); },
-      { timeout: 8000 },
+      err => {
+        toast(err.code === err.PERMISSION_DENIED
+          ? 'Location is blocked. Allow it for this site in your browser settings, then try again.'
+          : 'Couldn’t find your location. Check that location is on, then try again.', 'error');
+        setDetectingGps(false);
+      },
+      { timeout: 15000, maximumAge: 600000 },
     );
   }
 
@@ -306,7 +313,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
             <label className="pe-label">Location</label>
             <div style={{ display: 'flex', gap: 8 }}>
               <input type="text" value={form.location} onChange={field('location')} placeholder="e.g. Bengaluru, India" className="pe-input" style={{ flex: 1 }} />
-              <button type="button" onClick={detectGps} disabled={detectingGps} className="pe-gps flex items-center justify-center" title="Detect my location">
+              <button type="button" onClick={detectGps} disabled={detectingGps} className="pe-gps flex items-center justify-center" title="Detect my location" aria-label="Detect my location">
                 {detectingGps ? '…' : <IconLocation size={14} className="text-[#157A6E]" />}
               </button>
             </div>
