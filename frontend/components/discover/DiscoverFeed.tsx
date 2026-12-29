@@ -17,7 +17,7 @@ import ProfileInspectOverlay from './ProfileInspectOverlay';
 import MatchModal from './MatchModal';
 import MatchNotice, { useMatches } from './MatchNotice';
 import FinishProfileSheet from './FinishProfileSheet';
-import ProfileReminder from '@/components/profile/ProfileReminder';
+import { DiscoverReminder } from '@/components/profile/ProfileReminder';
 import { canConnect } from '@/lib/profileStrength';
 import DiscoverFilters, { DEFAULT_FILTERS, activeFilterCount } from './DiscoverFilters';
 import type { FilterState } from './DiscoverFilters';
@@ -80,6 +80,7 @@ export default function DiscoverFeed() {
   const { user } = useAuth();
   const matches = useMatches();
   const saidInterestSent = useRef(false);
+  const [askedSomeone, setAskedSomeone] = useState(false); // this visit
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
@@ -186,6 +187,7 @@ export default function DiscoverFeed() {
     try {
       const res = await apiPost<{ match?: boolean; connectionId?: string | null }>('/api/connect', { userId: uid });
       track('connect_request', { source: 'discover' });
+      setAskedSomeone(true);
       if (res.match) track('match', { source: 'discover' });
       if (connectsLeft.current != null && --connectsLeft.current <= 0) setLimitReached(true);
       if (res.match) {
@@ -267,8 +269,7 @@ export default function DiscoverFeed() {
           </button>
         </div>
 
-
-        <ProfileReminder canHide />
+        <DiscoverReminder afterConnect={askedSomeone} />
 
         {/* Daily signal — shown only when count > 0 */}
         {dailySignal && (

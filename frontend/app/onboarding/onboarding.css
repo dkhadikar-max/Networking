@@ -131,11 +131,16 @@ textarea.ob-input { resize: none; line-height: 1.5; }
 .ob-sheet-grabber { width: 40px; height: 4px; border-radius: 2px; background: #CBD5E1; margin: 0 auto 14px; }
 @media (min-width: 640px) { .ob-sheet-grabber { display: none; } }
 
-/* Discover nudge banner */
-.ob-nudge { margin: 8px 16px 0; padding: 10px 12px 10px 14px; border-radius: 14px; background: #FFF7ED; border: 1px solid #FBD9B5; display: flex; align-items: center; gap: 10px; font-family: var(--font-sans); }
-.ob-nudge-close { flex-shrink: 0; width: 32px; height: 32px; margin: 0 -6px 0 -4px; border: 0; border-radius: 50%; background: none; color: #9A3412; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.ob-nudge-text { flex: 1; min-width: 0; font-size: 13px; color: #7C2D12; line-height: 1.4; }
+/* Reminder on the member's own profile */
+.ob-nudge { margin: 8px 16px 0; padding: 10px 12px 10px 14px; border-radius: 14px; background: #fff; border: 1px solid #E2E8F0; display: flex; align-items: center; gap: 10px; font-family: var(--font-sans); }
+.ob-nudge-text { flex: 1; min-width: 0; font-size: 13px; color: #64748B; line-height: 1.4; }
 .ob-nudge-text strong { color: #0F172A; }
+
+/* Reminder on Discover: one line of plain text, no box */
+.ob-line { display: flex; align-items: center; gap: 4px; padding: 4px 12px 0 20px; font-family: var(--font-sans); font-size: 13px; }
+.ob-line-text { min-width: 0; color: #64748B; }
+.ob-line-action { min-height: 32px; padding: 0 6px; border: 0; background: none; color: #157A6E; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ob-line-close { flex-shrink: 0; width: 32px; height: 32px; margin-left: auto; border: 0; border-radius: 50%; background: none; color: #94A3B8; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .ob-btn, .ob-chip, .ob-intent, .ob-meter-fill { transition: none; }

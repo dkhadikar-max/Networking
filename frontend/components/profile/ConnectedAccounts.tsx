@@ -65,7 +65,7 @@ export default function ConnectedAccounts() {
   }
 
   return (
-    <section id="connected-accounts" style={{ margin: '32px 0', padding: '28px 20px 0', borderTop: '1px solid #F1F5F9' }}>
+    <section style={{ margin: '32px 0', padding: '28px 20px 0', borderTop: '1px solid #F1F5F9' }}>
       <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#157A6E] mb-1">CONNECTED ACCOUNTS</h2>
       <p className="text-[13px] text-slate-500 leading-relaxed">
         Other members see which of these you connected. The names and addresses here stay private.
