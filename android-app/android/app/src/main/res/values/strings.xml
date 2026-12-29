@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Build Your Network</string>
+    <!-- The app's half of the link with the website. The website's half is /.well-known/assetlinks.json -->
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://buildyournetwork.online\"}}]</string>
+</resources>

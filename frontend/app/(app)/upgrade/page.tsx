@@ -6,6 +6,7 @@ import { apiPost, apiGet } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { track } from '@/lib/analytics';
+import { isAndroidApp } from '@/lib/androidApp';
 import { parseUpgradeSource, type UpgradeSource } from '@/lib/upgrade';
 import type { User } from '@/lib/types';
 import {
@@ -101,8 +102,8 @@ function UpgradeInner() {
     apiGet<Config>('/api/payments/config').then(setConfig).catch(() => {});
   }, []);
 
-  // Checkout is off: the page collects interest instead of taking money.
-  const onSale = config?.enabled !== false;
+  // Checkout is off, or this is the Android app: the page collects interest instead of taking money.
+  const onSale = config?.enabled !== false && !(config && isAndroidApp());
   const busy   = paying || notifying || !config;
 
   useEffect(() => {
@@ -126,7 +127,7 @@ function UpgradeInner() {
   }
 
   async function handleUpgrade() {
-    if (!config?.enabled) return;
+    if (!config?.enabled || isAndroidApp()) return;
     setPaying(true);
     track('checkout_start', { source, plan, currency });
     let payment_token = '';

@@ -115,6 +115,13 @@
   }
 }
 
+/* A phone screen this short means the keyboard is open (see interactiveWidget
+   in app/layout.tsx). Give the space to what is being typed. The width limit
+   keeps the tabs on a phone held sideways. */
+@media (max-width: 500px) and (max-height: 520px) {
+  .bottom-nav { display: none; }
+}
+
 /* ── DISCOVER HEADER ──────────────────────────────────────── */
 .disc-header {
   display: flex;

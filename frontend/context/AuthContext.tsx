@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { apiGet, apiPost, clearToken } from '@/lib/api';
+import { rememberAndroidApp } from '@/lib/androidApp';
 import { clearWhyNowCache } from '@/lib/whyNow';
 import type { User } from '@/lib/types';
 
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    rememberAndroidApp();
     // One-time purge of a token a pre-fix browser may still have in
     // localStorage -- auth now runs solely on the httpOnly cookie.
     clearToken();
