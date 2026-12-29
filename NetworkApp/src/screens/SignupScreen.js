@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking } from 'react-native';
-import BYNLogo from '../components/BYNLogo';
+import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Linking } from 'react-native';
 import { C } from '../utils/theme';
 
 export const SIGNUP_URL = 'https://buildyournetwork.online/signup';
@@ -22,7 +21,7 @@ export default function SignupScreen({ navigation }) {
 
         {/* Brand mark */}
         <View style={s.brandWrap}>
-          <BYNLogo size={48} />
+          <Image source={require('../../assets/icon.png')} style={s.brandLogo} accessibilityLabel="Build Your Network" />
           <Text style={s.brandName}>Build Your Network</Text>
           <Text style={s.brandTag}>Connect with high-intent professionals</Text>
         </View>
@@ -63,6 +62,7 @@ const s = StyleSheet.create({
   inner:       { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 60 },
 
   brandWrap:   { alignItems: 'center', marginBottom: 32 },
+  brandLogo:   { width: 72, height: 72, borderRadius: 16 },
   brandName:   { fontSize: 20, color: C.text, fontWeight: '700', marginTop: 12, marginBottom: 4, letterSpacing: -0.3 },
   brandTag:    { fontSize: 13, color: C.sub },
 
