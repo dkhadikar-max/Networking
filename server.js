@@ -10,6 +10,7 @@ import { cleanEachIsolated, runCleanupNonFatal } from './contact-sweep.js';
 import { FLOW_TTL_S, authorizeUrl, createFlow, fetchIdentity, readFlow } from './linkedin-auth.js';
 import { fetchGithubIdentity, githubAuthorizeUrl } from './github-auth.js';
 import { isPersonalDomain, parseWorkEmail } from './work-email.js';
+import { brevoClient, greetingName } from './email.js';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -47,9 +48,15 @@ const { Expo } = expoPkg;
 const resendPkg = optionalRequire('resend', null);
 // Only create the Resend client if both the package is available AND an API key is set.
 // Creating with an empty string produces a client that silently fails on every send.
-const ResendClient = (resendPkg && process.env.RESEND_API_KEY)
-  ? new resendPkg.Resend(process.env.RESEND_API_KEY)
-  : null;
+// Brevo is used as soon as its key is set (Resend closed our account in October 2026); it answers in the same shape.
+const ResendClient = process.env.BREVO_API_KEY
+  ? brevoClient(process.env.BREVO_API_KEY)
+  : (resendPkg && process.env.RESEND_API_KEY)
+    ? new resendPkg.Resend(process.env.RESEND_API_KEY)
+    : null;
+// onboarding@resend.dev is Resend's sandbox sender: it only delivers to the Resend account's owner.
+const EMAIL_FROM = process.env.EMAIL_FROM || process.env.RESEND_FROM
+  || (process.env.BREVO_API_KEY ? 'Build Your Network <noreply@buildyournetwork.online>' : 'Build Your Network <onboarding@resend.dev>');
 // Provider-wide health, observed from real sends. Every send path
 // (OTP, magic link, notices, digests) goes through this one wrapper, so an
 // account-level failure such as a suspended Resend account is noticed after
@@ -59,6 +66,7 @@ let emailProviderDownSince = null;
 if (ResendClient && ResendClient.emails && typeof ResendClient.emails.send === 'function') {
   const origSend = ResendClient.emails.send.bind(ResendClient.emails);
   ResendClient.emails.send = async (...args) => {
+    countEmailSent(); // here, so that every real send is counted and a refused request isn't
     try {
       const result = await origSend(...args);
       if (result && result.error) {
@@ -380,7 +388,7 @@ function otpIpBlockGate(req, res, next) {
 }
 
 const otpIpLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 10,
+  windowMs: 60 * 60 * 1000, max: 6,
   message: { error: 'Too many verification requests from this network. Please try again later' },
   handler: (req, res, _next, options) => {
     const v = otpIpViolations.get(req.ip) || { count: 0, blockedUntil: 0 };
@@ -397,25 +405,27 @@ const otpIpLimiter = rateLimit({
 // volume across many different accounts on many different networks. A
 // sufficiently distributed sender (e.g. many accounts, each staying under
 // its own 3/hour cap) can still exhaust Resend's own account-level quota.
-// This is BYN's own approximate hourly/daily budget for OTP emails
-// specifically, checked immediately before every Resend call — once it's
-// hit, no further OTP sends are attempted until the window rolls over,
-// regardless of which account or IP is asking. Tune the two env vars to
-// your actual Resend plan; these defaults are conservative placeholders,
-// not a measured number from your account.
-const OTP_GLOBAL_HOUR_BUDGET = parseInt(process.env.OTP_GLOBAL_HOURLY_BUDGET || '100', 10);
-const OTP_GLOBAL_DAY_BUDGET  = parseInt(process.env.OTP_GLOBAL_DAILY_BUDGET  || '500', 10);
+// Every email counts, but only sign-in emails (links and codes, which anyone
+// can ask for) stop at the budget. Brevo's free plan allows 300 a day, so
+// these defaults always leave room for receipts and account notices.
+const OTP_GLOBAL_HOUR_BUDGET = parseInt(process.env.OTP_GLOBAL_HOURLY_BUDGET || '40', 10);
+const OTP_GLOBAL_DAY_BUDGET  = parseInt(process.env.OTP_GLOBAL_DAILY_BUDGET  || '200', 10);
 let otpGlobalHourCount = 0, otpGlobalHourWindowStart = Date.now();
 let otpGlobalDayCount  = 0, otpGlobalDayWindowStart  = Date.now();
 
-function claimGlobalOtpBudget() {
+function rollEmailWindows() {
   const now = Date.now();
   if (now - otpGlobalHourWindowStart >= 60 * 60 * 1000) { otpGlobalHourCount = 0; otpGlobalHourWindowStart = now; }
   if (now - otpGlobalDayWindowStart  >= 24 * 60 * 60 * 1000) { otpGlobalDayCount = 0; otpGlobalDayWindowStart = now; }
-  if (otpGlobalHourCount >= OTP_GLOBAL_HOUR_BUDGET) return false;
-  if (otpGlobalDayCount  >= OTP_GLOBAL_DAY_BUDGET)  return false;
+}
+function countEmailSent() {
+  rollEmailWindows();
   otpGlobalHourCount++; otpGlobalDayCount++;
-  return true;
+}
+// Only looks: a request that is then refused (cooldown, daily limit) must not use the budget up.
+function emailBudgetLeft() {
+  rollEmailWindows();
+  return otpGlobalHourCount < OTP_GLOBAL_HOUR_BUDGET && otpGlobalDayCount < OTP_GLOBAL_DAY_BUDGET;
 }
 
 // ── PER-ACCOUNT LOGIN LOCKOUT ──
@@ -4599,13 +4609,10 @@ function classifyResendError(error) {
 
 async function sendOtpEmail(toEmail, otp, name) {
   if (!ResendClient) {
-    console.error('[OTP] Resend client not created — RESEND_API_KEY env var is missing or empty in Railway');
+    console.error('[OTP] No email service: BREVO_API_KEY is missing or empty in Railway');
     return { ok: false, reason: 'not_configured' };
   }
-  // onboarding@resend.dev is a Resend sandbox sender that ONLY delivers to the
-  // Resend account owner's email. For production, set RESEND_FROM to an address
-  // on a verified domain (e.g. noreply@buildyournetwork.online).
-  const FROM = process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>';
+  const FROM = EMAIL_FROM;
   console.log(`[OTP] Sending from="${FROM}" to="${maskEmail(toEmail)}"`);
   try {
     const { error } = await ResendClient.emails.send({
@@ -4617,7 +4624,7 @@ async function sendOtpEmail(toEmail, otp, name) {
           <h2 style="color:#0F766E;margin-bottom:4px">Build Your Network</h2>
           <p style="color:#6B7280;font-size:13px;margin-top:0">connect · grow · thrive</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
-          <p style="font-size:16px;color:#111827">Hi ${name || 'there'},</p>
+          <p style="font-size:16px;color:#111827">Hi ${greetingName(name)},</p>
           <p style="font-size:15px;color:#374151">Your verification code is:</p>
           <div style="background:#F0FDF4;border:2px solid #0F766E;border-radius:12px;padding:24px;text-align:center;margin:20px 0">
             <span style="font-size:40px;font-weight:700;letter-spacing:10px;color:#0F766E">${otp}</span>
@@ -4673,8 +4680,8 @@ async function issueAndSendOtp(user) {
   // shouldn't cost them one of their own 3-per-hour/5-per-day attempts —
   // once the global window rolls over they should still have their normal
   // personal budget intact.
-  if (!claimGlobalOtpBudget()) {
-    console.error(`[OTP] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing send to protect the Resend account quota`);
+  if (!emailBudgetLeft()) {
+    console.error(`[OTP] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing send to protect the email account's quota`);
     return { ok: false, code: 'GLOBAL_BUDGET_EXHAUSTED' };
   }
 
@@ -4765,10 +4772,10 @@ function safeNextPath(raw) {
 
 async function sendMagicLinkEmail(toEmail, link, name) {
   if (!ResendClient) {
-    console.error('[MagicLink] Resend client not created — RESEND_API_KEY env var is missing or empty');
+    console.error('[MagicLink] No email service: BREVO_API_KEY is missing or empty');
     return { ok: false, reason: 'not_configured' };
   }
-  const FROM = process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>';
+  const FROM = EMAIL_FROM;
   console.log(`[MagicLink] Sending from="${FROM}" to="${maskEmail(toEmail)}"`); // never logs the link/token itself
   try {
     const { error } = await ResendClient.emails.send({
@@ -4780,7 +4787,7 @@ async function sendMagicLinkEmail(toEmail, link, name) {
           <h2 style="color:#0F766E;margin-bottom:4px">Build Your Network</h2>
           <p style="color:#6B7280;font-size:13px;margin-top:0">connect · grow · thrive</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
-          <p style="font-size:16px;color:#111827">Hi ${name || 'there'},</p>
+          <p style="font-size:16px;color:#111827">Hi ${greetingName(name)},</p>
           <p style="font-size:15px;color:#374151">Click below to sign in. This link is valid for 15 minutes and can only be used once.</p>
           <div style="text-align:center;margin:28px 0">
             <a href="${link}" style="display:inline-block;background:#0F766E;color:#ffffff;font-weight:700;font-size:15px;padding:14px 32px;border-radius:10px;text-decoration:none">Sign in to BYN</a>
@@ -4810,10 +4817,10 @@ async function sendMagicLinkEmail(toEmail, link, name) {
 // itself; it only points the recipient at /login and /forgot-password.
 async function sendAlreadyRegisteredEmail(toEmail, name) {
   if (!ResendClient) {
-    console.error('[MagicLink] Resend client not created — RESEND_API_KEY env var is missing or empty');
+    console.error('[MagicLink] No email service: BREVO_API_KEY is missing or empty');
     return { ok: false, reason: 'not_configured' };
   }
-  const FROM = process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>';
+  const FROM = EMAIL_FROM;
   console.log(`[MagicLink] Sending already-registered notice from="${FROM}" to="${maskEmail(toEmail)}"`);
   const baseUrl = process.env.BASE_URL || 'https://buildyournetwork.online';
   const loginLink = `${baseUrl}/login`;
@@ -4828,7 +4835,7 @@ async function sendAlreadyRegisteredEmail(toEmail, name) {
           <h2 style="color:#0F766E;margin-bottom:4px">Build Your Network</h2>
           <p style="color:#6B7280;font-size:13px;margin-top:0">connect · grow · thrive</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
-          <p style="font-size:16px;color:#111827">Hi ${name || 'there'},</p>
+          <p style="font-size:16px;color:#111827">Hi ${greetingName(name)},</p>
           <p style="font-size:15px;color:#374151">Someone just tried to sign in to Build Your Network with this email address. This account already has a password set, so a sign-in link can't be used here.</p>
           <div style="text-align:center;margin:28px 0">
             <a href="${loginLink}" style="display:inline-block;background:#0F766E;color:#ffffff;font-weight:700;font-size:15px;padding:14px 32px;border-radius:10px;text-decoration:none">Sign in with your password</a>
@@ -4854,14 +4861,14 @@ async function sendAlreadyRegisteredEmail(toEmail, name) {
 // Shared per-account cooldown/hour/day claim, same atomic-UPDATE-WHERE
 // pattern as issueAndSendOtp — see that function's comment for why this is
 // genuinely race-safe, not just app-level. Also claims the SAME global
-// budget (claimGlobalOtpBudget) as OTP sends — required so magic-link
+// budget (emailBudgetLeft) as OTP sends — required so magic-link
 // requests can't bypass the circuit breaker protecting the Resend account
 // itself by using a "different" budget.
 async function issueAndSendMagicLink(user, next) {
   if (user.email_suppressed) {
     return { ok: false, code: 'EMAIL_SUPPRESSED' };
   }
-  if (!claimGlobalOtpBudget()) {
+  if (!emailBudgetLeft()) {
     console.error(`[MagicLink] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing send`);
     return { ok: false, code: 'GLOBAL_BUDGET_EXHAUSTED' };
   }
@@ -4945,7 +4952,7 @@ async function issueAlreadyRegisteredNotice(user) {
   if (user.email_suppressed) {
     return { ok: false, code: 'EMAIL_SUPPRESSED' };
   }
-  if (!claimGlobalOtpBudget()) {
+  if (!emailBudgetLeft()) {
     console.error(`[MagicLink] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing already-registered notice`);
     return { ok: false, code: 'GLOBAL_BUDGET_EXHAUSTED' };
   }
@@ -5711,7 +5718,7 @@ async function issueWorkCode(userId, email) {
   const newHour = !row || now - Date.parse(row.hour_window_start) >= 60 * 60 * 1000;
   const newDay  = !row || now - Date.parse(row.day_window_start) >= 24 * 60 * 60 * 1000;
   if ((!newHour && row.hour_count >= OTP_HOUR_LIMIT) || (!newDay && row.day_count >= OTP_DAY_LIMIT)) return { problem: 'LIMIT' };
-  if (!claimGlobalOtpBudget()) { console.error('[work_email] global email budget exhausted'); return { problem: 'EMAIL_DOWN' }; }
+  if (!emailBudgetLeft()) { console.error('[work_email] global email budget exhausted'); return { problem: 'EMAIL_DOWN' }; }
 
   const code = generateOtp();
   const next = {
@@ -6141,7 +6148,7 @@ app.post('/api/login', authLimiter, async (req, res) => {
 // limits below by rotating accounts. The precise, spec-matching
 // 60s/3-per-hour/5-per-day enforcement is in issueAndSendOtp() (DB-backed,
 // so it's authoritative and survives restarts/multiple instances) — which
-// also enforces the global cross-account budget (claimGlobalOtpBudget()).
+// also enforces the global cross-account budget (emailBudgetLeft()).
 app.post('/api/auth/send-otp', otpIpBlockGate, otpIpLimiter, otpSendLimiter, auth, async (req, res) => {
   try {
     const { data: user, error: userErr } = await supabase.from('users')
@@ -10261,13 +10268,13 @@ app.post('/api/payments/verify', auth, async (req, res) => {
     if (u && ResendClient) {
       const planLabel = orderRec.plan === 'quarterly' ? 'Quarterly' : 'Monthly';
       ResendClient.emails.send({
-        from: process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>',
+        from: EMAIL_FROM,
         to:   u.email,
         subject: '🎉 Welcome to BYN Premium!',
         html: `
           <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px">
             <h2 style="color:#0F766E">You're Premium! 🎉</h2>
-            <p>Hi ${u.name},</p>
+            <p>Hi ${greetingName(u.name)},</p>
             <p>Your <strong>BYN ${planLabel} Premium</strong> is now active. Here's what you unlocked:</p>
             <ul style="color:#374151;line-height:2">
               <li>✅ 200 swipes/day (was 30)</li>
@@ -12547,10 +12554,10 @@ app.listen(PORT, () => {
         warned++;
         if (ResendClient && u.email) {
           ResendClient.emails.send({
-            from: process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>',
+            from: EMAIL_FROM,
             to: u.email,
             subject: 'Your Build Your Network account will be deleted in 30 days',
-            html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px"><h2 style="color:#0F766E">Account Deletion Notice</h2><p>Hi ${u.name || 'there'},</p><p>Your Build Your Network account has been inactive for over 18 months. To comply with our data retention policy, your account and all associated data will be permanently deleted in <strong>30 days</strong>.</p><p>To keep your account, simply <a href="https://app.buildyournetwork.online" style="color:#0F766E">log in</a> before then.</p><p style="font-size:12px;color:#9CA3AF">Build Your Network · buildyournetwork.online</p></div>`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px"><h2 style="color:#0F766E">Account Deletion Notice</h2><p>Hi ${greetingName(u.name)},</p><p>Your Build Your Network account has been inactive for over 18 months. To comply with our data retention policy, your account and all associated data will be permanently deleted in <strong>30 days</strong>.</p><p>To keep your account, simply <a href="https://app.buildyournetwork.online" style="color:#0F766E">log in</a> before then.</p><p style="font-size:12px;color:#9CA3AF">Build Your Network · buildyournetwork.online</p></div>`,
           }).catch(() => {});
         }
       }

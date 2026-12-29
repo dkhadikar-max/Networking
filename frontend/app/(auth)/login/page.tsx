@@ -18,6 +18,7 @@ function LoginInner() {
   const next = searchParams.get('next');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailOpen, setEmailOpen] = useState(false); // email comes second, as on the signup page
   // ?linkedin=<code> or ?github=<code>: that service sent them back here without signing them in.
   const [error, setError] = useState(() => signInTripMessage(searchParams));
   const [loading, setLoading] = useState(false);
@@ -53,7 +54,10 @@ function LoginInner() {
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
 
-      <form onSubmit={handleSubmit} noValidate>
+      {!emailOpen && (
+        <button type="button" className="auth-submit auth-quiet" onClick={() => setEmailOpen(true)}>Use email instead</button>
+      )}
+      {emailOpen && <form onSubmit={handleSubmit} noValidate>
         <div className="auth-field">
           <label htmlFor="email">Email</label>
           <input type="email" id="email" name="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
@@ -64,7 +68,7 @@ function LoginInner() {
         </div>
         <Link href={withNext('/forgot-password', next)} className="auth-forgot">Forgot password?</Link>
         <button type="submit" disabled={loading} className="auth-submit">{loading ? 'Logging in…' : 'Log in'}</button>
-      </form>
+      </form>}
 
       <p className="auth-switch">New here? <Link href={withNext('/signup', next)}>Join free</Link></p>
     </>
