@@ -5,8 +5,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C } from '../utils/theme';
 
-const LAST_UPDATED = 'May 1, 2025';
-const VERSION      = '1.0';
+const LAST_UPDATED = 'December 29, 2026';
+const VERSION      = '1.1';
 
 const SECTIONS = [
   {
@@ -31,7 +31,7 @@ const SECTIONS = [
   },
   {
     title: '6. Premium Features & Payments',
-    body: 'Premium features are billed through the Google Play Store or Apple App Store. Subscriptions auto-renew unless cancelled before the renewal date. Refunds are governed by the applicable store policy. Priority Message credits are consumed on delivery. Prices may change with reasonable notice.',
+    body: 'This app does not sell Premium or take payments. If your account already has Premium, its features work here until it expires. It does not renew automatically. Each Priority Message you send counts towards your limit.',
   },
   {
     title: '7. Abuse & Suspension',
@@ -47,7 +47,7 @@ const SECTIONS = [
   },
   {
     title: '10. Termination',
-    body: 'You may delete your account at any time from Settings. We may terminate your access for Terms violations. Upon termination, your right to use the Service ceases immediately. Sections on intellectual property, disclaimers, and liability survive termination.',
+    body: 'You may delete your account at any time from Settings, using Delete Account. We may terminate your access for Terms violations. Upon termination, your right to use the Service ceases immediately. Sections on intellectual property, disclaimers, and liability survive termination.',
   },
   {
     title: '11. Changes to Terms',

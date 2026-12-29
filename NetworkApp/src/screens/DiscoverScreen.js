@@ -5,9 +5,11 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
+import { useFocusEffect } from '@react-navigation/native';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { C, SHADOW } from '../utils/theme';
+import { isBlocked } from '../utils/blocked';
 import BYNLogo from '../components/BYNLogo';
 import useNetworkStatus from '../hooks/useNetworkStatus';
 import {
@@ -248,6 +250,7 @@ function MatchModal({ profile, onClose, onChat }) {
 
 // ── Filter modal ───────────────────────────────────────────────────────────
 function FilterModal({ visible, filters, onApply, onClose }) {
+  const { user } = useAuth();
   const [local, setLocal] = useState(filters);
   const [showInterests, setShowInterests] = useState(false);
 
@@ -320,7 +323,7 @@ function FilterModal({ visible, filters, onApply, onClose }) {
               {local.locMode === 'nearby' && user?.premium && (
                 <View style={{ marginTop: 10 }}>
                   <Text style={[fm.secTitle, { marginBottom: 6, fontSize: 12, color: C.sub }]}>
-                    Exact radius ⭐ Premium
+                    Exact radius
                   </Text>
                   <View style={fm.chips}>
                     {['10', '25', '50'].map(r => (
@@ -335,12 +338,6 @@ function FilterModal({ visible, filters, onApply, onClose }) {
                     ))}
                   </View>
                 </View>
-              )}
-              {/* If non-premium tries nearby with radius, gentle nudge */}
-              {local.locMode === 'nearby' && !user?.premium && (
-                <Text style={{ fontSize: 11, color: C.sub, marginTop: 6 }}>
-                  Exact radius (10/25/50 km) available with Premium
-                </Text>
               )}
             </View>
 
@@ -475,7 +472,8 @@ export default function DiscoverScreen({ navigation }) {
       } else if (code === 'PROFILE_INCOMPLETE') {
         setLoadError('Complete your profile to start discovering professionals.');
       } else if (code === 'PREMIUM_REQUIRED') {
-        setLoadError('Exact location filter (under 200 km) requires Premium.');
+        setLoadError('The exact distance filter is no longer available on your account.');
+        setFilters(f => ({ ...f, radius: '' }));
       } else {
         setLoadError(e.response?.data?.error || 'Could not load profiles. Tap to retry.');
       }
@@ -485,6 +483,11 @@ export default function DiscoverScreen({ navigation }) {
   }, [filters]);
 
   useEffect(() => { loadProfiles(); }, [loadProfiles]);
+
+  // Coming back from a profile where the member was blocked: take their card off the pile.
+  useFocusEffect(useCallback(() => {
+    setProfiles(list => (list.some(p => isBlocked(p.id)) ? list.filter((p, i) => i < idx || !isBlocked(p.id)) : list));
+  }, [idx]));
 
   async function handleConnect(profile) {
     if (!profile?.id) return;

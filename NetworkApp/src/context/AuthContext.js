@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import api from '../utils/api';
+import api, { setSessionEndedHandler } from '../utils/api';
+import { clearBlocked } from '../utils/blocked';
 
 // Resolve EAS project ID — required by expo-notifications on real devices (iOS + Android)
 const EAS_PROJECT_ID =
@@ -75,6 +76,17 @@ export function AuthProvider({ children }) {
   const [user,                setUser]                 = useState(null);
   const [ready,               setReady]               = useState(false);
   const [deviceVerifiedUntil, setDeviceVerifiedUntil] = useState(0);
+  const deletingRef = useRef(false); // deleteAccount() reads the 401 itself
+
+  // A refused token can never work again, so go back to sign-in. Late answers to an earlier token are ignored.
+  useEffect(() => {
+    setSessionEndedHandler(async refused => {
+      if (deletingRef.current) return;
+      const current = await SecureStore.getItemAsync(KEYS.token).catch(() => null);
+      if (current === refused) await logout();
+    });
+    return () => setSessionEndedHandler(null);
+  }, []);
 
   // On boot: restore token, user, and device-verified timestamp from SecureStore
   useEffect(() => {
@@ -150,8 +162,25 @@ export function AuthProvider({ children }) {
     try { await SecureStore.deleteItemAsync(KEYS.user);  } catch {}
     // Do NOT clear deviceVerifiedUntil on logout — the whole point is that the
     // device stays remembered across login sessions for up to 7 days.
+    clearBlocked();
     setToken(null);
     setUser(null);
+  }
+
+  // Deletes the account on the server, then everything this device kept about it. Throws if it may not be complete.
+  async function deleteAccount() {
+    deletingRef.current = true;
+    try {
+      // Photos are removed one by one, which can take longer than an ordinary request.
+      await api.delete('/api/me', { timeout: 60000 });
+    } catch (e) {
+      // An earlier try can have finished without its answer reaching us.
+      const gone = e.response?.status === 401 && e.response.data?.error === 'Account not found';
+      if (!gone) throw e;
+    } finally { deletingRef.current = false; }
+    try { await SecureStore.deleteItemAsync(KEYS.deviceVerified); } catch {}
+    setDeviceVerifiedUntil(0);
+    await logout();
   }
 
   async function refreshUser() {
@@ -207,6 +236,7 @@ export function AuthProvider({ children }) {
       login,
       signup,
       logout,
+      deleteAccount,
       refreshUser,
       markDeviceVerified,
     }}>

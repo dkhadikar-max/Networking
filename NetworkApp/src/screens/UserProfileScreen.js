@@ -4,6 +4,8 @@ import {
   StyleSheet, TouchableOpacity, Modal, Pressable,
 } from 'react-native';
 import api from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+import MemberSafetyMenu from '../components/MemberSafetyMenu';
 import { C } from '../utils/theme';
 
 function initials(name) {
@@ -42,6 +44,7 @@ function StarRow({ rating, size = 16, onPress }) {
 
 export default function UserProfileScreen({ route, navigation }) {
   const { userId } = route.params || {};
+  const { user: me } = useAuth();
   const [profile,    setProfile]    = useState(null);
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState('');
@@ -58,7 +61,12 @@ export default function UserProfileScreen({ route, navigation }) {
     try {
       const { data } = await api.get(`/api/profiles/${userId}`);
       setProfile(data);
-      navigation.setOptions({ title: data.name || 'Profile' });
+      navigation.setOptions({
+        title: data.name || 'Profile',
+        headerRight: String(userId) === String(me?.id) ? undefined : () => (
+          <MemberSafetyMenu memberId={userId} memberName={data.name} onBlocked={() => navigation.popToTop()} />
+        ),
+      });
       if (data.my_review) {
         setSelRating(data.my_review.rating);
         setSelTags(data.my_review.tags || []);

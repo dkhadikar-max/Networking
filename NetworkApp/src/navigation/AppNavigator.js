@@ -21,7 +21,6 @@ import ChatScreen            from '../screens/ChatScreen';
 import PriorityScreen        from '../screens/PriorityScreen';
 import ProfileScreen         from '../screens/ProfileScreen';
 import UserProfileScreen     from '../screens/UserProfileScreen';
-import UpgradeScreen         from '../screens/UpgradeScreen';
 import SettingsScreen        from '../screens/SettingsScreen';
 import SupportScreen         from '../screens/SupportScreen';
 import TermsScreen           from '../screens/TermsScreen';
@@ -80,6 +79,19 @@ const stackScreenOptions = {
   animationEnabled:   true,
 };
 
+// Settings and what it links to. Shared by every signed-in stack: someone who can't verify their email or finish
+// their profile must still be able to sign out or delete their account.
+function settingsScreens(options = {}) {
+  return (
+    <>
+      <Stack.Screen name="Settings" component={SettingsScreen} options={{ ...options, title: 'Settings' }} />
+      <Stack.Screen name="Support"  component={SupportScreen}  options={{ ...options, title: 'Support' }} />
+      <Stack.Screen name="Terms"    component={TermsScreen}    options={{ ...options, title: 'Terms & Conditions' }} />
+      <Stack.Screen name="Privacy"  component={PrivacyScreen}  options={{ ...options, title: 'Privacy Policy' }} />
+    </>
+  );
+}
+
 function DiscoverStack() {
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
@@ -95,7 +107,6 @@ function LikesStack() {
     <Stack.Navigator screenOptions={stackScreenOptions}>
       <Stack.Screen name="LikesList"   component={LikesScreen}       options={{ headerShown: false }} />
       <Stack.Screen name="UserProfile" component={UserProfileScreen} options={{ title: 'Profile' }} />
-      <Stack.Screen name="Upgrade"     component={UpgradeScreen}     options={{ title: 'Go Premium' }} />
     </Stack.Navigator>
   );
 }
@@ -123,11 +134,7 @@ function ProfileStack() {
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
       <Stack.Screen name="ProfileMain" component={ProfileScreen}  options={{ title: 'My Profile' }} />
-      <Stack.Screen name="Upgrade"     component={UpgradeScreen}  options={{ title: 'Go Premium' }} />
-      <Stack.Screen name="Settings"    component={SettingsScreen} options={{ title: 'Settings' }} />
-      <Stack.Screen name="Support"     component={SupportScreen}  options={{ title: 'Support' }} />
-      <Stack.Screen name="Terms"       component={TermsScreen}    options={{ title: 'Terms & Conditions' }} />
-      <Stack.Screen name="Privacy"     component={PrivacyScreen}  options={{ title: 'Privacy Policy' }} />
+      {settingsScreens()}
     </Stack.Navigator>
   );
 }
@@ -185,6 +192,7 @@ function ProfileSetupStack() {
       <Stack.Screen name="ProfileForSetup" component={ProfileScreen}
         options={{ headerShown: true, ...stackScreenOptions, title: 'Add Photos' }}
       />
+      {settingsScreens({ headerShown: true, ...stackScreenOptions })}
     </Stack.Navigator>
   );
 }
@@ -193,6 +201,7 @@ function VerifyStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
+      {settingsScreens({ headerShown: true, ...stackScreenOptions })}
     </Stack.Navigator>
   );
 }
