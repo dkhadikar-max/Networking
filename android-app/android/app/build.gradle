@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.buildyournetwork.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.buildyournetwork.app'
+        minSdk 24
+        targetSdk 36
+        // Raise versionCode for every build sent to Google Play
+        versionCode 3
+        versionName '1.1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.1'
+}

@@ -7,8 +7,8 @@ self.addEventListener('push', function (event) {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/assets/logo.png',
-      badge: '/assets/logo.png',
+      icon: '/icons/app-192.png',
+      badge: '/icons/app-badge-96.png',
       data,
       tag: data.screen || 'byn',
       renotify: true,

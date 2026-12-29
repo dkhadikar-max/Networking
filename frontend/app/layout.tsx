@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
@@ -42,6 +42,12 @@ export const metadata: Metadata = {
     description: "Meet people by what they are looking for. Free to join.",
   },
   keywords: ["professional networking", "founder network", "startup community", "networking app", "build your network"],
+};
+
+export const viewport: Viewport = {
+  themeColor: "#FFFFFF",
+  // On Android the keyboard shrinks the page instead of covering it, so the box being typed in stays visible.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

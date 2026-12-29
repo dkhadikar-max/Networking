@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.buildyournetwork.app",
+      "sha256_cert_fingerprints": [
+        "F4:E9:6F:50:C3:2B:E9:9A:70:E6:59:03:8D:26:82:36:FA:6D:D8:F3:A1:C4:97:45:3C:3D:99:B7:C1:70:0F:4A"
+      ]
+    }
+  }
+]
