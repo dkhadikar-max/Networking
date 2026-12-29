@@ -3,9 +3,9 @@
     "name": "Build Your Network",
     "slug": "build-your-network",
     "owner": "buildyournetwork",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "platforms": ["android"],
-    "android": { "package": "com.buildyournetwork.app", "versionCode": 3 },
+    "android": { "package": "com.buildyournetwork.app", "versionCode": 4 },
     "extra": { "eas": { "projectId": "f01fcb05-0fe1-4d67-84f3-6e82bfd47200" } }
   }
 }

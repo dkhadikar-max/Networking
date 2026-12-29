@@ -67,7 +67,7 @@ Tick these as **collected**. None is sold or used for ads.
 | User IDs | Account ID | Required | App functionality, Account management |
 | Phone number | Only if the member adds it for contact sharing with matches | Optional | App functionality |
 | Other personal info | Bio, headline, goal, skills, interests, profile links | Required (some fields optional) | App functionality, Personalization |
-| Approximate location | The city on the profile | Optional | App functionality, Personalization |
+| Approximate location | The city on the profile, and a position rounded to about 1 km if the member taps "Detect my location" | Optional | App functionality, Personalization |
 | Photos | Profile photos | Required | App functionality |
 | Other in-app messages | Chats between matches | Optional | App functionality |
 | App interactions | Connects, skips, last active time. Pages viewed, through Google Analytics, only if the member accepts analytics cookies | Required | App functionality, Personalization, Analytics |

@@ -268,8 +268,9 @@ app.use(helmet({
   },
 }));
 
-// Camera/mic/geolocation are unused anywhere in this app — 'payment' is deliberately
-// left unrestricted since the Razorpay checkout modal (see CSP above) needs it.
+// Camera/mic/geolocation are unused on the pages this server sends. Edit Profile does
+// use location; it is a Next.js page, allowed in frontend/next.config.ts.
+// 'payment' is deliberately left unrestricted since the Razorpay checkout modal (see CSP above) needs it.
 app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();

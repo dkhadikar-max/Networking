@@ -40,7 +40,25 @@
             </intent-filter>
         </activity>
 
+        <!-- Required: the library switches this screen on at every start, and the
+             app crashes on opening if it is missing. It opens the site's
+             settings (permissions, stored data) in the browser. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false"
+            android:excludeFromRecents="true">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="https://buildyournetwork.online/discover" />
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
+        <!-- Asks for permission to show notifications (Android 13 and later) -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity" />
 
         <!-- Hands the splash picture to the browser -->
         <provider
