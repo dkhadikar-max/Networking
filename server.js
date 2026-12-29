@@ -520,6 +520,7 @@ app.get('/sitemap.xml', async (req, res) => {
     { loc: BASE + '/llms.txt',                       priority: '0.5', freq: 'monthly', lastmod: D_CORE },
     { loc: BASE + '/terms',                          priority: '0.3', freq: 'monthly', lastmod: D_UTIL },
     { loc: BASE + '/privacy',                        priority: '0.3', freq: 'monthly', lastmod: D_UTIL },
+    { loc: BASE + '/delete-account',                 priority: '0.3', freq: 'monthly', lastmod: D_UTIL },
     { loc: BASE + '/support',                        priority: '0.4', freq: 'monthly', lastmod: D_UTIL },
   ];
 

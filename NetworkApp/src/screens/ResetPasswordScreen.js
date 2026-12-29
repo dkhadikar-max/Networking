@@ -55,7 +55,7 @@ export default function ResetPasswordScreen({ navigation, route }) {
     setLoading(true);
     try {
       await api.post('/api/auth/reset-password', { email, code: code.trim(), newPassword: newPw });
-      setSuccess('Password reset! Signing you in…');
+      setSuccess('Password saved. You can sign in now.');
       setTimeout(() => navigation.navigate('Login'), 1500);
     } catch (e) {
       setErr(e.response?.data?.error || 'Reset failed. Check the code and try again');

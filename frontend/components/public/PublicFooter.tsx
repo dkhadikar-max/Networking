@@ -41,6 +41,7 @@ export default function PublicFooter({ title = 'Say what you’re looking for.',
             <a href="/contact">Contact</a>
             <a href="/terms">Terms of Service</a>
             <a href="/privacy">Privacy Policy</a>
+            <a href="/delete-account">Delete your account</a>
             <CookieSettingsLink />
           </nav>
         </div>

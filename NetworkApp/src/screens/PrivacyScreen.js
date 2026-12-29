@@ -13,8 +13,8 @@ const DATA_TABLE = [
   { type: 'Photos',               why: 'Profile display',                      kept: 'Until deletion' },
   { type: 'Location (approx.)',   why: 'Proximity-based discovery',            kept: 'Until deletion' },
   { type: 'Messages',             why: 'Chat between matched users',           kept: 'Until deletion' },
-  { type: 'Usage data',           why: 'App improvement & analytics',          kept: '12 months' },
-  { type: 'Device identifiers',   why: 'Push notifications & crash reporting', kept: '12 months' },
+  { type: 'Activity in the app',  why: 'Matching & keeping the App working',   kept: 'Until deletion' },
+  { type: 'Notification token',   why: 'Push notifications, if you allow them', kept: 'Until deletion' },
 ];
 
 const SECTIONS = [
@@ -24,7 +24,7 @@ const SECTIONS = [
   },
   {
     title: 'What we collect',
-    body: 'We collect information you give us directly (name, email, professional details, photos) and information generated as you use the app (usage patterns, device data, approximate location when enabled).',
+    body: 'We collect information you give us directly (name, email, professional details, photos) and information generated as you use the app (who you connect with or skip, when you were last active, a notification token, and your approximate location if you allow it). The App has no advertising, analytics or crash reporting tools in it.',
     table: true,
   },
   {
@@ -37,7 +37,7 @@ const SECTIONS = [
   },
   {
     title: 'Who we share with',
-    body: 'We share limited data with: service providers who help us operate the App (hosting, analytics, push notifications), bound by strict confidentiality obligations; law enforcement when legally required; other users, only what you choose to display on your public profile.',
+    body: 'We share limited data with: service providers who help us operate the App (hosting, photo storage, email, push notifications), bound by strict confidentiality obligations; law enforcement when legally required; other users, only what you choose to display on your public profile.',
   },
   {
     title: 'Your rights',
