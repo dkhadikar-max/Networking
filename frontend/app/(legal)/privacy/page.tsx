@@ -101,23 +101,32 @@ export default function PrivacyPage() {
       <Section title="6. Your rights">
         <p>Depending on your location, you have the following rights:</p>
         <ul>
-          <li><strong>Access:</strong> download all your data at <em>Settings → Export my data</em> or by emailing {CONTACT_EMAIL}.</li>
-          <li><strong>Erasure:</strong> delete your account and all associated data at <em>Settings → Delete account</em>. Deletion is immediate and irreversible.</li>
+          <li><strong>Access:</strong> email {CONTACT_EMAIL} and we will send you a copy of your data.</li>
+          <li><strong>Erasure:</strong> delete your account at <em>Profile → Account → Delete account</em>. This takes effect immediately and cannot be undone. Section 7 lists what is erased and the records we keep.</li>
           <li><strong>Rectification:</strong> update your profile at any time from the Edit Profile screen, and your phone number, contact email and sharing mode from <em>Profile → Contact Sharing</em>.</li>
-          <li><strong>Portability:</strong> your data export is provided as a structured JSON file.</li>
+          <li><strong>Portability:</strong> we provide your data as a structured JSON file.</li>
           <li><strong>Withdraw consent:</strong> toggle analytics cookies off at any time.</li>
-          <li><strong>Do Not Sell (CCPA):</strong> California residents may opt out of any sale of personal information at <em>Settings → Privacy → Do Not Sell My Data</em>. We do not currently sell personal data, but this setting is available as required by law.</li>
+          <li><strong>Do Not Sell (CCPA):</strong> we do not sell personal information. California residents may still record an opt-out by emailing {CONTACT_EMAIL}.</li>
           <li><strong>Complaint:</strong> you may lodge a complaint with your local data protection authority.</li>
         </ul>
         <p>To exercise any right, email <a href={`mailto:${CONTACT_EMAIL}`} className="text-[var(--primary)]">{CONTACT_EMAIL}</a>. We respond within 30 days.</p>
       </Section>
 
       <Section title="7. Data retention">
-        <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account and all associated data are permanently deleted.</p>
+        <p>We keep your data for as long as your account is active. Accounts inactive for more than 18 months will receive a 30-day deletion warning by email. If you do not log in within that period, your account is deleted in the same way as if you had deleted it yourself, as described below.</p>
         <p>If you report part of a Why Now insight, we keep the report (who made it, who it is about, and what was wrong) for 30 days, then delete it. It is also deleted if either account is deleted.</p>
         <p>Your phone number and contact email are kept until you remove them in Contact Sharing settings or delete your account. Records of contact requests (which details were asked for and shared, never the details themselves) are kept while the conversation exists. They are deleted if either of you blocks the other or deletes their account.</p>
         <p>Your LinkedIn, GitHub and work email data is kept until you disconnect it in <em>Profile → Connected accounts</em> or delete your account. If you had to connect one to join, you keep at least one connected for as long as you are a member.</p>
-        <p>After you request account deletion, all data is erased immediately. Payment records may be retained for up to 7 years to comply with financial regulations.</p>
+        <p>When you delete your account, we immediately erase your name, email address, photos, bio, location, skills, work and education history, contact details, connected accounts, the messages you sent and your Circle posts. We keep:</p>
+        <ul>
+          <li>reports made by you or about you, as evidence for safety decisions. A report about a Circle post can quote part of that post;</li>
+          <li>a record that the account existed and was deleted, which can still include your current role, industry, goal and account dates;</li>
+          <li>your past connections, and reviews you gave or received, without your name;</li>
+          <li>Circles you created, and feedback you sent us;</li>
+          <li>notifications other members already received about you, which can still show your name;</li>
+          <li>messages other people sent you, which stay in their conversations without your name.</li>
+        </ul>
+        <p>Payment records may be kept for up to 7 years to comply with financial regulations.</p>
       </Section>
 
       <Section title="8. Security">

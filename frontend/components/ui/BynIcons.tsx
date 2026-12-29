@@ -299,6 +299,15 @@ export function IconEdit({ size = 16, className, strokeWidth = 1.75, style }: Ic
   );
 }
 
+export function IconFlag({ size = 16, className, strokeWidth = 1.75, style }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth={strokeWidth} className={className} style={style}>
+      <path d="M5 21V4" />
+      <path d="M5 4h13l-2.5 4.5L18 13H5" />
+    </svg>
+  );
+}
+
 export function IconTrash({ size = 16, className, strokeWidth = 1.75, style }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth={strokeWidth} className={className} style={style}>

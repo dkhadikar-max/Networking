@@ -6408,7 +6408,7 @@ app.delete('/api/me', auth, async (req, res) => {
     // for the published period -> eligible for controlled expiry afterwards. The expiry job is a
     // defined follow-up (docs/payments-refund-chargeback-retention-spec-2026-10-08.md), not built yet;
     // migrations/026 makes the payments->users FK ON DELETE RESTRICT so nothing can erase them by accident.
-    if (!(await clearWhyNowData(id))) return res.status(500).json({ error: 'Failed to delete account' });
+    if (!(await clearWhyNowData(id)) || !(await eraseCirclePosts(id))) return res.status(500).json({ error: 'Failed to delete account' });
     const { error: selfDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (selfDelErr) { console.error('Self-delete error:', selfDelErr); return res.status(500).json({ error: 'Failed to delete account' }); }
     authCacheInvalidate(id); // deleted_at just changed
@@ -8378,6 +8378,29 @@ async function clearWhyNowData(id) {
   return failed.length === 0;
 }
 
+// Account deletion (all three paths): erases what the member wrote in Circles, including the copies of it in
+// their own notifications. The emptied rows stay, hidden like every post of a deleted account: deleting them
+// would cascade to circle_post_reports (migration 018), and reports are kept as evidence. revoked_at makes a
+// public post's address answer 410 (gone). Returns false (after logging) if anything may be left; the caller
+// must then stop.
+async function eraseCirclePosts(id) {
+  const steps = [
+    () => supabase.from('circle_posts').update({ revoked_at: new Date().toISOString() }).eq('user_id', id).not('indexed_at', 'is', null),
+    () => supabase.from('circle_posts').update({ text: '', tags: [], structured_meta: {}, links: [], public_excerpt: null,
+      public_opt_in: false, public_opt_in_at: null, indexed_at: null }).eq('user_id', id),
+    () => supabase.from('notifications').update({ ref_text: null }).eq('user_id', id),
+  ];
+  for (const step of steps) {
+    const { error } = await step();
+    // A database without the table has nothing to erase. A missing column is a failure: the text would stay.
+    if (error && !['PGRST205', '42P01'].includes(error.code)) {
+      console.error(`[account deletion] Circle posts cleanup FAILED for ${id}:`, error.message);
+      return false;
+    }
+  }
+  return true;
+}
+
 // The one daily job (see why_now_daily in the migration). Also runs with the flag off, so reports still expire.
 async function runWhyNowDaily() {
   try {
@@ -9210,7 +9233,7 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     await supabase.from('user_acquisition').delete().eq('user_id', id);
     await supabase.from('push_subscriptions').delete().eq('user_id', id);
     // payments: retained, see the note in DELETE /api/me.
-    if (!(await clearWhyNowData(id))) return res.status(500).json({ error: 'Failed to delete user' });
+    if (!(await clearWhyNowData(id)) || !(await eraseCirclePosts(id))) return res.status(500).json({ error: 'Failed to delete user' });
     const { error: adminDelErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
     if (adminDelErr) { console.error('Admin delete error:', adminDelErr); return res.status(500).json({ error: 'Failed to delete user' }); }
     authCacheInvalidate(id); // deleted_at just changed
@@ -9317,6 +9340,64 @@ function normalizeSource(src) {
   };
   return src ? (map[src] || 'unknown') : 'unknown';
 }
+
+// ── REPORTS FROM MEMBERS ──
+// The newest reports of every kind, for the admin page's Reports tab: member and illegal-content
+// reports (`reports`) and Circle post reports (`circle_post_reports`). Read-only; acting on one uses
+// the existing ban route. A failed query answers 500: an empty list must mean "no reports".
+const ADMIN_REPORTS_LIMIT = 200; // per table
+app.get('/api/admin/reports', adminAuth, async (req, res) => {
+  try {
+    const [memberReports, postReports] = await Promise.all([
+      supabase.from('reports').select('id,from_user,target_id,reason,type,created_at')
+        .order('created_at', { ascending: false }).limit(ADMIN_REPORTS_LIMIT),
+      supabase.from('circle_post_reports').select('id,from_user,post_id,reason,created_at')
+        .order('created_at', { ascending: false }).limit(ADMIN_REPORTS_LIMIT),
+    ]);
+    if (memberReports.error) throw memberReports.error;
+    if (postReports.error) throw postReports.error;
+
+    const postIds = [...new Set(postReports.data.map(r => r.post_id))];
+    const posts = new Map();
+    for (let i = 0; i < postIds.length; i += USER_ID_CHUNK) {
+      const { data, error } = await supabase.from('circle_posts').select('id,user_id,text')
+        .in('id', postIds.slice(i, i + USER_ID_CHUNK));
+      if (error) throw error;
+      data.forEach(p => posts.set(p.id, p));
+    }
+
+    // A post report is also filed in `reports`, where it outlives the post (see POST .../report). Shown once:
+    // the copy appears only when the original is gone.
+    const listed = new Set(postReports.data.map(r => `${r.from_user} ${r.post_id}`));
+    const isCopy = r => listed.has(`${r.from_user} ${/^Circles post (\S+) \(/.exec(r.reason || '')?.[1]}`);
+
+    const rows = [
+      ...memberReports.data.filter(r => !isCopy(r)).map(r => ({
+        id: r.id, kind: r.type === 'illegal_content' ? 'illegal_content' : 'member',
+        reason: r.reason, created_at: r.created_at, from: r.from_user, about: r.target_id,
+      })),
+      ...postReports.data.map(r => ({
+        id: r.id, kind: 'post', reason: r.reason, created_at: r.created_at, from: r.from_user,
+        about: posts.get(r.post_id)?.user_id, post_text: posts.get(r.post_id)?.text || null, // '' = erased with its account
+      })),
+    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    const userIds = [...new Set(rows.flatMap(r => [r.from, r.about]).filter(Boolean))];
+    const users = new Map((await selectUsersByIds(userIds, 'id,name,email,role,banned,deleted_at')).map(u => [u.id, {
+      id: u.id, name: u.name, email: u.deleted_at ? null : u.email, // a deleted account's address is a placeholder
+      is_admin: u.role === 'admin', banned: !!u.banned, deleted: !!u.deleted_at,
+    }]));
+
+    res.json({
+      reports: rows.map(({ from, about, ...r }) => ({ ...r, reporter: users.get(from) ?? null, reported: users.get(about) ?? null })),
+      // More exist than are shown.
+      truncated: memberReports.data.length === ADMIN_REPORTS_LIMIT || postReports.data.length === ADMIN_REPORTS_LIMIT,
+    });
+  } catch(e) {
+    console.error('Admin reports error:', e.message);
+    res.status(500).json({ error: 'Could not load reports' });
+  }
+});
 
 // ── DSA TRANSPARENCY REPORT (Art. 15) ──
 app.get('/api/admin/dsa-report', adminAuth, async (req, res) => {
@@ -11398,9 +11479,9 @@ app.post('/api/circles/posts/:id/report', circleGroupActionLimiter, auth, async 
         .eq('id', req.params.id);
     }
 
-    // Nothing in the admin panel reads circle_post_reports, so a post report never reached a person.
-    // Also file it in the ordinary report list moderators already work from. That table keeps one
-    // ordinary report per (reporter, target): a second post by the same author is then a 23505, fine.
+    // Deleting the post also deletes its rows in circle_post_reports, so a copy goes in `reports`, which stays.
+    // The admin list (GET /api/admin/reports) shows the pair once. That table keeps one ordinary report
+    // per (reporter, target): a second post by the same author is then a 23505, fine.
     const { error: reportErr } = await supabase.from('reports').insert({
       id: uuidv4(), from_user: req.user.id, target_id: post.user_id,
       reason: `Circles post ${post.id} (${String(reason || 'no reason given').slice(0, 120)}): "${(post.text || '').slice(0, 240)}"`.slice(0, 500),
@@ -12591,7 +12672,7 @@ app.listen(PORT, () => {
         await supabase.from('user_acquisition').delete().eq('user_id', id);
         await supabase.from('push_subscriptions').delete().eq('user_id', id);
         // payments: retained, see the note in DELETE /api/me.
-        if (!(await clearWhyNowData(id))) continue; // logged there; the account stays due and is retried next cycle
+        if (!(await clearWhyNowData(id)) || !(await eraseCirclePosts(id))) continue; // logged there; the account stays due and is retried next cycle
         const { error: anonymizeErr } = await supabase.from('users').update(anonymizeUser(id)).eq('id', id);
         if (anonymizeErr) {
           console.error(`[Retention] FAILED to anonymize ${id} (its related data was already removed):`, anonymizeErr.message);
