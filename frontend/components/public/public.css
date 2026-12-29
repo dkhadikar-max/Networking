@@ -290,6 +290,7 @@
 .auth-field input:focus { outline: 3px solid rgba(21,122,110,.25); outline-offset: 0; border-color: var(--primary); border-radius: 12px; }
 .auth-field .auth-code { text-align: center; font-size: 22px; font-weight: 600; letter-spacing: .35em; }
 .auth-check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.auth-consent { margin-top: 20px; }
 .auth-check input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
 .pub .auth-submit { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin-top: 18px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--primary); color: #fff; font: 700 16px/1 var(--font-sans); text-decoration: none; cursor: pointer; }
 .pub .auth-submit:hover { background: var(--ink-lift); }

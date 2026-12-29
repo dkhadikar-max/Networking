@@ -105,13 +105,17 @@ function SignupInner() {
   function handleMagicLinkSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!magicName.trim()) { setMagicError('Please enter your name.'); return; }
-    if (!ageConfirmed) { setMagicError('Please confirm you are 18 or older.'); return; }
-    if (!termsAccepted) { setMagicError('Please accept the Terms and Privacy Policy.'); return; }
+    if (!consentGiven) { onConsentMissing(); return; }
     requestMagicLink();
   }
 
   const consentGiven = ageConfirmed && termsAccepted;
-  const onConsentMissing = () => setMagicError(!ageConfirmed ? 'Please confirm you are 18 or older.' : 'Please accept the Terms and Privacy Policy.');
+  function onConsentMissing() {
+    setMagicError(!ageConfirmed ? 'Please confirm you are 18 or older.' : 'Please accept the Terms and Privacy Policy.');
+    const box = document.getElementById(ageConfirmed ? 'signup-terms' : 'signup-age');
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView({ block: 'center' }); // clear of the cookie notice at the bottom
+  }
 
   if (magicSent) {
     return (
@@ -145,28 +149,12 @@ function SignupInner() {
         </p>
       )}
 
-      <label htmlFor="signup-age" className="auth-check">
-        <input type="checkbox" id="signup-age" checked={ageConfirmed} onChange={e => setAgeConfirmed(e.target.checked)} />
-        <span>I confirm I am at least 18 years old</span>
-      </label>
-      <label htmlFor="signup-terms" className="auth-check">
-        <input type="checkbox" id="signup-terms" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
-        <span>
-          I agree to the{' '}
-          <a href="/terms" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Terms of Service</a>
-          {' '}and{' '}
-          <a href="/privacy" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Privacy Policy</a>
-        </span>
-      </label>
-
       {/* First, because they work without us sending an email. Each hides itself while switched off. */}
       <div className="auth-social">
         <GoogleSignInButton mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} text="continue_with" />
         <ContinueWithButton provider="linkedin" mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} />
         <ContinueWithButton provider="github" mode="signup" consentGiven={consentGiven} onConsentMissing={onConsentMissing} refCode={refCode} next={next} onError={setMagicError} />
       </div>
-      {magicError && <p className="auth-error" role="alert">{magicError}</p>}
-
       {!emailOpen && (
         <button type="button" className="auth-submit auth-quiet" onClick={() => setEmailOpen(true)}>Use email instead</button>
       )}
@@ -207,6 +195,24 @@ function SignupInner() {
           {magicSubmitting ? 'Sending…' : 'Email me a link'}
         </button>
       </form>}
+
+      {/* Below every way to join, and they apply to all of them. Pressing one too early brings the person here. */}
+      <div className="auth-consent">
+        <label htmlFor="signup-age" className="auth-check">
+          <input type="checkbox" id="signup-age" checked={ageConfirmed} onChange={e => { setAgeConfirmed(e.target.checked); setMagicError(''); }} />
+          <span>I confirm I am at least 18 years old</span>
+        </label>
+        <label htmlFor="signup-terms" className="auth-check">
+          <input type="checkbox" id="signup-terms" checked={termsAccepted} onChange={e => { setTermsAccepted(e.target.checked); setMagicError(''); }} />
+          <span>
+            I agree to the{' '}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Terms of Service</a>
+            {' '}and{' '}
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>Privacy Policy</a>
+          </span>
+        </label>
+      </div>
+      {magicError && <p className="auth-error" role="alert">{magicError}</p>}
 
       <p className="auth-switch">Already have an account? <Link href={withNext('/login', next)}>Log in</Link></p>
     </>

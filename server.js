@@ -6263,9 +6263,13 @@ app.post('/api/auth/forgot-password', forgotPasswordLimiter, async (req, res) =>
     // different trust model (no session yet), same "prove inbox access"
     // primitive, same per-account/global send budget rather than a second,
     // divergent issuance system.
+    // Read before this send, so the answer is the same whether or not the address has an account. The send is
+    // still tried: a working one is what clears the "down" state.
+    const emailDown = !ResendClient || Boolean(emailProviderDownSince);
     if (user) {
       issueAndSendOtp(user).catch(e => console.error('[forgot-password] issueAndSendOtp failed:', e.message));
     }
+    if (emailDown) return res.status(503).json({ error: 'Email service temporarily unavailable. Please try again shortly.', code: 'EMAIL_SERVICE_DOWN' });
 
     res.json({ ok: true });
   } catch(e) {

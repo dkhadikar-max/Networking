@@ -19,9 +19,11 @@ export default function ForgotPasswordPage() {
     try {
       await apiPost('/api/auth/forgot-password', { email: email.trim().toLowerCase() });
       setStep('sent');
-    } catch {
-      // Never reveal whether email exists — show generic message on unexpected failure
-      setError('Something went wrong. Please try again.');
+    } catch (err) {
+      // Never reveal whether email exists: "can't send email" is the same for every address.
+      setError((err as { code?: string })?.code === 'EMAIL_SERVICE_DOWN'
+        ? 'We can’t send email right now. If you joined with Google or LinkedIn, go back and use that button.'
+        : 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
