@@ -236,9 +236,9 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     const differentMeaning  = await mkU('Different meaning',         'learn-mentorship');  // a genuinely different canonical intent
     let r = await discover(viewer1);
     const pMobile = byId(r.body, sameMeaningMobile), pWeb = byId(r.body, sameMeaningWeb), pDiff = byId(r.body, differentMeaning);
-    check('old-mobile "find-cofounder" scores as compatible with "collaborate" (38, was 21 - the flat "incompatible" score)', pMobile?.matchScore === 38, JSON.stringify(pMobile?.matchScore));
-    check('web "Co-founder" scores the same way (38)', pWeb?.matchScore === 38, JSON.stringify(pWeb?.matchScore));
-    check('a genuinely different intent still scores as incompatible (21)', pDiff?.matchScore === 21, JSON.stringify(pDiff?.matchScore));
+    check('old-mobile "find-cofounder" scores as compatible with "collaborate" (30, not the flat "incompatible" 13)', pMobile?.matchScore === 30, JSON.stringify(pMobile?.matchScore));
+    check('web "Co-founder" scores the same way (30)', pWeb?.matchScore === 30, JSON.stringify(pWeb?.matchScore));
+    check('a genuinely different intent still scores as incompatible (13)', pDiff?.matchScore === 13, JSON.stringify(pDiff?.matchScore));
 
     console.log('\n--- Discover\'s intent filter: the web\'s own Title-Case chip must match every vocabulary that means the same thing ---');
     const filterViewer = await mkU('Filter Viewer', 'collaborate');
@@ -301,14 +301,14 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     const quietOld   = await mkU('Quiet older account', null);
     await q(`UPDATE users SET last_active = now() - interval '3 days' WHERE id = $1`, [quietOld]);
     r = await discover(coViewer);
-    check('co-founder seeker sees a "Networking" user as compatible (38; was 21 because the table only listed it one way)', byId(r.body, networker)?.matchScore === 38, JSON.stringify(byId(r.body, networker)?.matchScore));
-    check('co-founder vs mentorship is still incompatible (21, unchanged)', byId(r.body, mentorA)?.matchScore === 21, JSON.stringify(byId(r.body, mentorA)?.matchScore));
+    check('co-founder seeker sees a "Networking" user as compatible (30, listed in the table only one way)', byId(r.body, networker)?.matchScore === 30, JSON.stringify(byId(r.body, networker)?.matchScore));
+    check('co-founder vs mentorship is still incompatible (13)', byId(r.body, mentorA)?.matchScore === 13, JSON.stringify(byId(r.body, mentorA)?.matchScore));
     const quiet = byId(r.body, quietOld);
     check('a low-scoring account (score 5) is shown instead of hidden', quiet?.matchScore === 5, JSON.stringify(quiet?.matchScore));
     const list = ids(r.body);
     check('...and ranked last, after every better match', list[list.length - 1] === quietOld, JSON.stringify(list.slice(-3)));
     r = await discover(mentorA);
-    check('two "Mentorship" users are compatible (38; was 21)', byId(r.body, mentorB)?.matchScore === 38, JSON.stringify(byId(r.body, mentorB)?.matchScore));
+    check('two "Mentorship" users are compatible (30)', byId(r.body, mentorB)?.matchScore === 30, JSON.stringify(byId(r.body, mentorB)?.matchScore));
 
   } finally {
     const gone = new Promise(res => { if (exited !== null) res(); else child.once('exit', res); }); child.kill(); await Promise.race([gone, sleep(5000)]);

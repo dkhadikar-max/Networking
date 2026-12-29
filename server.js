@@ -5,6 +5,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import dns from 'dns';
 import * as whyNow from './why-now.js';
+import { calcTrust, hasStartedProfile, trustSteps } from './trust.js';
 import { undashHtml } from './plain-copy.js';
 import { cleanEachIsolated, runCleanupNonFatal } from './contact-sweep.js';
 import { FLOW_TTL_S, authorizeUrl, createFlow, fetchIdentity, readFlow } from './linkedin-auth.js';
@@ -3496,17 +3497,62 @@ function mapPriorityMsg(pm) {
   return r;
 }
 
-// ── TRUST SCORE (7 steps, max 100) ──
-function calcTrust(u) {
-  let score = 0;
-  if ((u.photos || []).length >= 4)                            score += 20;
-  if ((u.interests || []).length >= 1)                         score += 10;
-  if (u.intent && u.intent.length > 0)                        score += 10;
-  if (u.bio && u.bio.trim().length >= 10)                     score += 10;
-  if (u.location && u.location.trim().length > 0)             score += 10;
-  if (u.linkedin || u.website || u.instagram)                 score += 10;
-  if (u.verification && u.verification.status === 'verified') score += 30;
-  return score;
+// ── TRUST SCORE (rules: trust.js) ──
+// What a score needs beyond the users row. Null when a lookup fails: a score worked out without it would
+// quietly take away points the member has earned, so the callers keep the stored one instead.
+async function trustProof(userId) {
+  const [connected, reviews] = await Promise.all([
+    supabase.from('connected_accounts').select('provider').eq('user_id', userId),
+    supabase.from('user_reviews').select('rating').eq('reviewed_id', userId),
+  ]);
+  const error = connected.error || reviews.error;
+  if (error) { console.error('[trust] lookup failed:', error.message); return null; }
+  return { providers: (connected.data || []).map(r => r.provider), ratings: (reviews.data || []).map(r => r.rating) };
+}
+
+// The score for a users row (as it is about to be saved). Every write of trust_score goes through this.
+async function trustFor(u, proof) {
+  const known = proof || await trustProof(u.id);
+  return known ? calcTrust(u, known) : (u.trust_score ?? calcTrust(u));
+}
+
+// Works out a member's score again after something outside the users row changed. Never fatal.
+async function refreshTrust(userId) {
+  try {
+    const { data: u, error } = await supabase.from('users').select('*').eq('id', userId).maybeSingle();
+    if (error) throw error;
+    if (!u || u.deleted_at) return;
+    const trust_score = await trustFor(u);
+    if (trust_score === u.trust_score) return;
+    const { error: writeErr } = await supabase.from('users').update({ trust_score }).eq('id', userId);
+    if (writeErr) throw writeErr;
+  } catch (e) { console.error(`[trust] refresh failed for ${userId}:`, e.message); }
+}
+
+// Daily: brings every stored score up to date, so members who haven't opened BYN since the rules changed are
+// scored like everyone else. Writes only the ones that differ.
+async function refreshAllTrust() {
+  const users = (await readAllRows('users', 'id', 'id, photos, bio, intent, interests, location, verification, email_verified, trust_score, deleted_at'))
+    .filter(u => !u.deleted_at);
+  let changed = 0;
+  for (let i = 0; i < users.length; i += 100) {
+    const batch = users.slice(i, i + 100), ids = batch.map(u => u.id);
+    const [connected, reviews] = await Promise.all([
+      supabase.from('connected_accounts').select('user_id, provider').in('user_id', ids),
+      supabase.from('user_reviews').select('reviewed_id, rating').in('reviewed_id', ids),
+    ]);
+    if (connected.error || reviews.error) throw connected.error || reviews.error;
+    for (const u of batch) {
+      const trust_score = calcTrust(u, {
+        providers: (connected.data || []).filter(r => r.user_id === u.id).map(r => r.provider),
+        ratings: (reviews.data || []).filter(r => r.reviewed_id === u.id).map(r => r.rating),
+      });
+      if (trust_score === u.trust_score) continue;
+      const { error } = await supabase.from('users').update({ trust_score }).eq('id', u.id);
+      if (error) console.error(`[trust] daily refresh failed for ${u.id}:`, error.message); else changed++;
+    }
+  }
+  if (changed) console.log(`[trust] daily refresh: ${changed} of ${users.length} scores changed`);
 }
 
 // ── REVIEW TAGS ──
@@ -3598,18 +3644,6 @@ async function syncProfileScore(userId, user) {
   return { profile_score: score, is_profile_complete: complete };
 }
 
-function trustSteps(u) {
-  return [
-    { label: '4+ photos uploaded (+20)',  done: (u.photos||[]).length >= 4 },
-    { label: 'Interests added (+10)',      done: (u.interests||[]).length >= 1 },
-    { label: 'Networking goal set (+10)', done: !!(u.intent && u.intent.length > 0) },
-    { label: 'Bio written (+10)',          done: !!(u.bio && u.bio.trim().length >= 10) },
-    { label: 'Location added (+10)',       done: !!(u.location && u.location.trim().length > 0) },
-    { label: 'Social link added (+10)',    done: !!(u.linkedin||u.website||u.instagram) },
-    { label: 'Identity verified (+30)',    done: !!(u.verification && u.verification.status==='verified') },
-  ];
-}
-
 // ── MATCH ENGINE ──
 const INTENT_COMPAT = {
   'explore-network':    ['explore-network','exchange-ideas','build-relationships','collaborate'],
@@ -3635,51 +3669,29 @@ function haversine(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
-// FIXED: Validates coordinates to prevent NaN scores
+// Kilometres between two people, or null when either has no usable coordinates (0 is a real latitude).
+function kmBetween(a, b) {
+  const at = [a.lat, a.lng, b.lat, b.lng].map(v => (v == null ? NaN : parseFloat(v)));
+  return at.some(isNaN) ? null : haversine(...at);
+}
+
+// The rules and points are in why-now.js, beside the reasons they have to agree with. Goals and distance are
+// worked out here. A19b: both goals are resolved onto the canonical vocabulary first (canonicalIntentSlug).
 function matchScore(a, b) {
-  let interest = 0, intent = 0, context = 0, location = 0;
-  const aInt = (a.interests||[]).map(s=>s.toLowerCase());
-  const bInt = (b.interests||[]).map(s=>s.toLowerCase());
-  if (aInt.length && bInt.length) {
-    const overlap = aInt.filter(s=>bInt.includes(s)).length;
-    interest = Math.round((overlap / Math.min(Math.max(aInt.length,bInt.length),6)) * 35);
-  }
-  if (a.interested_in && b.interested_in) {
-    const aW = a.interested_in.toLowerCase().split(/\W+/).filter(w=>w.length>3);
-    const bW = b.interested_in.toLowerCase().split(/\W+/).filter(w=>w.length>3);
-    interest = Math.min(interest + aW.filter(w=>bW.includes(w)).length*4, 35);
-  }
-  if (a.intent && b.intent) {
-    // A19b: both sides are resolved onto the canonical vocabulary before comparing - see
-    // canonicalIntentSlug below. Without this, any value written by web ProfileEdit or the old
-    // NetworkApp mobile app's extra options never matched an INTENT_COMPAT key, so it silently
-    // scored as "not compatible" against everyone, including another user with the identical value.
-    const aSlug = canonicalIntentSlug(a.intent), bSlug = canonicalIntentSlug(b.intent);
-    intent = intentsCompatible(aSlug, bSlug) ? 25 : 8;
-  }
-  const aS = (a.skills||[]).map(s=>s.toLowerCase());
-  const bS = (b.skills||[]).map(s=>s.toLowerCase());
-  context = Math.min(aS.filter(s=>bS.includes(s)).length * 5, 12);
-  if (a.currently_exploring && b.working_on) {
-    const w = a.currently_exploring.toLowerCase().split(/\W+/).filter(x=>x.length>3);
-    if (w.some(x=>b.working_on.toLowerCase().includes(x))) context = Math.min(context+8, 20);
-  }
-  // FIXED: Use != null so latitude 0 is handled correctly; validate parseFloat results
-  if (a.lat != null && b.lat != null && a.lng != null && b.lng != null) {
-    const aLat = parseFloat(a.lat);
-    const aLng = parseFloat(a.lng);
-    const bLat = parseFloat(b.lat);
-    const bLng = parseFloat(b.lng);
-    if (!isNaN(aLat) && !isNaN(aLng) && !isNaN(bLat) && !isNaN(bLng)) {
-      const d = haversine(aLat, aLng, bLat, bLng);
-      location = d<10?20:d<50?15:d<200?8:3;
-    }
-  } else if (a.location && b.location && a.location.toLowerCase()===b.location.toLowerCase()) {
-    location = 20;
-  } else if (a.remote && b.remote) {
-    location = 10;
-  }
-  return Math.min(Math.max(interest+intent+context+location+5, 1), 99);
+  const goalsFit = a.intent && b.intent ? intentsCompatible(canonicalIntentSlug(a.intent), canonicalIntentSlug(b.intent)) : null;
+  return whyNow.matchScore(a, b, { goalsFit, km: kmBetween(a, b) });
+}
+
+// What a card or list says about how `me` and `u` match.
+const MATCH_FIELDS = 'intent,interests,skills,lat,lng,location,remote,working_on,currently_exploring,interested_in';
+function matchFields(me, u) {
+  const matchReasons = whyNow.cardReasons(me, u, kmBetween(me, u));
+  const goal = whyNow.goalFor(u.intent);
+  return {
+    matchScore: matchScore(me, u),
+    matchReasons,
+    insight: matchReasons[0] || (goal ? `They’re ${goal.doing}` : 'Could be worth a conversation'),
+  };
 }
 
 // Legacy intent slugs → human-readable labels. `users.intent` is written either
@@ -3702,16 +3714,6 @@ function formatIntent(intent) {
   return INTENT_DISPLAY_LABELS[intent] || intent;
 }
 
-function getInsight(a, b) {
-  const shared = (a.interests||[]).filter(s=>(b.interests||[]).map(x=>x.toLowerCase()).includes(s.toLowerCase()));
-  if (shared.length) return 'Shared curiosity in ' + shared.slice(0,2).join(' & ');
-  if (a.currently_exploring && b.working_on) {
-    const w = a.currently_exploring.toLowerCase().split(/\W+/).filter(x=>x.length>3);
-    if (w.some(x=>b.working_on.toLowerCase().includes(x))) return "Their work connects with what you're exploring";
-  }
-  return b.intent ? 'Looking to ' + formatIntent(b.intent).toLowerCase() : 'Could be worth a conversation';
-}
-
 // Shared string-normalization rule for user-supplied tag-shaped fields
 // (skills, interests, city names). Trim + lowercase both sides before
 // comparing, so "Product " and "Product" match — fixes a real pre-existing
@@ -3724,19 +3726,9 @@ function normalizeStr(s) {
   return typeof s === 'string' ? s.trim().toLowerCase() : '';
 }
 
-// Shared "does this exploring-text overlap this working-on text" check, used
-// by getIcebreakers (bidirectional, since either party's exploring can match
-// the other party's build). Words shorter than 4 chars are dropped as noise;
-// the check is substring inclusion. The Discover card (why-now.js cardReasons)
-// is stricter: whole words, and everyday words don't count.
-function exploringMatchesWorkingOn(exploringText, workingText) {
-  if (typeof exploringText !== 'string' || typeof workingText !== 'string') return false;
-  if (!exploringText.trim() || !workingText.trim()) return false;
-  const kw = exploringText.toLowerCase().split(/\W+/).filter(x => x.length > 3);
-  if (!kw.length) return false;
-  const wo = workingText.toLowerCase();
-  return kw.some(x => wo.includes(x));
-}
+// "Does this exploring-text overlap this working-on text", for getIcebreakers (both directions). The same
+// rule as the Discover card and the match score: whole words, and everyday words like "with" don't count.
+const exploringMatchesWorkingOn = whyNow.sharesTopic;
 
 // ── ICEBREAKERS ──
 // Rule-based ice-breaker chips shown in a chat's empty state (frontend
@@ -3974,23 +3966,24 @@ async function sendPush(userIds, title, body, data = {}) {
 async function sendLikeNotification(likerId, targetId) {
   try {
     const [{ data: liker }, { data: target }] = await Promise.all([
-      supabase.from('users').select('name,intent,interests,skills,lat,lng,location,remote,working_on,currently_exploring,interested_in').eq('id', likerId).maybeSingle(),
-      supabase.from('users').select('premium,premium_expires_at,interests,skills,lat,lng,location,remote,working_on,currently_exploring,interested_in').eq('id', targetId).maybeSingle(),
+      supabase.from('users').select('name,' + MATCH_FIELDS).eq('id', likerId).maybeSingle(),
+      // The goal (in MATCH_FIELDS) was missing here, so every one of these scores left out how the goals fit.
+      supabase.from('users').select('premium,premium_expires_at,' + MATCH_FIELDS).eq('id', targetId).maybeSingle(),
     ]);
     if (!liker || !target) return;
 
-    const score = Math.min(matchScore(liker, target), 99);
+    const score = matchScore(target, liker);
     // is_premium is legacy/cosmetic only (locked spec) — use the canonical
     // predicate, not the old raw-boolean OR-fallback, so an expired account
     // doesn't get shown the "premium" push copy just because is_premium was
     // set true once and never cleared.
     const isPremium = isPremiumActive(target);
-    const intent = liker.intent || null;
+    const doing = whyNow.goalFor(liker.intent)?.doing;
 
     const title = isPremium ? `❤️ ${liker.name} liked you` : '❤️ Someone liked you';
     const body  = isPremium
-      ? (intent ? `${liker.name} is looking to ${intent.toLowerCase()}. You're a ${score}% match.` : `You two are a ${score}% match. Say hello.`)
-      : (intent ? `They're looking to ${intent.toLowerCase()} and you're a ${score}% match.` : `You two are a ${score}% match. Go check them out.`);
+      ? (doing ? `${liker.name} is ${doing}. You're a ${score}% match.` : `You two are a ${score}% match. Say hello.`)
+      : (doing ? `They're ${doing} and you're a ${score}% match.` : `You two are a ${score}% match. Go check them out.`);
 
     sendWebPush([targetId], title, body, { screen: 'LikedMe' }).catch(() => {});
   } catch (e) { /* non-critical */ }
@@ -4441,7 +4434,7 @@ async function blockedCounterparts(userId) {
   return new Set((data || []).map(b => b.from_user === userId ? b.to_user : b.from_user));
 }
 
-// Lightweight guard for browsing discovery — only requires intent to be set (trust >= 10).
+// Lightweight guard for browsing discovery — only requires something on the profile (and trust >= 10).
 // The discover route itself gates on having at least 1 photo (NO_PHOTO check).
 // profileGuard (70) and full trustGuard (20) are still enforced on swipe/connect.
 async function discoverGuard(req, res, next) {
@@ -4458,7 +4451,7 @@ async function discoverGuard(req, res, next) {
     }
     if (notJoinedYet(user)) return res.status(403).json(NOT_JOINED);
     const score = calcTrust(user);
-    if (score < 10) {
+    if (score < 10 || !hasStartedProfile(user)) {
       return res.status(403).json({
         error: 'Set your networking goal to unlock Discovery',
         code: 'TRUST_TOO_LOW',
@@ -5455,6 +5448,7 @@ const GITHUB_ON = process.env.GITHUB_ENABLED === 'true' && !!GITHUB_CLIENT_ID &&
 const WORK_EMAIL_ON = process.env.WORK_EMAIL_ENABLED === 'true' && !!ResendClient;
 const CONNECT_ON = { linkedin: LINKEDIN_ON, github: GITHUB_ON, work_email: WORK_EMAIL_ON };
 const ANY_CONNECT_ON = LINKEDIN_ON || GITHUB_ON || WORK_EMAIL_ON;
+const CONNECTABLE = [LINKEDIN_ON && 'LinkedIn', GITHUB_ON && 'GitHub', WORK_EMAIL_ON && 'a work email'].filter(Boolean);
 // With nothing to connect the rule would shut everybody out, so it needs at least one of the three.
 const JOIN_PROOF_ON = process.env.JOIN_PROOF_REQUIRED === 'true' && ANY_CONNECT_ON;
 if (process.env.JOIN_PROOF_REQUIRED === 'true') {
@@ -5551,6 +5545,7 @@ async function saveConnection(userId, provider, identity) {
   }
   // Race guard, as for contact sharing: an account deleted while this was in flight must keep nothing.
   if (!(await contactWriteStillLive([userId]))) { await deleteConnectedAccounts(userId); return 'account'; }
+  await refreshTrust(userId);
   return null;
 }
 
@@ -5873,6 +5868,7 @@ app.delete('/api/connected-accounts/:provider', auth, answerErrors(async (req, r
       return left.error ? failed('disconnect check', left.error) : lastOne();
     }
   }
+  if (removed.length) await refreshTrust(id);
   res.json({ ok: true });
 }));
 
@@ -6123,7 +6119,7 @@ app.post('/api/login', authLimiter, async (req, res) => {
     const ps = calcProfileScore(user);
     updates.profile_score       = ps;
     updates.is_profile_complete = isProfileComplete(user);
-    updates.trust_score         = calcTrust(user);
+    updates.trust_score         = await trustFor(user);
 
     const { error: updateSuccessErr } = await supabase.from('users').update(updates).eq('id', user.id);
     if (updateSuccessErr) console.warn(`${tag} step5 update error — ${updateSuccessErr.message}`);
@@ -6336,19 +6332,20 @@ app.get('/api/me', auth, async (req, res) => {
 
     const ps = calcProfileScore(user);
     const isComplete = isProfileComplete(user);
-    const scoreChanged = user.profile_score !== ps || user.is_profile_complete !== isComplete;
-
-    const [, { data: worksData }] = await Promise.all([
-      scoreChanged
-        ? supabase.from('users').update({ profile_score: ps, is_profile_complete: isComplete }).eq('id', user.id)
-        : Promise.resolve(),
+    const [proof, { data: worksData }] = await Promise.all([
+      trustProof(user.id),
       supabase.from('works').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     ]);
+    const trust = proof ? calcTrust(user, proof) : user.trust_score;
+    if (user.profile_score !== ps || user.is_profile_complete !== isComplete || user.trust_score !== trust) {
+      await supabase.from('users').update({ profile_score: ps, is_profile_complete: isComplete, trust_score: trust }).eq('id', user.id);
+    }
     user.profile_score       = ps;
     user.is_profile_complete = isComplete;
+    user.trust_score         = trust;
 
     const u = clean(user);
-    u.trust_steps = trustSteps(user);
+    if (proof) u.trust_steps = trustSteps(user, proof, CONNECTABLE); // left out rather than wrong when the lookup failed
     u.works = worksData || [];
 
     // Silent token refresh — issue a fresh 24h token on every /api/me call
@@ -7199,15 +7196,14 @@ app.put('/api/me', auth, async (req, res) => {
 
     // Merge for score calculation
     const merged = { ...user, ...updates };
-    updates.trust_score         = calcTrust(merged);
+    const proof  = await trustProof(user.id);
+    updates.trust_score         = proof ? calcTrust(merged, proof) : user.trust_score;
     updates.profile_score       = calcProfileScore(merged);
     updates.is_profile_complete = isProfileComplete(merged);
 
     const { data: updated, error: updateErr } = await supabase.from('users')
       .update(updates).eq('id', user.id).select().single();
-    // supabase-js returns {error} instead of throwing. This used to be discarded: `updated` was
-    // null, trustSteps(null) threw a TypeError further down, and the real database error was never
-    // logged - only the misleading TypeError.
+    // supabase-js returns {error} instead of throwing.
     if (updateErr) {
       console.error('Update me failed:', updateErr.message);
       return res.status(500).json({ error: 'Failed to save your changes. Please try again' });
@@ -7217,7 +7213,7 @@ app.put('/api/me', auth, async (req, res) => {
       .select('*').eq('user_id', user.id).order('created_at', { ascending: false });
 
     const u = clean(updated);
-    u.trust_steps = trustSteps(updated);
+    if (proof) u.trust_steps = trustSteps(updated, proof, CONNECTABLE);
     u.works = worksData || [];
     res.json(u);
   } catch(e) {
@@ -7241,7 +7237,7 @@ app.post('/api/me/photos', uploadLimiter, auth, upload.single('photo'), async (r
     const newPhotos = [...photos, url];
 
     const merged  = { ...user, photos: newPhotos };
-    const ts      = calcTrust(merged);
+    const ts      = await trustFor(merged);
     const ps      = calcProfileScore(merged);
     const complete = isProfileComplete(merged);
 
@@ -7284,7 +7280,7 @@ app.delete('/api/me/photos', auth, async (req, res) => {
 
     // Removing the LAST photo makes the profile incomplete again (a photo is part of "complete").
     const merged  = { ...user, photos: newPhotos };
-    const ts      = calcTrust(merged);
+    const ts      = await trustFor(merged);
     const ps      = calcProfileScore(merged);
     const complete = isProfileComplete(merged);
 
@@ -7333,7 +7329,7 @@ app.put('/api/me/photos', auth, async (req, res) => {
     }
 
     const merged = { ...user, photos: newPhotos };
-    const ts = calcTrust(merged);
+    const ts = await trustFor(merged);
     const ps = calcProfileScore(merged);
     const complete = isProfileComplete(merged);
 
@@ -7510,20 +7506,7 @@ app.post('/api/users/:id/review', auth, async (req, res) => {
     }, { onConflict: 'reviewer_id,reviewed_id' }).select().single();
     if (upsertErr) throw new Error(upsertErr.message);
 
-    // Update trust score of reviewed user to reflect new peer feedback
-    const { data: allReviews } = await supabase.from('user_reviews')
-      .select('rating').eq('reviewed_id', reviewedId);
-    const avgRating = allReviews?.length
-      ? allReviews.reduce((s, rv) => s + rv.rating, 0) / allReviews.length : 0;
-    const peerBonus = (allReviews?.length >= 3 && avgRating >= 4) ? 20 : 0;
-    const { data: reviewedUser } = await supabase.from('users')
-      .select('*').eq('id', reviewedId).maybeSingle();
-    if (reviewedUser) {
-      const baseTrust = calcTrust(reviewedUser);
-      await supabase.from('users')
-        .update({ trust_score: Math.min(baseTrust + peerBonus, 120) })
-        .eq('id', reviewedId);
-    }
+    await refreshTrust(reviewedId);
 
     res.json(data);
   } catch(e) {
@@ -7687,22 +7670,14 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
     const remaining    = DAILY_LIMIT - swipedToday;
 
     let profiles = candidates.map(u => {
-      const dist = (me.lat != null && u.lat != null && me.lng != null && u.lng != null)
-        ? (() => {
-            const a = parseFloat(me.lat), b = parseFloat(me.lng);
-            const c = parseFloat(u.lat), d = parseFloat(u.lng);
-            if (isNaN(a) || isNaN(b) || isNaN(c) || isNaN(d)) return null;
-            return Math.round(haversine(a, b, c, d));
-          })()
-        : null;
+      const km = kmBetween(me, u);
       const isActive = !!(u.last_active && u.last_active >= oneDayAgo);
-      const base = matchScore(me, u);
-      return Object.assign({}, cleanPublic(u), {
-        matchScore:    Math.min(base + (isActive ? ACTIVE_BOOST : 0), 99),
-        insight:       getInsight(me, u),
-        matchReasons:  whyNow.cardReasons(me, u),
+      const match = matchFields(me, u);
+      return Object.assign({}, cleanPublic(u), match, {
+        // The order people are shown in. Being around lately moves someone up but is no part of the match itself.
+        rank:       match.matchScore + (isActive ? ACTIVE_BOOST : 0),
         works:      worksMap[u.id] || [],
-        distance:   dist,
+        distance:   km === null ? null : Math.round(km),
       });
     });
     // No relevance cut-off (2026-12-02). This used to drop everyone scoring 10 or less. With
@@ -7712,7 +7687,7 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
 
     if (sort === 'recent')        profiles.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
     else if (sort === 'distance') profiles.sort((a,b) => (a.distance ?? 9999) - (b.distance ?? 9999));
-    else                          profiles.sort((a,b) => b.matchScore - a.matchScore);
+    else                          profiles.sort((a,b) => b.rank - a.rank);
 
     // The daily-remaining cap still bounds every page (unchanged); limit/offset then windows within it.
     const pageEnd = Math.min(pageOffset + pageLimit, remaining);
@@ -8775,10 +8750,16 @@ app.get('/api/liked-me', auth, async (req, res) => {
     if (!filteredIds.length) {
       return res.json({ count: 0, profiles: [], premium_required: false });
     }
-    const likers = await selectUsersByIds(filteredIds, '*');
+    // req.userData can be the short cached row, so what the match needs is read here.
+    const [likers, { data: me, error: meErr }] = await Promise.all([
+      selectUsersByIds(filteredIds, '*'),
+      supabase.from('users').select(MATCH_FIELDS).eq('id', req.user.id).maybeSingle(),
+    ]);
+    if (meErr) console.error('Liked me: own profile lookup failed:', meErr.message); // the list still shows, without the match
     res.json({
       count,
-      profiles: likers.map(cleanPublic).filter(Boolean),
+      profiles: likers.filter(cleanPublic).map(u => ({ ...cleanPublic(u), ...(me ? matchFields(me, u) : {}) }))
+        .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0)),
       premium_required: false,
     });
   } catch(e) {
@@ -9131,7 +9112,6 @@ app.get('/api/admin/users', adminAuth, async (req, res) => {
     const { data: allUsers } = await supabase.from('users').select('*').order('created_at', { ascending: false }).limit(1000);
     res.json((allUsers || []).map(u => {
       const u2 = clean(u);
-      u2.trust_steps = trustSteps(u);
       // Locked spec: "active" BYN user = email_verified AND onboarding
       // complete. Admin still shows every account (including incomplete
       // registrations, for moderation visibility) — this only labels which
@@ -9179,7 +9159,7 @@ app.post('/api/admin/verify', adminAuth, async (req, res) => {
     const verification = { status: 'verified', confidence: 100, verified_at: new Date().toISOString() };
     const merged = { ...user, verification };
     await supabase.from('users').update({
-      verification, trust_score: calcTrust(merged)
+      verification, trust_score: await trustFor(merged)
     }).eq('id', targetId);
     if (!(await auditAdminAction(res, req.user.id, 'verify', targetId))) return;
     res.json({ ok: true });
@@ -10762,7 +10742,7 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
 
     // Recalculate scores with updated values before writing
     const merged = { ...user, ...userUpdates };
-    userUpdates.trust_score         = calcTrust(merged);
+    userUpdates.trust_score         = await trustFor(merged);
     userUpdates.profile_score       = calcProfileScore(merged);
     userUpdates.is_profile_complete = isProfileComplete(merged);
 
@@ -12701,6 +12681,11 @@ app.listen(PORT, () => {
   // early when one of its own queries fails.
   runWhyNowDaily();
   setInterval(runWhyNowDaily, 24 * 60 * 60 * 1000);
+
+  // Trust scores: five minutes after a start (TRUST_REFRESH_DELAY_MS overrides), then daily.
+  const runTrustRefresh = () => refreshAllTrust().catch(e => console.error('[trust] daily refresh stopped:', e.message));
+  setTimeout(runTrustRefresh, Number(process.env.TRUST_REFRESH_DELAY_MS) || 5 * 60 * 1000);
+  setInterval(runTrustRefresh, 24 * 60 * 60 * 1000);
 
   // Contact-sharing reconciliation: retries any contact-data cleanup owed by a deleted account until it
   // succeeds (see reconcileContactSharing). Run at start, then hourly; CONTACT_RECONCILE_INTERVAL_MS overrides.

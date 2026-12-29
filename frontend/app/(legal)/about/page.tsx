@@ -27,7 +27,7 @@ export default function AboutPage() {
       <Section title="What makes BYN different">
         <ul>
           <li><strong>Intent-based discovery.</strong> You discover people based on shared purpose, not shared connections or job titles.</li>
-          <li><strong>Trust score.</strong> Every profile carries a trust score out of 100. It goes up as someone completes their profile, adds photos and links, and gets verified.</li>
+          <li><strong>Trust score.</strong> Every profile carries a trust score out of 100. It goes up most when someone shows an account is theirs, such as LinkedIn, and a little as they complete their profile.</li>
           <li><strong>Relevance over volume.</strong> We optimize for the quality of a connection, not the size of a network.</li>
         </ul>
       </Section>

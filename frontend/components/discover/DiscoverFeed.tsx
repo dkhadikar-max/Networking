@@ -57,7 +57,7 @@ async function fetchProfiles(filters: FilterState, offset: number): Promise<Fetc
     const profiles = data.profiles ?? [];
     return { profiles, exhausted: profiles.length < 10, remaining: data.remaining ?? null };
   }
-  // 2-3 intents: parallel fetch, merge, deduplicate, re-sort by matchScore
+  // 2-3 intents: parallel fetch, merge, deduplicate, put back in the server's order
   const results = await Promise.all(intents.map(intent => apiGet<ApiResponse>(buildUrl(filters, offset, intent)).catch((): ApiResponse => ({ profiles: [] }))));
   const seen = new Set<string>();
   const merged: DiscoverProfile[] = [];
@@ -67,7 +67,7 @@ async function fetchProfiles(filters: FilterState, offset: number): Promise<Fetc
       if (uid && !seen.has(uid)) { seen.add(uid); merged.push(p); }
     }
   }
-  merged.sort((a, b) => ((b.matchScore ?? b.match_score ?? 0) - (a.matchScore ?? a.match_score ?? 0)));
+  merged.sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
   const remaining = results.find(r => r.remaining != null)?.remaining ?? null;
   return { profiles: merged.slice(0, 20), exhausted: merged.length < 20, remaining };
 }

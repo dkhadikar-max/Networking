@@ -301,8 +301,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
 
     console.log('\n--- existing calcTrust() write paths are completely unaffected by A22 (regression) ---');
     const editViewer = await mkTarget('Edit Viewer');
-    // calcTrust(this bare profile + a linkedin url) = the linkedin/website/instagram component only
-    // (+10) - PUT /api/me writes the ABSOLUTE calcTrust(merged) result, not a delta on top of
+    // calcTrust(this bare profile) = the confirmed email only (+10; a typed-in link adds nothing) - PUT /api/me writes the ABSOLUTE calcTrust(merged) result, not a delta on top of
     // whatever was stored, so the new value is exactly 10 regardless of what was there before.
     r = await call('PUT', '/api/me', editViewer, { linkedin: 'https://linkedin.com/in/example' });
     check('PUT /api/me still recomputes and writes trust_score via calcTrust, unaffected by A22', r.status === 200 && (await trustOf(editViewer)) === 10, `trust_score=${await trustOf(editViewer)}`);
@@ -313,11 +312,11 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     await q(`INSERT INTO users (id,email,password,name,email_verified,onboarding_stage,banned,trust_score,location)
              VALUES ($1,$2,$3,$4,true,'complete',false,0,'Pune')`,
       [loginId, `${loginId}@example.test`, bcrypt.hashSync(rawPw, 4), 'Login Tester']);
-    // trust_score was stored as 0, but calcTrust(this profile) - location set (+10) - is 10. Login's
-    // own "refresh scores" step should still bring it up to 10, same behaviour as always.
+    // trust_score was stored as 0, but calcTrust(this profile) - confirmed email (+10), location (+5) - is 15. Login's
+    // own "refresh scores" step should still bring it up to 15, same behaviour as always.
     r = await call('POST', '/api/login', null, { email: `${loginId}@example.test`, password: rawPw });
     check('login succeeds', r.status === 200, JSON.stringify(r).slice(0, 200));
-    check('...and trust_score was refreshed to match calcTrust(profile) on login, exactly as before A22 (only WHO can write it changed, not whether login itself still does)', await trustOf(loginId) === 10, `trust_score=${await trustOf(loginId)}`);
+    check('...and trust_score was refreshed to match calcTrust(profile) on login, exactly as before A22 (only WHO can write it changed, not whether login itself still does)', await trustOf(loginId) === 15, `trust_score=${await trustOf(loginId)}`);
 
     console.log('\n--- unchanged behaviour: dedup, validation, self-report, block ---');
     r = await report(qualifyingReporter, qualifyingTarget, 'trying to report the same person again');

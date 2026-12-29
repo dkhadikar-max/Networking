@@ -368,26 +368,65 @@ export function buildInsight({ me, them, myGoal, theirGoal, matchedAt, now, hidd
   };
 }
 
-// ── WHY YOU MATCH: the reasons on a Discover card, before anyone has connected ──
-// Only things the two really have in common, most telling first. None is better than a made-up one, so this
-// can be empty. The person's own goal isn't a reason; the card shows it separately.
-export function cardReasons(me, them) {
+// ── MATCHING: what two people have in common ──
+// The one list behind both the reasons on a card and the match score, so the two can't disagree. It reads the
+// same from either side, except which of them is exploring and which is working on it.
+// `km`, when known, tells two cities with the same name apart.
+export function inCommon(me, them, km = null) {
   const tags = p => (Array.isArray(p) ? p : []).map(v => tidy(v, 40)).filter(Boolean);
-  const inCommon = key => {
+  const shared = key => {
     const theirs = new Set(tags(them?.[key]).map(v => v.toLowerCase()));
-    return tags(me?.[key]).filter((v, i, all) => theirs.has(v.toLowerCase()) && all.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i).slice(0, 2);
+    return tags(me?.[key]).filter((v, i, all) => theirs.has(v.toLowerCase()) && all.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i);
   };
-  const about = (a, b) => { const w = words(b); return [...words(a)].some(x => w.has(x)); };
   const mine = goalFor(me?.intent), theirs = goalFor(them?.intent);
-  const interests = inCommon('interests'), skills = inCommon('skills');
   const city = p => tidy(p?.location, 80).split(',')[0].trim();
+  return {
+    theyWorkOnIt: sharesTopic(me?.currently_exploring, them?.working_on),
+    theyExploreIt: sharesTopic(them?.currently_exploring, me?.working_on),
+    goal: mine && mine.id === theirs?.id ? mine : null,
+    interests: shared('interests'),
+    skills: shared('skills'),
+    city: city(me).toLowerCase() === city(them).toLowerCase() && !(km >= 200) ? city(me) : '',
+    remote: !!(me?.remote && them?.remote),
+  };
+}
+// Whether two texts are about the same thing: a whole word in both that isn't an everyday one.
+export function sharesTopic(a, b) {
+  const inB = words(b);
+  return [...words(a)].some(w => inB.has(w));
+}
+
+// Why you match: the reasons on a card, before anyone has connected. Only things the two really have in common,
+// most telling first. None is better than a made-up one, so this can be empty. The person's own goal isn't a
+// reason; the card shows it separately.
+export function cardReasons(me, them, km = null) {
+  const c = inCommon(me, them, km);
   return [
-    about(me?.currently_exploring, them?.working_on) && 'They work on something you’re exploring',
-    about(me?.working_on, them?.currently_exploring) && 'They’re exploring what you work on',
-    mine && mine.id === theirs?.id && `Both ${mine.doing}`,
-    interests.length && `Both into ${interests.join(' and ')}`,
-    skills.length && `Both skilled in ${skills.join(' and ')}`,
-    city(me) && city(me).toLowerCase() === city(them).toLowerCase() && `Both in ${city(me)}`,
-    me?.remote && them?.remote && 'Both work remotely',
+    c.theyWorkOnIt && 'They work on something you’re exploring',
+    c.theyExploreIt && 'They’re exploring what you work on',
+    c.goal && `Both ${c.goal.doing}`,
+    c.interests.length && `Both into ${c.interests.slice(0, 2).join(' and ')}`,
+    c.skills.length && `Both skilled in ${c.skills.slice(0, 2).join(' and ')}`,
+    c.city && `Both in ${c.city}`,
+    c.remote && 'Both work remotely',
   ].filter(Boolean).slice(0, 3);
+}
+
+// How good a match, 1 to 99, the same from both sides.
+//   goals fit 25, don't fit 8 (goalsFit: true, false, or null when either has none)
+//   interests up to 35: by how many are shared, so one shared tag never outranks three
+//   exploring what the other works on 12, both ways 20; skills 5 each up to 12; the two together up to 25
+//   place up to 20: by distance when both gave one, the same city, or both remote
+//   and 5 for everyone.
+const INTEREST_POINTS = [0, 12, 20, 27, 31, 35];
+export function matchScore(me, them, { goalsFit = null, km = null } = {}) {
+  const c = inCommon(me, them, km);
+  const wants = [...words(me?.interested_in)].filter(w => words(them?.interested_in).has(w)).length * 4;
+  const interests = Math.min(INTEREST_POINTS[Math.min(c.interests.length, 5)] + wants, 35);
+  const goals = goalsFit === null ? 0 : goalsFit ? 25 : 8;
+  const topic = c.theyWorkOnIt && c.theyExploreIt ? 20 : c.theyWorkOnIt || c.theyExploreIt ? 12 : 0;
+  const work = Math.min(topic + Math.min(c.skills.length * 5, 12), 25);
+  const near = km === null ? (c.city ? 20 : 0) : km < 10 ? 20 : km < 50 ? 15 : km < 200 ? 8 : 0;
+  const place = Math.max(near, c.remote ? 10 : 0);
+  return Math.min(5 + goals + interests + work + place, 99);
 }

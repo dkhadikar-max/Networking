@@ -207,6 +207,11 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     check('premium user with 700 likers: 200, every live liker listed exactly once', r.status === 200 && r.body?.count === liveRows.length && ids.size === liveRows.length && liveRows.every(id => ids.has(id)), JSON.stringify([r.status, r.body?.count, ids.size, liveRows.length]));
     check('...and no banned or deleted liker is among them', [...ids].every(id => !deadIds.has(id)), '');
 
+    await q(`UPDATE users SET interests='["AI"]'::jsonb, intent='collaborate' WHERE id=$1 OR id=$2`, [prem, liveRows[9]]);
+    r = await call('GET', '/api/liked-me', prem);
+    const best = r.body?.profiles?.[0];
+    check('each liker comes with the match and why, best first', best?.id === liveRows[9] && best.matchScore === 42 && best.matchReasons?.[1] === 'Both into AI' && r.body.profiles.every(p => p.matchScore >= 1), JSON.stringify([best?.matchScore, best?.matchReasons]));
+
   } finally {
     const gone = new Promise(res => { if (exited !== null) res(); else child.once('exit', res); }); child.kill(); await Promise.race([gone, sleep(5000)]);
     try { await pool.end(); } catch {}
