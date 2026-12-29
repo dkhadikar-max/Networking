@@ -22,6 +22,8 @@ export type User = {
   headline?: string;
   profile_score: number;
   trust_score: number;
+  // What the trust score is made of. Only on the signed-in member's own row.
+  trust_steps?: { key: string; label: string; points: number; done: boolean }[];
   is_profile_complete: boolean;
   linkedin?: string;
   website?: string;
@@ -77,6 +79,8 @@ export type DiscoverProfile = {
   photos?: string[];
   match_score?: number;
   matchScore?: number;
+  // The order to show people in: the match, plus a little for being around lately.
+  rank?: number;
   trust_score?: number;
   insight?: string;
   matchReasons?: string[];
@@ -145,7 +149,7 @@ export type LikedMeResponse = {
   count?: number;
   // Free users get a tiny blurred image (data URI) per liker and nothing else: no id, name or photo URL.
   previews?: { photo: string | null }[];
-  profiles?: (User & { matchScore?: number })[];
+  profiles?: (User & { matchScore?: number; matchReasons?: string[]; insight?: string })[];
 };
 
 export type PriorityMessage = {

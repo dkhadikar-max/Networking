@@ -417,6 +417,28 @@ async function main() {
     check('with the rule off, joining asks for nothing', r.body?.proof_required === undefined && (await finish(on, signedIn(j2))).status === 200 && (await joined(j2)) && !(await user(j2)).joined_with_proof, r);
     check('no secret reached the log', !/gh-secret|gh-private|eyJ/.test(rule.out));
 
+    console.log('\n--- the trust score follows real proof (trust.js) ---');
+    const full = { photos: ['/p.jpg'], intent: 'collaborate', bio: 'Building things', interests: ['AI'], location: 'Pune' };
+    const typed = await mk('Trust One', { ...full, trust_score: 70, linkedin: 'https://linkedin.com/in/x' }), tjar = signedIn(typed);
+    const score = async id => (await user(id)).trust_score;
+    r = await rule.call('GET', '/api/me', tjar);
+    check('opening BYN brings an old score up to date; a typed-in link is worth nothing', r.body?.trust_score === 40 && (await score(typed)) === 40, r.body?.trust_score);
+    check('the list says what is missing, with the accounts that can be connected', r.body?.trust_steps?.find(s => s.key === 'connected')?.label === 'Connect LinkedIn, GitHub or a work email' && r.body.trust_steps.filter(s => !s.done).length === 2, r.body?.trust_steps);
+    await rule.github(tjar, dev(640)); check('connecting GitHub adds 30 at once', (await score(typed)) === 70, await score(typed));
+    await rule.trip(tjar, { mode: 'connect' }, person('Trusty')); check('a second account adds 10', (await score(typed)) === 80);
+    r = await rule.call('DELETE', '/api/connected-accounts/linkedin', tjar); check('disconnecting takes it away again', r.status === 200 && (await score(typed)) === 70);
+    for (const n of [1, 2, 3]) await q('INSERT INTO user_reviews (id,reviewer_id,reviewed_id,rating) VALUES ($1,$2,$3,5)', [`rv${n}`, `someone-${n}`, typed]);
+    r = await rule.call('PUT', '/api/me', tjar, { bio: 'Building better things' });
+    check('good reviews add 10 and survive a profile edit', r.status === 200 && r.body?.trust_score === 80 && (await score(typed)) === 80, r.body);
+    T.failNext.add('GET connected_accounts');
+    r = await rule.call('PUT', '/api/me', tjar, { bio: 'Building even better things' }); T.failNext.clear();
+    check('a failed lookup never costs anyone points', r.status === 200 && (await score(typed)) === 80 && !r.body?.trust_steps, r.body);
+    const absent = await mk('Trust Away', { ...full, trust_score: 70 }), erased = await mk('Trust Gone', { trust_score: 3, deleted_at: new Date().toISOString() });
+    const daily = await startServer(port(T.server), port(linkedin), { TRUST_REFRESH_DELAY_MS: '300' });
+    await waitFor(async () => (await score(absent)) === 40, 20000);
+    check('the daily refresh scores someone who never came back, and leaves the rest right', (await score(absent)) === 40 && (await score(typed)) === 80 && (await score(erased)) === 3, [await score(absent), await score(typed), await score(erased), daily.out.slice(-300)]);
+    check('nobody with a confirmed email falls below what Discover needs', Number((await one('SELECT count(*) c FROM users WHERE email_verified AND deleted_at IS NULL AND trust_score < 10')).c) === 0);
+
     console.log('\n--- switched off, migration 030 not applied ---');
     const o1 = await mk('Off One', {}, before), o2 = await mk('Off Two', {}, before), ojar = signedIn(o1);
     check('no buttons', (await off.call('GET', '/api/auth/linkedin/config')).body?.enabled === false && (await off.call('GET', '/api/connected-accounts', ojar)).body?.enabled === false);

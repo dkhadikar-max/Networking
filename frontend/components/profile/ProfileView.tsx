@@ -34,6 +34,25 @@ function safeHref(url?: string | null): string | undefined {
   } catch { return undefined; }
 }
 
+// What the member's own trust score is made of: what's left to do first, then what already counts.
+// Editing (top right) and connecting accounts (further down) are both on this same page.
+function TrustSteps({ steps }: { steps: NonNullable<User['trust_steps']> }) {
+  const left = steps.filter(s => !s.done), done = steps.filter(s => s.done);
+  return (
+    <details className="mt-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-[13px]">
+      <summary className="cursor-pointer font-semibold text-slate-700">{left.length ? 'Raise your trust score' : 'What your trust score is made of'}</summary>
+      <ul className="mt-2 space-y-1.5">
+        {[...left, ...done].map(s => (
+          <li key={s.key} className={`flex items-start justify-between gap-3 ${s.done ? 'text-slate-500' : 'text-slate-800 font-medium'}`}>
+            <span className="min-w-0">{s.label}</span>
+            <span className={`shrink-0 ${s.done ? 'text-[#157A6E]' : ''}`}>{s.done ? `✓ ${s.points}` : `+${s.points}`}<span className="sr-only">{s.done ? ' points, done' : ' points'}</span></span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 type Props = {
   user: User;
   isSelf?: boolean;
@@ -207,6 +226,7 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
               )}
             </div>
           )}
+          {isSelf && user.trust_steps && <TrustSteps steps={user.trust_steps} />}
         </section>
 
         {/* Nothing narrative to show — one quiet paragraph in the same

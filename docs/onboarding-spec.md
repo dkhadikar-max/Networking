@@ -317,19 +317,22 @@ Profile photo upload is handled by the existing photo upload endpoint. Not dupli
 
 Calculated exclusively server-side. Never accept a trust score value from the frontend.
 
+The rules live in `trust.js` (0 to 100, capped).
+
 | Signal | Points |
 |---|---|
-| Email verified (`users.verified = true`) | 15 |
-| Profile photo uploaded (`photos` not empty) | 20 |
-| Bio present and ≥ 30 chars | 15 |
-| At least 1 interest added | 10 |
-| At least 1 work entry added | 10 |
-| At least 1 education entry added | 10 |
-| At least 1 social link added | 10 |
-| Onboarding completed (`stage = 'complete'`) | 10 |
-| **Max** | **100** |
+| Email confirmed | 10 |
+| LinkedIn, GitHub or a work email connected | 30 |
+| A second one connected | 10 |
+| Checked by the BYN team | 30 |
+| Three or more reviews averaging 4 or better | 10 |
+| At least one photo | 10 |
+| Goal, bio (10+ characters), interests, location | 5 each |
 
-Recalculated on: onboarding profile submit, profile edits, photo add/remove, education/work/link add/remove.
+Links a member types in are worth nothing, and reports never change the score.
+
+Recalculated on: sign-in with a password, opening BYN (`GET /api/me`), profile and photo changes, onboarding, connecting or
+disconnecting an account, a new review, a check by the team, and once a day for everyone.
 
 ---
 

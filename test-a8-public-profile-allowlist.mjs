@@ -236,10 +236,10 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     const ENDPOINTS = [
       { name: 'GET /api/profiles/:id',     path: `/api/profiles/${IDS.target}`,   users: b => [b],                          added: ['works', 'connections_count', 'review_summary', 'is_connected', 'mutual_count', 'my_review', 'connected_accounts', 'work_email_domain'], full: true },
       { name: 'GET /api/search',           path: '/api/search?q=pat',             users: b => b,                            added: [], full: true },
-      { name: 'GET /api/liked-me',         path: '/api/liked-me',                 users: b => b.profiles,                   added: [], full: true },
+      { name: 'GET /api/liked-me',         path: '/api/liked-me',                 users: b => b.profiles,                   added: ['matchScore', 'insight', 'matchReasons'], full: true },
       { name: 'GET /api/connections/:id',  path: '/api/connections/c1',           users: b => [b.user],                     added: [], full: true },
       { name: 'GET /api/connections',      path: '/api/connections',              users: b => b.map(x => x.user),           added: [], full: false },
-      { name: 'GET /api/discover',         path: '/api/discover?worldwide=true',  users: b => b.profiles,                   added: ['matchScore', 'insight', 'matchReasons', 'works', 'distance'], full: false },
+      { name: 'GET /api/discover',         path: '/api/discover?worldwide=true',  users: b => b.profiles,                   added: ['matchScore', 'insight', 'matchReasons', 'rank', 'works', 'distance'], full: false },
     ];
     const seen = {};
     for (const ep of ENDPOINTS) {

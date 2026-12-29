@@ -167,7 +167,7 @@ export default function LikesPage() {
                   )}
                   {profile.matchScore != null && (
                     <p style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginTop: 2 }}>
-                      {profile.matchScore}% match
+                      {profile.matchScore}% match{profile.matchReasons?.[0] ? ` · ${profile.matchReasons[0]}` : ''}
                     </p>
                   )}
                 </div>

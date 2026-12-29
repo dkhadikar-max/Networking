@@ -151,5 +151,34 @@ check('everyday words don\'t count as something in common', ...reasons({ current
 check('skills, city and remote', ...reasons({ skills: ['Sales'], location: 'Delhi, India', remote: true }, { skills: ['sales'], location: 'delhi', remote: true }, ['Both skilled in Sales', 'Both in Delhi', 'Both work remotely']));
 check('a repeated tag is said once', ...reasons({ interests: ['AI', 'ai'] }, { interests: ['AI'] }, ['Both into AI']));
 
+console.log('\n--- the match score, from the same list as the reasons ---');
+const S = (a, b, o) => W.matchScore(a, b, o);
+check('strangers get 5, null is fine', S({}, {}) === 5 && S(null, undefined) === 5);
+check('goals: fit 25, don\'t fit 8', S({}, {}, { goalsFit: true }) === 30 && S({}, {}, { goalsFit: false }) === 13);
+const likes = n => ({ interests: ['AI', 'Design', 'Music', 'Law', 'Food', 'Art'].slice(0, n) });
+check('more in common always scores more, one shared tag never beats three', S(likes(1), likes(1)) < S(likes(2), likes(6)) && S(likes(1), likes(1)) < S(likes(3), likes(6)) && S(likes(5), likes(5)) === 40);
+check('spaces, capitals and repeats change nothing', S({ interests: ['AI ', 'ai'] }, { interests: ['Ai'] }) === S(likes(1), likes(1)));
+check('everyday words score nothing, as they give no reason', S({ currently_exploring: 'Working with people on new ideas' }, { working_on: 'Helping people with their startup ideas' }) === 5);
+const p1 = { currently_exploring: 'Fintech', interests: ['AI'], skills: ['React'], location: 'Pune, India', remote: true }, p2 = { working_on: 'A fintech app', interests: ['ai'], skills: ['react', 'Sales'], location: 'pune', remote: true };
+check('the same from both sides', S(p1, p2) === S(p2, p1) && S(p1, p2) === 5 + 12 + 17 + 20);
+check('the same city counts however it was typed', S({ location: 'Pune, India' }, { location: 'pune' }) === 25);
+check('two remote people far apart still get the remote points', S({ remote: true }, { remote: true }, { km: 5000 }) === 15 && S({}, {}, { km: 5000 }) === 5);
+check('measured distance beats a shared city name', S({ location: 'Hyderabad' }, { location: 'Hyderabad' }, { km: 1400 }) === 5 && W.cardReasons({ location: 'Hyderabad' }, { location: 'Hyderabad' }, 1400).length === 0);
+check('never above 99', S({ ...likes(6), currently_exploring: 'fintech', working_on: 'fintech', skills: ['a', 'b', 'c'], location: 'Pune' }, { ...likes(6), currently_exploring: 'fintech', working_on: 'fintech', skills: ['a', 'b', 'c'], location: 'Pune' }, { goalsFit: true }) === 99);
+check('any reason on the card means more than a stranger\'s score', [[{ skills: ['x'] }, { skills: ['X'] }], [{ remote: true }, { remote: true }], [{ working_on: 'Fintech' }, { currently_exploring: 'fintech' }]].every(([a, b]) => W.cardReasons(a, b).length === 1 && S(a, b) > 5));
+
+console.log('\n--- the trust score ---');
+const { calcTrust, trustSteps, trustParts, hasStartedProfile } = await import('./trust.js');
+const profile = { photos: ['x'], intent: 'collaborate', bio: 'Building things', interests: ['AI'], location: 'Pune' };
+check('a complete profile alone is 30, and typed links add nothing', calcTrust(profile) === 30 && calcTrust({ ...profile, linkedin: 'x', website: 'y', instagram: 'z' }) === 30);
+check('a confirmed email alone is not a started profile', !hasStartedProfile({ email_verified: true, linkedin: 'x' }) && hasStartedProfile({ intent: 'collaborate' }));
+check('an empty account is 0, and null is fine', calcTrust({}) === 0 && calcTrust(null) === 0);
+check('with a confirmed email and LinkedIn it reaches 70', calcTrust({ ...profile, email_verified: true }, { providers: ['linkedin'] }) === 70);
+check('it can\'t reach 70 without real proof', calcTrust({ ...profile, email_verified: true }, { ratings: [5, 5, 5] }) === 50);
+check('reviews need three people and a good average', calcTrust({}, { ratings: [5, 5] }) === 0 && calcTrust({}, { ratings: [5, 1, 1] }) === 0 && calcTrust({}, { ratings: [4, 4, 4] }) === 10);
+check('never above 100', calcTrust({ ...profile, email_verified: true, verification: { status: 'verified' } }, { providers: ['linkedin', 'github'], ratings: [5, 5, 5] }) === 100 && trustParts({}).reduce((n, p) => n + p.points, 0) === 120);
+const steps = trustSteps({}, {}, ['LinkedIn']);
+check('nobody is told to do what can\'t be done', steps.find(s => s.key === 'connected').label === 'Connect LinkedIn' && !steps.some(s => ['second', 'checked', 'reviews'].includes(s.key)) && !trustSteps({}).some(s => s.key === 'connected'));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
