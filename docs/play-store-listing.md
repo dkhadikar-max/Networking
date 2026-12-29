@@ -48,7 +48,7 @@ Questions? support@buildyournetwork.online
 **Pictures needed**
 - Icon, 512 x 512. Done: `play-store/icon-512.png`, the same logo as the website.
 - Feature graphic, 1024 x 500. Done: `play-store/feature-graphic.png`.
-- At least 2 phone screenshots; 4 or more is better. Use made-up members, never real ones. Suggested: Discover, a match, a chat, your profile.
+- Phone screenshots, 1080 x 1920. Done: `play-store/screenshot-1` to `screenshot-5`. The members are made up and the portraits are drawn.
 
 ## 2. Data safety
 
@@ -93,4 +93,4 @@ Tick **not collected**: home address, payment and financial info, health, precis
 **Still to do**
 1. **Review account.** Make one on the website with its own password, a confirmed email, a photo and a finished profile. Enter its details in Play Console yourself. Do not use a real member's account.
 2. **Google's signing key.** After the first upload, copy the SHA-256 fingerprint from Play Console, App integrity, into `frontend/public/.well-known/assetlinks.json`. Without it, the store version shows a browser bar.
-3. **Pictures:** phone screenshots.
+3. **Testers, if the developer account is a personal one made after November 13, 2023.** Google asks for a closed test with at least 12 people opted in for 14 days in a row before the app can go public.

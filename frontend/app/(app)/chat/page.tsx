@@ -64,7 +64,7 @@ export default function ChatListPage() {
     <div className="flex-1 flex min-h-0 overflow-hidden bg-[var(--bg)]">
       {/* -- LEFT CONVERSATION SIDEBAR (Full width on mobile, 360px on desktop) -- */}
       <div className={`flex flex-col min-h-0 border-r border-slate-200/90 bg-white ${
-        selectedId ? 'hidden lg:flex lg:w-[360px] xl:w-[380px] shrink-0' : 'flex-1 lg:w-[360px] xl:w-[380px] lg:flex-none'
+        selectedId ? 'hidden lg:flex lg:w-[360px] xl:w-[380px] shrink-0' : 'flex-1 min-w-0 lg:w-[360px] xl:w-[380px] lg:flex-none'
       }`}>
         {/* Sidebar Header */}
         <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-white/95 shrink-0">
