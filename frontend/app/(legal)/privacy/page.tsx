@@ -102,7 +102,7 @@ export default function PrivacyPage() {
         <p>Depending on your location, you have the following rights:</p>
         <ul>
           <li><strong>Access:</strong> email {CONTACT_EMAIL} and we will send you a copy of your data.</li>
-          <li><strong>Erasure:</strong> delete your account at <em>Profile → Account → Delete account</em>. This takes effect immediately and cannot be undone. Section 7 lists what is erased and the records we keep.</li>
+          <li><strong>Erasure:</strong> delete your account at <em>Profile → Account → Delete account</em>. This takes effect immediately and cannot be undone. <a href="/delete-account" className="text-[var(--primary)]">See all the ways to delete it</a>. Section 7 lists what is erased and the records we keep.</li>
           <li><strong>Rectification:</strong> update your profile at any time from the Edit Profile screen, and your phone number, contact email and sharing mode from <em>Profile → Contact Sharing</em>.</li>
           <li><strong>Portability:</strong> we provide your data as a structured JSON file.</li>
           <li><strong>Withdraw consent:</strong> toggle analytics cookies off at any time.</li>

@@ -4,10 +4,13 @@
 //   * Delete account needs the typed word, clears this device, and is reachable before the profile is finished.
 //   * A sign-in the server no longer accepts returns to the sign-in screen.
 //   * Nothing in the app sells Premium.
+//   * Creating an account opens the website, and never the server address that was retired.
+//   * A confirmed member is not asked for an emailed code on a new phone; a new one is.
+//   * An exact position never leaves the phone, and permissions the app does not need are blocked.
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react-native';
 
 const mockStore = new Map();
@@ -22,8 +25,10 @@ jest.mock('expo-notifications', () => ({
   requestPermissionsAsync: async () => ({ status: 'denied' }),
   addNotificationResponseReceivedListener: () => ({ remove() {} }),
 }));
+let mockPosition = null; // null: the member said no
 jest.mock('expo-location', () => ({
-  Accuracy: { Balanced: 3 }, requestForegroundPermissionsAsync: async () => ({ status: 'denied' }),
+  Accuracy: { Low: 2 }, requestForegroundPermissionsAsync: async () => ({ status: mockPosition ? 'granted' : 'denied' }),
+  getCurrentPositionAsync: async () => ({ coords: mockPosition }),
 }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -53,7 +58,7 @@ function setUp(me = ME) {
   mockStore.clear();
   mockStore.set('nw_tok', 'tok');
   mockStore.set('nw_me', JSON.stringify(me));
-  mockStore.set('nw_dev_verified_until', String(Date.now() + 1e9));
+  mockPosition = null;
   calls = [];
   answers = {
     'GET /api/me': ok(me),
@@ -229,4 +234,78 @@ test('nothing in the app sells Premium', async () => {
   for (const f of files(path.join(__dirname, '../src'))) {
     expect({ f, sells: /razorpay|api\/payments|Go Premium|Upgrade to Premium|Unlock with Premium/i.test(fs.readFileSync(f, 'utf8')) }).toEqual({ f, sells: false });
   }
+});
+
+describe('joining', () => {
+  async function openSignup() {
+    mockStore.clear();
+    render(<App />);
+    fireEvent.press(await until(() => screen.getByText(/Create one/)));
+    fireEvent.press(await until(() => screen.getByText('Join on the website')));
+  }
+
+  test('opens the website, and a new member can then sign in', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await openSignup();
+    expect(open).toHaveBeenCalledWith('https://buildyournetwork.online/signup');
+    expect(sent('POST /api/signup')).toHaveLength(0);
+
+    answers['POST /api/login'] = ok({ token: 'tok', user: ME });
+    fireEvent.press(screen.getByText(/^Sign in →/));
+    fireEvent.changeText(await until(() => screen.getByPlaceholderText('you@example.com')), ME.email);
+    fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'a-test-password');
+    fireEvent.press(screen.getByText('Sign In'));
+    expect(await until(() => screen.getByText('Ben'))).toBeTruthy();
+  });
+
+  test('says where to go if the browser will not open', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no browser'));
+    await openSignup();
+    expect(await until(() => screen.getByText(/could not open your browser/))).toBeTruthy();
+  });
+});
+
+describe('emailed code', () => {
+  test('a confirmed member goes straight in on a new phone', async () => {
+    render(<App />);
+    await until(() => screen.getByText('Ben'));
+    expect(screen.queryByText('Verify your email')).toBeNull();
+    expect(sent('POST /api/auth/send-otp')).toHaveLength(0);
+  });
+
+  test('a member who never confirmed their address is still asked', async () => {
+    setUp({ ...ME, email_verified: false });
+    answers['POST /api/auth/send-otp'] = ok({ ok: true });
+    render(<App />);
+    await until(() => screen.getByPlaceholderText('000000'));
+    expect(screen.queryByText('Ben')).toBeNull();
+    answers['POST /api/auth/verify-otp'] = ok({ ok: true });
+    answers['GET /api/me'] = ok(ME);
+    fireEvent.changeText(screen.getByPlaceholderText('000000'), '123456');
+    fireEvent.press(screen.getByText(/Verify Email/));
+    expect(await until(() => screen.getByText('Ben'))).toBeTruthy();
+  });
+});
+
+describe('privacy', () => {
+  test('the position is rounded before it is sent', async () => {
+    mockPosition = { latitude: 18.520431, longitude: 73.856744 };
+    answers['PUT /api/me'] = ok(ME);
+    render(<App />);
+    await until(() => expect(sent('PUT /api/me').length).toBeGreaterThan(0));
+    sent('PUT /api/me').forEach(c => expect(c.body).toEqual({ lat: 18.52, lng: 73.86 }));
+  });
+
+  test('no position is sent when the member says no', async () => {
+    render(<App />);
+    await until(() => screen.getByText('Ben'));
+    expect(sent('PUT /api/me')).toHaveLength(0);
+  });
+
+  test('exact location, microphone and camera are blocked', () => {
+    const { permissions, blockedPermissions } = require('../app.json').expo.android;
+    const names = ['ACCESS_FINE_LOCATION', 'RECORD_AUDIO', 'CAMERA'].map(n => `android.permission.${n}`);
+    expect(blockedPermissions).toEqual(expect.arrayContaining(names));
+    expect(permissions.filter(p => names.includes(p))).toEqual([]);
+  });
 });

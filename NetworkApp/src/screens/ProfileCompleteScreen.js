@@ -4,6 +4,7 @@ import {
   ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
 import * as Location from 'expo-location';
+import { getApproxPosition } from '../utils/location';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import { C } from '../utils/theme';
@@ -110,18 +111,16 @@ export default function ProfileCompleteScreen({ navigation }) {
   async function shareLocation() {
     setLocLoading(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
+      const pos = await getApproxPosition();
+      if (!pos) {
         Alert.alert('Permission denied', 'Location permission is needed to show nearby professionals.');
         return;
       }
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       // Reverse geocode to get city name
-      const [geo] = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      const [geo] = await Location.reverseGeocodeAsync({ latitude: pos.lat, longitude: pos.lng });
       const city = [geo?.city, geo?.region, geo?.country].filter(Boolean).join(', ');
       await api.put('/api/me', {
-        lat: loc.coords.latitude,
-        lng: loc.coords.longitude,
+        ...pos,
         location: city || 'Unknown',
       });
       const updated = await refreshUser();

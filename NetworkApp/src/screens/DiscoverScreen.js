@@ -4,7 +4,7 @@ import {
   PanResponder, Animated, Dimensions, Modal, ScrollView, Platform, Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Location from 'expo-location';
+import { getApproxPosition } from '../utils/location';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -406,15 +406,8 @@ export default function DiscoverScreen({ navigation }) {
   useEffect(() => {
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') return;
-        const pos = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        await api.put('/api/me', {
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
+        const pos = await getApproxPosition();
+        if (pos) await api.put('/api/me', pos);
       } catch (_) {
         // GPS unavailable or permission denied — discover still works, just no radius filter
       }

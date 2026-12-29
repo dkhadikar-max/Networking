@@ -75,6 +75,7 @@ export default function LoginScreen({ navigation }) {
           <TouchableOpacity style={s.forgotRow} onPress={() => navigation.navigate('ForgotPassword')}>
             <Text style={s.forgotTxt}>Forgot password?</Text>
           </TouchableOpacity>
+          <Text style={s.hint}>Joined with Google or LinkedIn? Use this to set a password for the app.</Text>
         </View>
 
         <TouchableOpacity style={s.switchRow} onPress={() => navigation.navigate('Signup')}>
@@ -110,6 +111,7 @@ const s = StyleSheet.create({
 
   forgotRow:  { alignItems: 'center', marginTop: 12 },
   forgotTxt:  { color: C.sub, fontSize: 13, textDecorationLine: 'underline' },
+  hint:       { color: C.sub, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 8 },
 
   switchRow:  { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   switchTxt:  { color: C.sub, fontSize: 14 },

@@ -2,20 +2,19 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ActivityIndicator, KeyboardAvoidingView,
-  Platform, ScrollView, Switch,
+  Platform, ScrollView,
 } from 'react-native';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { C } from '../utils/theme';
 
 export default function VerifyEmailScreen({ navigation }) {
-  const { user, logout, refreshUser, markDeviceVerified } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
 
   const [code,      setCode]      = useState('');
   const [loading,   setLoading]   = useState(false);
   const [sending,   setSending]   = useState(false);  // auto-send on mount
   const [resending, setResending] = useState(false);
-  const [remember,  setRemember]  = useState(true);   // "Remember for 7 days" toggle
   const [error,     setError]     = useState('');
   const [success,   setSuccess]   = useState('');
   const [countdown, setCountdown] = useState(0);
@@ -65,8 +64,6 @@ export default function VerifyEmailScreen({ navigation }) {
     try {
       await api.post('/api/auth/verify-otp', { code: trimmed });
       setSuccess('Email verified! ✓');
-      // Mark device as remembered BEFORE refreshUser so the gate sees emailVerified=true
-      await markDeviceVerified(remember);
       await refreshUser();
       // AppNavigator gate transitions automatically once emailVerified is true
     } catch (e) {
@@ -124,20 +121,6 @@ export default function VerifyEmailScreen({ navigation }) {
               onSubmitEditing={handleVerify}
             />
 
-            {/* Remember device toggle */}
-            <View style={s.rememberRow}>
-              <View style={s.rememberLeft}>
-                <Text style={s.rememberLabel}>Remember this device</Text>
-                <Text style={s.rememberSub}>Skip verification for 7 days on re-login</Text>
-              </View>
-              <Switch
-                value={remember}
-                onValueChange={setRemember}
-                trackColor={{ false: C.border2, true: C.primaryLight }}
-                thumbColor={remember ? C.primary : '#f4f3f4'}
-                ios_backgroundColor={C.border2}
-              />
-            </View>
           </>
         )}
 
@@ -209,14 +192,6 @@ const s = StyleSheet.create({
                     borderRadius: 16, fontSize: 32, fontWeight: '700', color: C.text,
                     letterSpacing: 12, paddingVertical: 18,
                     backgroundColor: C.card, marginBottom: 20 },
-
-  rememberRow:    { width: '100%', flexDirection: 'row', alignItems: 'center',
-                    justifyContent: 'space-between', backgroundColor: C.card,
-                    borderRadius: 12, padding: 14, borderWidth: 1,
-                    borderColor: C.border, marginBottom: 20 },
-  rememberLeft:   { flex: 1, marginRight: 12 },
-  rememberLabel:  { fontSize: 14, fontWeight: '600', color: C.text, marginBottom: 2 },
-  rememberSub:    { fontSize: 12, color: C.sub },
 
   errorTxt:       { color: '#EF4444', fontSize: 14, marginBottom: 14, textAlign: 'center' },
   successTxt:     { color: C.primary, fontSize: 14, marginBottom: 14,

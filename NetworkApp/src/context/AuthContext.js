@@ -12,13 +12,9 @@ const EAS_PROJECT_ID =
   Constants?.easConfig?.projectId ??
   'f01fcb05-0fe1-4d67-84f3-6e82bfd47200';
 
-// How long a device stays "remembered" after OTP verification
-const REMEMBER_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-
 const KEYS = {
-  token:          'nw_tok',
-  user:           'nw_me',
-  deviceVerified: 'nw_dev_verified_until', // epoch ms stored as string
+  token: 'nw_tok',
+  user:  'nw_me',
 };
 
 const AuthContext = createContext(null);
@@ -60,22 +56,10 @@ async function registerPushToken() {
   }
 }
 
-// Read the device-verified-until timestamp from SecureStore.
-// Returns the epoch ms number, or 0 if not set / expired.
-async function readDeviceVerifiedUntil() {
-  try {
-    const raw = await SecureStore.getItemAsync(KEYS.deviceVerified);
-    return raw ? parseInt(raw, 10) : 0;
-  } catch {
-    return 0;
-  }
-}
-
 export function AuthProvider({ children }) {
   const [token,               setToken]               = useState(null);
   const [user,                setUser]                 = useState(null);
   const [ready,               setReady]               = useState(false);
-  const [deviceVerifiedUntil, setDeviceVerifiedUntil] = useState(0);
   const deletingRef = useRef(false); // deleteAccount() reads the 401 itself
 
   // A refused token can never work again, so go back to sign-in. Late answers to an earlier token are ignored.
@@ -88,18 +72,14 @@ export function AuthProvider({ children }) {
     return () => setSessionEndedHandler(null);
   }, []);
 
-  // On boot: restore token, user, and device-verified timestamp from SecureStore
+  // On boot: restore token and user from SecureStore
   useEffect(() => {
     (async () => {
       try {
-        const [tok, raw, devRaw] = await Promise.all([
+        const [tok, raw] = await Promise.all([
           SecureStore.getItemAsync(KEYS.token),
           SecureStore.getItemAsync(KEYS.user),
-          SecureStore.getItemAsync(KEYS.deviceVerified),
         ]);
-
-        const devUntil = devRaw ? parseInt(devRaw, 10) : 0;
-        setDeviceVerifiedUntil(devUntil);
 
         if (tok) {
           setToken(tok);
@@ -147,21 +127,9 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
-  async function signup(name, email, password) {
-    const { data } = await api.post('/api/signup', { name, email, password });
-    await SecureStore.setItemAsync(KEYS.token, data.token);
-    await SecureStore.setItemAsync(KEYS.user,  JSON.stringify(data.user));
-    setToken(data.token);
-    setUser(data.user);
-    syncPushToken().catch(() => {});
-    return data.user;
-  }
-
   async function logout() {
     try { await SecureStore.deleteItemAsync(KEYS.token); } catch {}
     try { await SecureStore.deleteItemAsync(KEYS.user);  } catch {}
-    // Do NOT clear deviceVerifiedUntil on logout — the whole point is that the
-    // device stays remembered across login sessions for up to 7 days.
     clearBlocked();
     setToken(null);
     setUser(null);
@@ -178,8 +146,6 @@ export function AuthProvider({ children }) {
       const gone = e.response?.status === 401 && e.response.data?.error === 'Account not found';
       if (!gone) throw e;
     } finally { deletingRef.current = false; }
-    try { await SecureStore.deleteItemAsync(KEYS.deviceVerified); } catch {}
-    setDeviceVerifiedUntil(0);
     await logout();
   }
 
@@ -194,34 +160,9 @@ export function AuthProvider({ children }) {
     }
   }
 
-  // Call this after a successful OTP verification (optionally with remember=true).
-  // If remember=true, sets a 7-day device timestamp so future logins skip OTP.
-  async function markDeviceVerified(remember = true) {
-    const until = remember ? Date.now() + REMEMBER_MS : 0;
-    setDeviceVerifiedUntil(until);
-    if (remember) {
-      await SecureStore.setItemAsync(KEYS.deviceVerified, String(until));
-    } else {
-      // Not remembered — clear so next login requires OTP again
-      await SecureStore.deleteItemAsync(KEYS.deviceVerified);
-    }
-  }
-
-  // emailVerified = true when:
-  //   1. The server says email_verified === true (permanent, set after first OTP)
-  //   AND
-  //   2. This device is within its 7-day remember window
-  //      OR the user has never needed to re-verify (deviceVerifiedUntil === 0 means
-  //      they verified on a different device/session — still require OTP on this device)
-  //
-  // Logic:
-  //   - Fresh signup:  email_verified=false → always show OTP screen
-  //   - After verify + remember: email_verified=true, deviceVerifiedUntil = now+7d → skip OTP
-  //   - After 7 days: deviceVerifiedUntil expired → OTP required again
-  //   - New device (no local key): deviceVerifiedUntil=0, email_verified=true → OTP required
-  const isDbVerified     = user?.email_verified === true;
-  const isDeviceRemembered = deviceVerifiedUntil > Date.now();
-  const emailVerified    = isDbVerified && isDeviceRemembered;
+  // A new member confirms their address once, with an emailed code. Asking again on each phone added no
+  // protection: the server grants full access on the password alone, and the website never asks.
+  const emailVerified = user?.email_verified === true;
 
   return (
     <AuthContext.Provider value={{
@@ -234,11 +175,9 @@ export function AuthProvider({ children }) {
       // here let them past this gate anyway, only to hit a 403 on their first swipe/connect.
       profileComplete: user?.is_profile_complete === true,
       login,
-      signup,
       logout,
       deleteAccount,
       refreshUser,
-      markDeviceVerified,
     }}>
       {children}
     </AuthContext.Provider>
