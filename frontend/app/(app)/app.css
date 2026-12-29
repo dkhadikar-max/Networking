@@ -79,6 +79,8 @@
   font-family: inherit;
 }
 .nav-item.active { color: var(--primary); }
+.nav-icon { position: relative; display: inline-flex; }
+.nav-dot { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #E65100; border: 1.5px solid #fff; }
 
 /* Profile pages scroll with the window, so a normal-flow tab bar ended up at
    the very end of the document. Fixed, not sticky: html and body both get
@@ -134,7 +136,9 @@
   flex-shrink: 0;
 }
 .disc-logo {
-  font-size: 17px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text);
@@ -228,6 +232,23 @@
   -webkit-user-select: none;
   will-change: transform;
   box-shadow: 0 16px 40px -12px rgba(15,23,42,0.22), 0 0 0 1px rgba(226,232,240,0.85);
+}
+/* The facts under the photo always fit: the photo takes only what is left. --facts is their room. */
+.swipe-facts-1 { --facts: 76px; }
+.swipe-facts-2 { --facts: 148px; }
+.swipe-photo { height: calc(100% - var(--facts)); min-height: 180px; }
+.swipe-facts { min-height: var(--facts); padding: 12px 20px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.swipe-fact { line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.swipe-name { font-size: 26px; }
+@media (max-width: 340px) { .swipe-name { font-size: 22px; } }
+/* Short phones: one line per fact. The full text is one tap away. */
+@media (max-height: 680px) {
+  .swipe-facts-2 { --facts: 112px; }
+  .swipe-fact { -webkit-line-clamp: 1; }
+}
+@media (max-height: 600px) {
+  .swipe-facts-2 { --facts: 66px; }
+  .swipe-facts > div + div { display: none; }
 }
 .swipe-card-shell .no-scrollbar { scrollbar-width: none; }
 .swipe-card-shell .no-scrollbar::-webkit-scrollbar { display: none; }

@@ -4,15 +4,16 @@ import './onboarding.css';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { apiGet, apiPost } from '@/lib/api';
+import { apiGet, apiPost, apiPut } from '@/lib/api';
+import type { User } from '@/lib/types';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/context/AuthContext';
 import { safeNext } from '@/lib/authRedirect';
 import { canConnect } from '@/lib/profileStrength';
 import { takeTripResult } from '@/lib/connect';
 import ConfirmWhoYouAre from '@/components/onboarding/ConfirmWhoYouAre';
-import IntentSelector from '@/components/onboarding/IntentSelector';
-import ProfileCompletion, { type ProfileSubmit } from '@/components/onboarding/ProfileCompletion';
+import IntentSelector, { type GoalAnswer } from '@/components/onboarding/IntentSelector';
+import ProfileCompletion, { type HelpAnswer, type ProfileSubmit } from '@/components/onboarding/ProfileCompletion';
 import SuggestedConnections from '@/components/onboarding/SuggestedConnections';
 
 // Value-first onboarding (2026-11-30 redesign):
@@ -29,7 +30,7 @@ type StageReply = { stage: ServerStage; proof_required?: boolean; proof_missing?
 
 type DiscoverProfile = {
   id: string; name: string; headline: string | null; profession: string | null;
-  location: string | null; photos: string[]; interests: string[]; intent: string | null;
+  location: string | null; photos: string[]; interests: string[]; intent: string | null; matchReasons?: string[];
 };
 
 function stepFor(stage: ServerStage, proofMissing: boolean): Step {
@@ -40,17 +41,24 @@ function stepFor(stage: ServerStage, proofMissing: boolean): Step {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, loading: loadingAuth, refreshUser } = useAuth();
+  const { user, loading: loadingAuth, setUser } = useAuth();
   const [step, setStep]         = useState<Step | null>(null);
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
   const [intents, setIntents]   = useState<string[]>([]);
   // The joining rule: whether it applies, and whether this member still has to connect something.
   const [proof, setProof]       = useState({ required: false, missing: false });
-  const [suggestions, setSuggestions]     = useState<DiscoverProfile[]>([]);
-  const [userInterests, setUserInterests] = useState<string[]>([]);
-  // The stage is read once per visit; refreshUser() later must not re-route.
+  const [suggestions, setSuggestions]     = useState<DiscoverProfile[] | null>(null);
+  // The stage is read once per visit; a later change to the user must not re-route.
   const stageFetched = useRef(false);
+  const stageRequest = useRef<Promise<StageReply> | null>(null);
+
+  // Asked for at once, alongside the sign-in check instead of after it. The answer is used below.
+  useEffect(() => {
+    if (stageRequest.current) return;
+    stageRequest.current = apiGet<StageReply>('/api/onboarding/stage');
+    stageRequest.current.catch(() => {}); // handled below
+  }, []);
 
   // Verify-before-onboard: this route sits outside (app)/layout.tsx, so it
   // repeats that layout's sign-in and verification guards.
@@ -65,13 +73,14 @@ export default function OnboardingPage() {
     stageFetched.current = true;
     // Back from LinkedIn or GitHub: success moves to the next step by itself, a problem is shown.
     const trip = takeTripResult();
-    apiGet<StageReply>('/api/onboarding/stage')
+    (stageRequest.current ?? apiGet<StageReply>('/api/onboarding/stage'))
       .then(r => {
         // Already finished (e.g. came back via the browser): go straight in.
         if (r.stage === 'complete') { router.replace('/discover'); return; }
         setProof({ required: r.proof_required === true, missing: r.proof_missing === true });
         if (trip && !trip.ok) setError(trip.message);
-        setStep(stepFor(r.stage, r.proof_missing === true));
+        // Goal saved but no birthday (refused as under 18, or joined before it was asked): ask again.
+        setStep(user.birth_date ? stepFor(r.stage, r.proof_missing === true) : 'intent');
       })
       .catch((e: unknown) => {
         const status = (e as { status?: number })?.status;
@@ -82,27 +91,34 @@ export default function OnboardingPage() {
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
 
-  async function submitIntent(chosen: string[]) {
+  async function submitIntent({ intents: chosen, seeking, ...about }: GoalAnswer) {
     setLoading(true); setError(null);
     try {
-      await apiPost('/api/onboarding/intent', { intents: chosen });
+      const more = { ...about, ...(seeking !== (user?.currently_exploring ?? '') && { currently_exploring: seeking }) };
+      const [, updated] = await Promise.all([
+        apiPost('/api/onboarding/intent', { intents: chosen }),
+        Object.keys(more).length ? apiPut<User>('/api/me', more) : null, // refused for anyone under 18
+      ]);
+      if (updated) setUser(updated);
       setIntents(chosen);
       track('onboarding_step', { step: 'intent' });
-      await refreshUser(); // picks up the goal for the strength meter
       setStep(proof.missing ? 'proof' : 'profile');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
     } finally { setLoading(false); }
   }
 
-  async function submitProfile(data: ProfileSubmit) {
+  async function submitProfile(data: ProfileSubmit, help: HelpAnswer | null) {
     setLoading(true); setError(null);
-    setUserInterests(data.interests);
     try {
       await apiPost('/api/onboarding/profile', data);
-      await refreshUser();
-      const res = await apiGet<{ profiles: DiscoverProfile[] }>('/api/discover?limit=3').catch(() => ({ profiles: [] }));
-      setSuggestions((res.profiles ?? []).slice(0, 3));
+      const given = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
+      setUser({ ...user!, ...given, onboarding_stage: 'complete' });
+      // "You're in" shows now. The matches and the saved profile arrive behind it.
+      apiGet<{ profiles?: DiscoverProfile[] }>('/api/discover?limit=3')
+        .then(r => setSuggestions((r.profiles ?? []).slice(0, 3)), () => setSuggestions([]));
+      (help ? apiPut<User>('/api/me', { can_help: help }) : apiGet<User>('/api/me'))
+        .then(setUser, () => { if (help) setError('We couldn’t save what you can give advice on. You can add it in your profile.'); });
       track('onboarding_complete');
       setStep('done');
     } catch (e) {
@@ -156,7 +172,7 @@ export default function OnboardingPage() {
             {error && <div className="ob-error" role="alert">{error}</div>}
             <AnimatePresence mode="wait">
               <motion.div key={step} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.18 }}>
-                {step === 'intent' && <IntentSelector onNext={submitIntent} loading={loading} initial={intents} />}
+                {step === 'intent' && <IntentSelector onNext={submitIntent} askAbout={!user.birth_date} loading={loading} initial={intents} initialSeeking={user.currently_exploring ?? ''} />}
 
                 {step === 'proof' && (
                   <ConfirmWhoYouAre
@@ -169,12 +185,15 @@ export default function OnboardingPage() {
                 {step === 'profile' && (
                   <ProfileCompletion
                     onNext={submitProfile}
+                    onPhotos={photos => setUser({ ...user, photos })}
                     loading={loading}
                     name={user.name}
                     intent={user.intent ?? (intents.length ? 'set' : null)}
                     existingPhoto={user.photos?.[0] ?? null}
                     initialLocation={user.location ?? ''}
                     initialInterests={user.interests ?? []}
+                    initialWorkingOn={user.working_on}
+                    initialHelp={user.can_help}
                   />
                 )}
 
@@ -182,7 +201,6 @@ export default function OnboardingPage() {
                   <SuggestedConnections
                     firstName={firstName}
                     profiles={suggestions}
-                    userInterests={userInterests}
                     ready={canConnect(user)}
                     onDone={() => {
                       // Keeps a deep-link destination (e.g. a Circles post CTA) through onboarding.

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { apiPut, apiUpload, apiDelete } from '@/lib/api';
+import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import { useToast } from '@/components/ui/Toast';
 import Button from '@/components/ui/Button';
 import { FramedPhoto } from '@/components/ui/PhotoFrame';
@@ -111,7 +112,7 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append('photo', file);
+      fd.append('photo', (await shrinkPhoto(file)).file);
       const res = await apiUpload<{ photos: string[] }>('/api/me/photos', fd);
       setPhotos(res.photos);
       toast('Photo uploaded', 'success');
@@ -349,8 +350,8 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
             <textarea rows={2} value={form.working_on} onChange={field('working_on')} placeholder="What are you building?" className="pe-input" />
           </div>
           <div>
-            <label className="pe-label">Currently exploring</label>
-            <textarea rows={2} value={form.currently_exploring} onChange={field('currently_exploring')} placeholder="What are you curious about?" className="pe-input" />
+            <label className="pe-label">Who you’d like to meet</label>
+            <textarea rows={2} value={form.currently_exploring} onChange={field('currently_exploring')} placeholder="e.g. a co-founder who can build mobile apps" className="pe-input" />
           </div>
         </div>
 

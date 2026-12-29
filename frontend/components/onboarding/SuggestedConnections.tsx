@@ -16,12 +16,12 @@ interface Profile {
   photos: string[];
   interests: string[];
   intent: string | null;
+  matchReasons?: string[];
 }
 
 interface Props {
   firstName: string;
-  profiles: Profile[];
-  userInterests: string[];
+  profiles: Profile[] | null; // null while they are being found
   ready: boolean; // can already connect (profile strength >= the bar)
   onDone: () => void;
 }
@@ -31,7 +31,7 @@ interface ReferralData { code: string; link: string; count: number }
 // Same fixed list the server accepts (ACQUISITION_SOURCES).
 const SOURCES = ['LinkedIn', 'Instagram', 'Twitter/X', 'WhatsApp', 'Friend/Referral', 'Google Search', 'Community/Event', 'YouTube', 'Other'];
 
-export default function SuggestedConnections({ firstName, profiles, userInterests, ready, onDone }: Props) {
+export default function SuggestedConnections({ firstName, profiles, ready, onDone }: Props) {
   const [referral, setReferral] = useState<ReferralData | null>(null);
   const [copied, setCopied] = useState(false);
   const [source, setSource] = useState<string | null>(null);
@@ -58,17 +58,25 @@ export default function SuggestedConnections({ firstName, profiles, userInterest
   return (
     <>
       <p className="ob-eyebrow">You’re in{firstName ? `, ${firstName}` : ''}</p>
-      <h1 className="ob-title">{profiles.length ? 'People you might want to meet' : 'Your network starts here'}</h1>
+      <h1 className="ob-title">{profiles?.length === 0 ? 'Your network starts here' : 'People you might want to meet'}</h1>
       <p className="ob-sub">
-        {profiles.length
-          ? 'A first look, based on your goal and interests. There are more waiting in Discover.'
+        {profiles === null
+          ? 'Finding people for you…'
+          : profiles.length
+          ? 'A first look, based on what you told us. There are more waiting in Discover.'
           : 'We’re still finding people for you. New members join every day, and Discover fills up as they do.'}
       </p>
 
-      {profiles.length > 0 && (
+      {profiles === null && (
+        <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
+          {[0, 1, 2].map(i => <div key={i} className="ob-match ob-match-loading" />)}
+        </div>
+      )}
+
+      {profiles !== null && profiles.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
           {profiles.slice(0, 3).map((p, i) => {
-            const shared = (p.interests ?? []).filter(t => userInterests.includes(t));
+            const why = p.matchReasons?.[0]; // the same reason the Discover card gives
             return (
               <motion.div key={p.id} className="ob-match" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
                 <Avatar src={p.photos?.[0]} name={p.name} size={56} className="shrink-0" />
@@ -76,7 +84,7 @@ export default function SuggestedConnections({ firstName, profiles, userInterest
                   <p className="ob-match-name">{p.name}</p>
                   <p className="ob-match-line">{p.headline ?? p.profession ?? 'BYN member'}</p>
                   {p.location && <p className="ob-match-line" style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}><IconPin size={11} />{p.location}</p>}
-                  {shared.length > 0 && <span className="ob-match-why">You both like {shared.slice(0, 2).join(' & ')}</span>}
+                  {why && <span className="ob-match-why">{why}</span>}
                 </div>
               </motion.div>
             );

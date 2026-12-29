@@ -10,6 +10,9 @@ export type User = {
   password_set?: boolean;
   onboarding_stage: string;
   photos: string[];
+  // Private: only on the signed-in member's own row.
+  birth_date?: string | null;
+  gender?: string | null;
   bio?: string;
   location?: string;
   intent?: string;

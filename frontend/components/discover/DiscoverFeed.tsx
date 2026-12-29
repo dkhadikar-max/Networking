@@ -17,7 +17,8 @@ import ProfileInspectOverlay from './ProfileInspectOverlay';
 import MatchModal from './MatchModal';
 import MatchNotice, { useMatches } from './MatchNotice';
 import FinishProfileSheet from './FinishProfileSheet';
-import { canConnect, stepsToConnect, describeSteps } from '@/lib/profileStrength';
+import ProfileReminder from '@/components/profile/ProfileReminder';
+import { canConnect } from '@/lib/profileStrength';
 import DiscoverFilters, { DEFAULT_FILTERS, activeFilterCount } from './DiscoverFilters';
 import type { FilterState } from './DiscoverFilters';
 import type { DiscoverProfile } from '@/lib/types';
@@ -257,25 +258,17 @@ export default function DiscoverFeed() {
             <span className="inline-flex items-center gap-1">
               <IconFilters size={14} />
               <span>Filters</span>
-            </span>&nbsp;
-            <span style={{
-              background: filterCount > 0 ? 'var(--primary)' : 'var(--border)',
-              color: filterCount > 0 ? 'white' : 'var(--text-soft)',
-              borderRadius: 8, padding: '1px 6px', fontSize: 11, fontWeight: 700,
-            }}>
-              {filterCount}
             </span>
+            {filterCount > 0 && (
+              <span style={{ background: 'var(--primary)', color: 'white', borderRadius: 8, padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>
+                {filterCount}<span className="sr-only"> on</span>
+              </span>
+            )}
           </button>
         </div>
 
 
-        {/* Browsing mode: connecting still needs a couple of details */}
-        {user && !canConnect(user) && (user.photos?.length ?? 0) > 0 && (
-          <div className="ob-nudge" role="note">
-            <span className="ob-nudge-text"><strong>You’re browsing.</strong> To start connecting, {describeSteps(stepsToConnect(user))}.</span>
-            <button type="button" className="ob-btn ob-btn-secondary ob-btn-sm" onClick={() => openFinish(null)}>Finish</button>
-          </div>
-        )}
+        <ProfileReminder canHide />
 
         {/* Daily signal — shown only when count > 0 */}
         {dailySignal && (

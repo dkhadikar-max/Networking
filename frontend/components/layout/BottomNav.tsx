@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import { thingsLeft } from '@/lib/profileTodo';
 import {
   IconDiscover,
   IconCircles,
@@ -40,6 +42,8 @@ const TABS = [
 
 export default function BottomNav() {
   const path = usePathname();
+  const { user } = useAuth();
+  const unfinished = !!user && thingsLeft(user) > 0;
 
   // Hide the tab bar inside an open conversation — matches standard chat UX
   // and frees up space for the message input above the mobile keyboard.
@@ -55,8 +59,11 @@ export default function BottomNav() {
             href={tab.href}
             className={`nav-item${active ? ' active' : ''}`}
           >
-            {tab.icon(active)}
-            <span>{tab.label}</span>
+            <span className="nav-icon">
+              {tab.icon(active)}
+              {tab.href === '/profile' && unfinished && <span className="nav-dot" />}
+            </span>
+            <span>{tab.label}{tab.href === '/profile' && unfinished && <span className="sr-only">, not finished</span>}</span>
           </Link>
         );
       })}
