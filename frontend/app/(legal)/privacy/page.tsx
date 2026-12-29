@@ -6,7 +6,7 @@ export const metadata: Metadata = {
 };
 
 // Set to the date a change goes live (section 10 promises 14 days' notice of material changes).
-const LAST_UPDATED = 'December 28, 2026';
+const LAST_UPDATED = 'December 29, 2026';
 const CONTACT_EMAIL = 'privacy@buildyournetwork.online';
 
 export default function PrivacyPage() {
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
       <Section title="4. Cookies and tracking">
         <p>We use a cookie (<code>byn_consent</code>) to store your cookie preference. If you accept analytics cookies, we load Google Analytics (G-5NQDBYG4CJ) which sets its own cookies and collects anonymised usage data: pages viewed, and which product steps are completed (for example requesting a sign-up link, finishing onboarding, matching, or sending a message). These events never include your name, email address, account ID or message content. You can withdraw consent at any time using the &ldquo;Cookie settings&rdquo; link in the site footer.</p>
         <p>Separately, our network provider Cloudflare measures aggregated page views and page-load performance with Cloudflare Web Analytics. It sets no cookies, uses no local storage and does not build visitor profiles, so it runs without the consent banner.</p>
-        <p>We do not use advertising cookies, tracking pixels, or third-party retargeting.</p>
+        <p>We do not use advertising cookies, tracking pixels on our website, or third-party retargeting. Brevo, which sends our emails, counts when emails are opened and links in them are clicked. We have set it to count these anonymously, without linking them to you.</p>
       </Section>
 
       <Section title="5. Who we share your data with">
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Supabase</strong> (database hosting, EU/US region): stores all user data.</li>
           <li><strong>Cloudinary</strong> (media storage): stores profile photos.</li>
-          <li><strong>Resend</strong> (transactional email): sends OTP, receipts, and system emails.</li>
+          <li><strong>Brevo</strong> (transactional email): sends OTP, receipts, and system emails.</li>
           <li><strong>Razorpay</strong> (payments, India): processes premium subscriptions.</li>
           <li><strong>Expo</strong> (push notifications): delivers in-app notifications.</li>
           <li><strong>Google Analytics</strong> (analytics, consent-gated): aggregated usage stats.</li>
