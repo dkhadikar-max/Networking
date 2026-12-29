@@ -6469,6 +6469,8 @@ app.get('/api/me/export', auth, async (req, res) => {
         id: user.id,
         name: user.name,
         email: user.email,
+        birth_date: user.birth_date,
+        gender: user.gender,
         bio: user.bio,
         headline: user.headline,
         location: user.location,
@@ -7112,6 +7114,16 @@ function canonicalProfileIntent(value) {
   return recognized ? canonicalIntentSlug(recognized) : null;
 }
 
+const GENDERS = ['woman', 'man', 'nonbinary', 'undisclosed'];
+// Whole years between a YYYY-MM-DD birthday and `now`; null when it isn't a real past date.
+function ageOn(birthDate, now) {
+  if (typeof birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return null;
+  const born = new Date(birthDate + 'T00:00:00Z');
+  if (Number.isNaN(born.getTime()) || born.toISOString().slice(0, 10) !== birthDate || born > now) return null;
+  const hadBirthday = now.toISOString().slice(5, 10) >= birthDate.slice(5);
+  return now.getUTCFullYear() - born.getUTCFullYear() - (hadBirthday ? 0 : 1);
+}
+
 // ── UPDATE ME ──
 app.put('/api/me', auth, async (req, res) => {
   try {
@@ -7177,6 +7189,18 @@ app.put('/api/me', auth, async (req, res) => {
       'skills','interests','currently_exploring','working_on','interested_in','intent','headline','profession'];
     const updates = {};
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+
+    // Birthday and gender (migration 031). Private: not in PUBLIC_USER_FIELDS.
+    if (req.body.birth_date !== undefined) {
+      const age = ageOn(req.body.birth_date, new Date());
+      if (age === null || age > 120) return res.status(400).json({ error: 'Enter your real date of birth' });
+      if (age < 18) return res.status(400).json({ error: 'You need to be 18 or older to use BYN', code: 'UNDER_18' });
+      updates.birth_date = req.body.birth_date;
+    }
+    if (req.body.gender !== undefined) {
+      if (req.body.gender !== null && !GENDERS.includes(req.body.gender)) return res.status(400).json({ error: 'Choose one of the listed options' });
+      updates.gender = req.body.gender;
+    }
 
     if (whyNowOnFor(user)) {
       const checked = whyNow.validateProfileFields(req.body, user, Date.now());
@@ -8349,12 +8373,14 @@ app.post('/api/why-now/count', whyNowLimiter, auth, (req, res) => {
 // migration 029 is applied, and an unknown column there would make every account deletion fail.
 // Returns false (after logging) if anything may be left behind; the caller must then stop.
 async function clearWhyNowData(id) {
-  const [{ error: userErr }, { error: reportErr }] = await Promise.all([
+  const [{ error: userErr }, { error: privateErr }, { error: reportErr }] = await Promise.all([
     supabase.from('users').update({ right_now: null, can_help: null, company_name: null, company_website: null,
       careers_url: null, company_update: null }).eq('id', id),
+    // On its own: before migration 031 this fails as a missing column, which must not stop the line above.
+    supabase.from('users').update({ birth_date: null, gender: null }).eq('id', id),
     supabase.from('insight_reports').delete().or(`reporter_id.eq.${id},about_id.eq.${id}`),
   ]);
-  const failed = [userErr, reportErr].filter(e => e && !isMissingSchema(e));
+  const failed = [userErr, privateErr, reportErr].filter(e => e && !isMissingSchema(e));
   failed.forEach(e => console.error(`[account deletion] Why Now cleanup FAILED for ${id}:`, e.message));
   return failed.length === 0;
 }
@@ -9116,6 +9142,8 @@ app.get('/api/admin/users', adminAuth, async (req, res) => {
     const { data: allUsers } = await supabase.from('users').select('*').order('created_at', { ascending: false }).limit(1000);
     res.json((allUsers || []).map(u => {
       const u2 = clean(u);
+      delete u2.birth_date; // nothing on the admin page needs these two
+      delete u2.gender;
       // Locked spec: "active" BYN user = email_verified AND onboarding
       // complete. Admin still shows every account (including incomplete
       // registrations, for moderation visibility) — this only labels which

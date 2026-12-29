@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import AboutYou, { birthDateOf, type AboutAnswer, type Gender } from './AboutYou';
 import { IconNetwork, IconCompass, IconRocket, IconTeam, IconBriefcase, IconTarget, IconGraduate, IconBook, IconGlobe, IconTrendUp } from './icons';
 
 const INTENTS = [
@@ -18,15 +19,46 @@ const INTENTS = [
 
 const MAX = 3;
 
+const SEEKING_EXAMPLE: Record<string, string> = {
+  'Find Co-founder': 'e.g. a co-founder who can build mobile apps',
+  'Find Clients': 'e.g. restaurants that need a new website',
+  'Hiring': 'e.g. a designer for a health app',
+  'Find Opportunities': 'e.g. startups that need a video editor',
+  'Investment Opportunities': 'e.g. investors who back food brands',
+  'Mentorship': 'e.g. someone who has grown a small shop',
+};
+
+export type GoalAnswer = { intents: string[]; seeking: string; birth_date?: string; gender?: Gender };
+
 interface Props {
-  onNext: (intents: string[]) => void;
+  onNext: (answer: GoalAnswer) => void;
+  askAbout: boolean; // no birthday on the account yet
   loading: boolean;
   initial?: string[];
+  initialSeeking?: string;
 }
 
-export default function IntentSelector({ onNext, loading, initial = [] }: Props) {
+export default function IntentSelector({ onNext, askAbout, loading, initial = [], initialSeeking = '' }: Props) {
   // Ordered: the first pick is the main goal the match engine uses.
   const [selected, setSelected] = useState<string[]>(initial.slice(0, MAX));
+  const [seeking, setSeeking] = useState(initialSeeking);
+  const [about, setAbout] = useState<AboutAnswer>({ day: '', month: '', year: '', gender: null });
+  const [aboutError, setAboutError] = useState('');
+
+  function submit() {
+    const answer: GoalAnswer = { intents: selected, seeking: seeking.trim() };
+    if (askAbout) {
+      const birth_date = birthDateOf(about);
+      if (!birth_date) {
+        setAboutError('Choose the day, month and year you were born.');
+        document.getElementById(!about.day ? 'ob-birth-day' : !about.month ? 'ob-birth-month' : !about.year ? 'ob-birth-year' : 'ob-birth-day')?.focus();
+        return;
+      }
+      answer.birth_date = birth_date;
+      if (about.gender) answer.gender = about.gender;
+    }
+    onNext(answer);
+  }
 
   const toggle = (label: string) => {
     setSelected(prev => prev.includes(label)
@@ -68,12 +100,22 @@ export default function IntentSelector({ onNext, loading, initial = [] }: Props)
         })}
       </div>
 
+      {/* Compared with what others work on and can help with, and shown as "Looking for" on the card. */}
+      <div className="ob-section" style={{ marginTop: 24 }}>
+        <label className="ob-label" htmlFor="ob-seeking">Who would you like to meet? <small>optional</small></label>
+        <p className="ob-help">The more exact you are, the better we can say why someone is worth talking to.</p>
+        <input id="ob-seeking" className="ob-input" value={seeking} onChange={e => setSeeking(e.target.value)} maxLength={140}
+          placeholder={SEEKING_EXAMPLE[selected[0]] ?? 'e.g. people who run small online shops'} />
+      </div>
+
+      {askAbout && <AboutYou value={about} onChange={v => { setAbout(v); setAboutError(''); }} error={aboutError} />}
+
       <div className="ob-actionbar">
         <div className="ob-actionbar-inner">
           <button
             type="button"
             className="ob-btn ob-btn-primary"
-            onClick={() => onNext(selected)}
+            onClick={submit}
             disabled={selected.length === 0 || loading}
           >
             {loading ? 'Saving…' : 'Continue'}

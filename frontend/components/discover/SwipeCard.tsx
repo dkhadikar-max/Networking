@@ -11,7 +11,6 @@ import {
   IconLocation,
   IconChevronRight,
   IconTrust,
-  IconIntent,
   IconInsight,
   IconConnect,
 } from '@/components/ui/BynIcons';
@@ -66,6 +65,13 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
   const verified = (user as { identity_verified?: boolean })?.identity_verified ?? user?.verified ?? false;
   const intent = user?.intent;
   const intentText = intent ? formatIntent(intent) : null;
+
+  const interests = (user?.interests ?? []).slice(0, 4).join(', ');
+  // The member's own words first; their goal and interests stand in for what they haven't written.
+  const facts = [
+    currently_exploring ? { label: 'Looking for', text: currently_exploring } : intentText ? { label: 'Goal', text: intentText } : null,
+    working_on ? { label: 'Working on', text: working_on } : interests ? { label: 'Into', text: interests } : null,
+  ].filter(f => f !== null);
 
   const matchReasons: string[] = profile?.matchReasons ?? (profile?.insight ? [profile.insight] : []);
 
@@ -197,11 +203,10 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
           so the phone would claim a sideways swipe on the photo as a scroll
           and cancel the drag. */}
       <div className="w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar" style={{ touchAction: 'pan-y' }}>
-       <div className="h-full" style={{ touchAction: 'pan-y' }}>
+       <div className={`h-full ${facts.length > 1 ? 'swipe-facts-2' : 'swipe-facts-1'}`} style={{ touchAction: 'pan-y' }}>
 
-        {/* --- PHOTO — fills the card; a sliver of the details shows below it
-            so it's clear the card scrolls. --- */}
-        <section className="relative w-full shrink-0" style={{ height: 'calc(100% - 56px)', minHeight: 300 }}>
+        {/* --- PHOTO: everything the two facts below it don't need --- */}
+        <section className="swipe-photo relative w-full shrink-0">
           <PhotoFrame
             photos={photos}
             name={name}
@@ -221,17 +226,17 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
               aria-label={`View more about ${name}`}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 className="text-[28px] font-extrabold flex items-center gap-2 tracking-tight" style={{ lineHeight: 1.15 }}>
-                  <span className="truncate">{name}</span>
+                <h1 className="swipe-name font-extrabold flex items-center gap-2 tracking-tight" style={{ lineHeight: 1.15 }}>
+                  <span className="min-w-0 break-words line-clamp-2">{name}</span>
                   {verified && <IconVerified size={20} className="shrink-0" />}
                 </h1>
                 {headline && (
                   <p className="text-[15px] font-semibold text-white/95 mt-1 truncate" style={{ lineHeight: 1.35 }}>{headline}</p>
                 )}
-                {location && (
-                  <p className="text-[13px] text-white/85 flex items-center gap-1.5 mt-1 font-medium">
-                    <IconLocation size={14} className="shrink-0" />
-                    <span className="truncate">{location}</span>
+                {(location || trustScore != null) && (
+                  <p className="text-[13px] text-white/90 flex items-center gap-3 mt-1 font-medium">
+                    {location && <span className="flex items-center gap-1 min-w-0"><IconLocation size={14} className="shrink-0" /><span className="truncate">{location}</span></span>}
+                    {trustScore != null && <span className="flex items-center gap-1 shrink-0"><IconTrust size={14} className="shrink-0" />Trust {trustScore}</span>}
                   </p>
                 )}
                 {/* The strongest reason sits on the photo, so it's seen without scrolling. */}
@@ -248,27 +253,18 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
           </PhotoFrame>
         </section>
 
-        <section style={{ padding: '0 20px' }}>
-          {(trustScore != null || intentText) && (
-            <div className="flex flex-wrap items-center gap-2 pt-3.5">
-              {trustScore != null && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200/70 text-[#157A6E] text-[12px] font-semibold">
-                  <IconTrust size={13} className="text-[#157A6E]" />
-                  <span>Trust Score {trustScore}</span>
-                </div>
-              )}
-              {intentText && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FFF0EB] border border-[#FFCCBC] text-[#E65100] text-[12px] font-semibold">
-                  <IconIntent size={13} className="text-[#E65100]" />
-                  <span>Looking for: {intentText}</span>
-                </div>
-              )}
+        {/* The two facts that decide it, always in full view: the photo leaves exactly this much room. */}
+        <section className="swipe-facts">
+          {facts.map(f => (
+            <div key={f.label}>
+              <h2 className="text-[12px] font-semibold text-slate-500" style={{ lineHeight: 1.3 }}>{f.label}</h2>
+              <p className="swipe-fact text-[15px] font-semibold text-slate-900">{f.text}</p>
             </div>
-          )}
+          ))}
         </section>
 
         {/* --- WHY YOU MATCH: every reason; the strongest is also on the photo --- */}
-        {matchReasons.length > 0 && (
+        {matchReasons.length > 1 && (
           <section style={{ margin: '20px 0 0', padding: '0 20px' }}>
             <div className="rounded-xl border border-[#157A6E]/15 bg-gradient-to-br from-teal-50 to-emerald-50 px-3.5 py-3">
               <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#157A6E] mb-1">
@@ -282,41 +278,12 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
           </section>
         )}
 
-        {/* --- BUILDING — short preview, not the full paragraph --- */}
-        {working_on && (
-          <section style={{ margin: '20px 0 0', padding: '0 20px' }}>
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#157A6E] mb-1.5">
-              Building
-            </h2>
-            <p
-              className="text-[14px] text-slate-700 font-normal leading-relaxed"
-              style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-            >
-              {working_on}
-            </p>
-          </section>
-        )}
-
-        {/* --- LOOKING FOR — short preview --- */}
-        {currently_exploring && (
-          <section style={{ margin: '16px 0 0', padding: '0 20px' }}>
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#157A6E] mb-1.5">
-              Looking For
-            </h2>
-            <p
-              className="text-[14px] text-slate-700 font-normal leading-relaxed"
-              style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-            >
-              {currently_exploring}
-            </p>
-          </section>
-        )}
         <div className="h-6" />
        </div>
       </div>
 
       {/* --- FLOATING ACTION CONTROLS — the final decision, not narrative content --- */}
-      <div className="shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 py-3.5 flex items-center gap-3 z-30 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
+      <div className="shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-5 py-3 flex items-center gap-3 z-30 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
         <button
           type="button"
           onClick={() => flyOut(-1)}

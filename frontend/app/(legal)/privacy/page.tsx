@@ -23,7 +23,8 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Account data:</strong> name, email address, hashed password, and the date you created your account.</li>
           <li><strong>Profile data:</strong> bio, headline, profession, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, and what you are working on.</li>
-          <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these in <em>Edit Profile</em>.</li>
+          <li><strong>Birthday and gender:</strong> your date of birth, to check that you are 18 or older, and your gender if you choose to give it. Other members never see either.</li>
+          <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these when you join or in <em>Edit Profile</em>.</li>
           <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your matches asked for and what you chose to share.</li>
           <li><strong>LinkedIn data:</strong> only if you continue with or connect LinkedIn: your LinkedIn account ID, name, email address and photo address. Other users see only the words &ldquo;LinkedIn connected&rdquo;.</li>
           <li><strong>GitHub data:</strong> only if you continue with or connect GitHub: your GitHub account ID, username and photo address. If you sign in with GitHub, we also use your GitHub name and main email address to find or create your account. We check that the account is at least 30 days old but do not keep its date. Other users see only the words &ldquo;GitHub connected&rdquo;.</li>
@@ -48,6 +49,8 @@ export default function PrivacyPage() {
             {[
               ['Provide the platform and match you with other users', 'Contract (Art. 6.1.b)'],
               ['Verify your email address', 'Contract (Art. 6.1.b)'],
+              ['Check that you are 18 or older, using your date of birth', 'Legitimate interest (Art. 6.1.f)'],
+              ['Understand who uses BYN, using your gender if you give it', 'Consent (Art. 6.1.a)'],
               ['Sign you in with LinkedIn or GitHub, if you choose to use one', 'Consent (Art. 6.1.a)'],
               ['Check that a real person is joining, by asking new members to connect LinkedIn, GitHub or a work email, and show which one is connected', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
               ['Share your phone number or contact email with a match who asks for it, only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],

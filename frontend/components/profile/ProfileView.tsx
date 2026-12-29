@@ -10,6 +10,7 @@ import { formatIntent } from '@/lib/intent';
 import ContactSharingSettings from '@/components/profile/ContactSharingSettings';
 import DeleteAccount from '@/components/safety/DeleteAccount';
 import MemberSafetyMenu from '@/components/safety/MemberSafetyMenu';
+import ProfileReminder from '@/components/profile/ProfileReminder';
 import ConnectedAccounts from '@/components/profile/ConnectedAccounts';
 import {
   IconBack,
@@ -168,6 +169,8 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
         {/* --- 2. REAL VERTICAL EDITORIAL PAGE (Tighter natural rhythm) --------------- */}
         <div className="w-full" style={{ paddingBottom: '96px' }}>
         
+        {isSelf && <ProfileReminder />}
+
         {/* --- A. PHOTO CARD — same card and framing as Discover --- */}
         <section className="px-3 pt-3">
           <div
@@ -353,7 +356,7 @@ export default function ProfileView({ user, isSelf, connected, connectionId, onC
         )}
 
         {/* -- CONNECTED ACCOUNTS — self only (see ConnectedAccounts). -- */}
-        {isSelf && <ConnectedAccounts />}
+        {isSelf && <div id="connected-accounts" style={{ scrollMarginTop: 64 }}><ConnectedAccounts /></div>}
 
         {/* -- CONTACT SHARING — self only (see ContactSharingSettings). -- */}
         {isSelf && <ContactSharingSettings />}

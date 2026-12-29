@@ -210,6 +210,8 @@ async function main() {
     await q(DDL); await before.query(DDL);
     const migration = fs.readFileSync(path.join(here, 'migrations', '029_why_now.sql'), 'utf8');
     await q(migration); await q(migration); // and it is safe to re-run
+    const birthday = fs.readFileSync(path.join(here, 'migrations', '031_birthday_gender.sql'), 'utf8');
+    await q(birthday); await q(birthday);
     const T = makeTranslator(pool), T0 = makeTranslator(before); translators.push(T.server, T0.server);
     for (const t of translators) await new Promise(r => t.listen(0, '127.0.0.1', r));
     const [on, off, trial] = await Promise.all([
@@ -359,12 +361,33 @@ async function main() {
     check('reports over 30 days old are gone, newer ones stay', (await q('SELECT reporter_id FROM insight_reports WHERE line_kind=\'reason\'')).rows.map(x => x.reporter_id).join() === d2);
     check('the server runs it at start', on.out.includes('Server on port') && !/WhyNow\] daily job failed/.test(on.out), on.out.slice(-300));
 
+    console.log('\n--- birthday and gender (migration 031) ---');
+    const born = years => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - years); return d; };
+    const iso = d => d.toISOString().slice(0, 10), after = d => new Date(d.getTime() + 864e5);
+    const kept = async () => (await one(`SELECT birth_date::text AS b, gender AS g FROM users WHERE id=$1`, [arjun]));
+    for (const bad of ['1990-02-31', '31/01/1990', '', null, 19900131, '1800-01-01', iso(after(new Date()))]) {
+      r = await on.call('PUT', '/api/me', arjun, { birth_date: bad, right_now: 'must not be saved' });
+      check(`birthday ${JSON.stringify(bad)} -> 400, nothing saved`, r.status === 400 && (await kept()).b === null && (await one('SELECT right_now FROM users WHERE id=$1', [arjun])).right_now !== 'must not be saved', r);
+    }
+    r = await on.call('PUT', '/api/me', arjun, { birth_date: iso(after(born(18))) });
+    check('18 tomorrow -> refused, and says why', r.status === 400 && r.body?.code === 'UNDER_18' && /18/.test(r.body.error) && (await kept()).b === null, r);
+    r = await on.call('PUT', '/api/me', arjun, { birth_date: iso(born(18)) });
+    check('18 today -> accepted', r.status === 200 && (await kept()).b === iso(born(18)), r.body?.error);
+    r = await on.call('PUT', '/api/me', arjun, { gender: 'something' });
+    check('a gender not on the list -> 400', r.status === 400 && (await kept()).g === null, r);
+    r = await on.call('PUT', '/api/me', arjun, { birth_date: '1990-05-17', gender: 'nonbinary' });
+    check('both saved, and the member sees their own', r.status === 200 && (await kept()).b === '1990-05-17' && (await kept()).g === 'nonbinary' && r.body?.gender === 'nonbinary', r.body?.error);
+    r = await on.call('GET', `/api/profiles/${arjun}`, maya);
+    check('another member never gets them', r.status === 200 && !('birth_date' in r.body) && !('gender' in r.body) && !JSON.stringify(r.body).includes('1990-05-17'), Object.keys(r.body || {}));
+    r = await on.call('GET', '/api/me/export', arjun);
+    check('they are in the member\'s own export', String(r.body?.profile?.birth_date).startsWith('1990-05-17') && r.body.profile.gender === 'nonbinary', r.body?.profile);
+
     console.log('\n--- export and deletion ---');
     r = await on.call('GET', '/api/me/export', arjun);
     check('export has the new fields', r.body?.profile?.company_name === 'Tallyroute' && r.body.profile.company_update?.text === NEWS.text && r.body.profile.can_help?.topic === 'customer onboarding', r.body?.profile);
     check('...but not who reported him', Array.isArray(r.body?.insight_reports) && r.body.insight_reports.length === 0, r.body?.insight_reports);
     check('the reporter\'s export has the report', (await on.call('GET', '/api/me/export', maya)).body?.insight_reports?.length === 1);
-    const gone = async id => { const u = await one('SELECT * FROM users WHERE id=$1', [id]); return !!u.deleted_at && ['right_now', 'can_help', 'company_name', 'company_website', 'careers_url', 'company_update'].every(k => u[k] === null)
+    const gone = async id => { const u = await one('SELECT * FROM users WHERE id=$1', [id]); return !!u.deleted_at && ['right_now', 'can_help', 'company_name', 'company_website', 'careers_url', 'company_update', 'birth_date', 'gender'].every(k => u[k] === null)
       && (await q('SELECT 1 FROM insight_reports WHERE reporter_id=$1 OR about_id=$1', [id])).rows.length === 0; };
     if (!KEEP) {
       T.failNext.add('DELETE insight_reports');

@@ -3,6 +3,8 @@
 
 import { useState } from 'react';
 import { apiUpload } from '@/lib/api';
+import { shrinkPhoto } from '@/lib/shrinkPhoto';
+import type { User } from '@/lib/types';
 import OpportunityTags from './OpportunityTags';
 import StrengthMeter from './StrengthMeter';
 import { IconCamera } from './icons';
@@ -14,9 +16,11 @@ export type ProfileSubmit = {
   working_on?: string;
   headline?: string;
 };
+export type HelpAnswer = NonNullable<User['can_help']>;
 
 interface Props {
-  onNext: (data: ProfileSubmit) => void;
+  onNext: (data: ProfileSubmit, help: HelpAnswer | null) => void;
+  onPhotos: (photos: string[]) => void;
   loading: boolean;
   // From the signed-in user, so a resumed session shows what's already there.
   name?: string | null;
@@ -24,17 +28,21 @@ interface Props {
   existingPhoto?: string | null;
   initialLocation?: string | null;
   initialInterests?: string[];
+  initialWorkingOn?: string | null;
+  initialHelp?: User['can_help'];
 }
 
-export default function ProfileCompletion({ onNext, loading, name, intent, existingPhoto, initialLocation, initialInterests = [] }: Props) {
+export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialWorkingOn, initialHelp }: Props) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(existingPhoto ?? null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [location, setLocation] = useState(initialLocation ?? '');
   const [interests, setInterests] = useState<string[]>(initialInterests);
   const [moreOpen, setMoreOpen] = useState(false);
   const [bio, setBio] = useState('');
-  const [workingOn, setWorkingOn] = useState('');
+  const [workingOn, setWorkingOn] = useState(initialWorkingOn ?? '');
+  const [helpTopic, setHelpTopic] = useState(initialHelp?.topic ?? '');
   const [headline, setHeadline] = useState('');
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -43,11 +51,15 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
     setUploading(true);
     setPhotoError(null);
     try {
+      const small = await shrinkPhoto(file);
+      setPreviewUrl(small.preview); // on screen at once, while it uploads
       const fd = new FormData();
-      fd.append('photo', file);
-      const res = await apiUpload<{ url: string }>('/api/me/photos', fd);
-      setPhotoUrl(res?.url ?? URL.createObjectURL(file));
+      fd.append('photo', small.file);
+      const res = await apiUpload<{ url: string; photos: string[] }>('/api/me/photos', fd);
+      setPhotoUrl(res.url);
+      onPhotos(res.photos);
     } catch {
+      setPreviewUrl(null);
       setPhotoError('That upload didn’t work. Try another photo (JPG or PNG).');
     } finally {
       setUploading(false);
@@ -55,6 +67,8 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
     }
   }
 
+  const shownPhoto = previewUrl ?? photoUrl;
+  const topic = helpTopic.trim();
   const bioTrim = bio.trim();
   const bioTooShort = bioTrim.length > 0 && bioTrim.length < 10;
 
@@ -78,7 +92,8 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
       bio: bioTrim || undefined,
       working_on: workingOn.trim() || undefined,
       headline: headline.trim() || undefined,
-    });
+      // "Advise" is what the question asks about; a choice made earlier in the profile editor is kept.
+    }, topic ? { modes: initialHelp?.modes?.length ? initialHelp.modes : ['advise'], topic } : null);
   }
 
   return (
@@ -92,13 +107,13 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
         <div className="ob-photo" data-has={!!photoUrl}>
           <label htmlFor="ob-photo-input" className="ob-photo-ring" tabIndex={0}
             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('ob-photo-input')?.click(); } }}>
-            {photoUrl ? <img src={photoUrl} alt="Your profile photo" />
+            {shownPhoto ? <img src={shownPhoto} alt="Your profile photo" />
               : uploading ? <span style={{ width: 22, height: 22, borderRadius: '50%', border: '2.5px solid #157A6E', borderTopColor: 'transparent', animation: 'spin .7s linear infinite' }} />
               : <IconCamera />}
           </label>
           <div style={{ minWidth: 0 }}>
-            <p className="ob-photo-title">{photoUrl ? 'Looking good' : 'Add a photo'} <span style={{ color: '#B45309', fontSize: 12, fontWeight: 700 }}>{photoUrl ? '' : 'Required'}</span></p>
-            <p className="ob-photo-text">{photoUrl ? 'This is what people see on your card.' : 'Discover only shows people with a real photo, so this one’s needed.'}</p>
+            <p className="ob-photo-title">{shownPhoto ? 'Looking good' : 'Add a photo'} <span style={{ color: '#B45309', fontSize: 12, fontWeight: 700 }}>{shownPhoto ? '' : 'Required'}</span></p>
+            <p className="ob-photo-text">{shownPhoto ? 'This is what people see on your card.' : 'Discover only shows people with a real photo, so this one’s needed.'}</p>
             <label htmlFor="ob-photo-input" className="ob-btn ob-btn-secondary ob-btn-sm" style={{ display: 'inline-flex' }}>
               {uploading ? 'Uploading…' : photoUrl ? 'Change photo' : 'Upload photo'}
             </label>
@@ -106,6 +121,20 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
           <input id="ob-photo-input" type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploading} style={{ display: 'none' }} />
         </div>
         {photoError && <p role="alert" style={{ fontSize: 13, color: '#B45309', margin: '8px 2px 0' }}>{photoError}</p>}
+      </div>
+
+      {/* What a match insight is written from (server: why-now.js) */}
+      <div className="ob-section">
+        <label className="ob-label" htmlFor="ob-working">What are you working on? <small>optional</small></label>
+        <p className="ob-help">A business, a job, a project or your studies.</p>
+        <input id="ob-working" className="ob-input" maxLength={140} value={workingOn} onChange={e => setWorkingOn(e.target.value)}
+          placeholder="e.g. a stock app for restaurants" />
+      </div>
+      <div className="ob-section">
+        <label className="ob-label" htmlFor="ob-help-topic">What could you give advice on? <small>optional</small></label>
+        <p className="ob-help">When you match with someone who needs it, we tell them.</p>
+        <input id="ob-help-topic" className="ob-input" maxLength={60} value={helpTopic} onChange={e => setHelpTopic(e.target.value)}
+          placeholder="e.g. selling to restaurants" />
       </div>
 
       {/* City */}
@@ -144,11 +173,6 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
                 : <p className="ob-count">{bio.length}/180</p>}
             </div>
             <div>
-              <label className="ob-label" htmlFor="ob-working">What are you building or working on?</label>
-              <textarea id="ob-working" className="ob-input" rows={2} maxLength={200} value={workingOn} onChange={e => setWorkingOn(e.target.value)}
-                placeholder="e.g. A B2B tool for restaurant inventory" />
-            </div>
-            <div>
               <label className="ob-label" htmlFor="ob-headline">Headline</label>
               <input id="ob-headline" className="ob-input" maxLength={80} value={headline} onChange={e => setHeadline(e.target.value)}
                 placeholder="e.g. Founder · B2B SaaS" />
@@ -160,9 +184,9 @@ export default function ProfileCompletion({ onNext, loading, name, intent, exist
       <div className="ob-actionbar">
         <div className="ob-actionbar-inner">
           <button type="submit" className="ob-btn ob-btn-primary" disabled={loading || uploading || !photoUrl}>
-            {loading ? 'Saving…' : 'See my matches'}
+            {loading ? 'Saving…' : uploading ? 'Adding your photo…' : 'See my matches'}
           </button>
-          <p className="ob-actionbar-note">{photoUrl ? 'You can edit all of this later in your profile.' : 'Add a photo to continue'}</p>
+          <p className="ob-actionbar-note">{shownPhoto ? 'You can edit all of this later in your profile.' : 'Add a photo to continue'}</p>
         </div>
       </div>
     </form>
