@@ -3432,6 +3432,8 @@ function cleanPublic(u) {
   if (!u) return null;
   const r = {};
   for (const k of PUBLIC_USER_FIELDS) if (u[k] !== undefined) r[k] = u[k];
+  // Only if they chose to show it (migration 032): companies typed before that were promised to matches only.
+  if (u.company_public === true && u.company_name) r.company_name = u.company_name;
   // Computed, not raw — every client-facing view of another user's premium
   // badge/status must reflect actual current entitlement, not the stored
   // boolean (isPremiumActive defined near the auth cache, further down).
@@ -6487,6 +6489,7 @@ app.get('/api/me/export', auth, async (req, res) => {
         right_now: user.right_now,
         can_help: user.can_help,
         company_name: user.company_name,
+        company_public: user.company_public,
         company_website: user.company_website,
         careers_url: user.careers_url,
         company_update: user.company_update,
@@ -7202,6 +7205,17 @@ app.put('/api/me', auth, async (req, res) => {
       updates.gender = req.body.gender;
     }
 
+    // Company, and whether others see it on the profile (migration 032). Open to everyone, unlike the Why Now part.
+    const company = whyNow.validateProfileFields({ company_name: req.body.company_name }, user, Date.now());
+    if (company.error) return res.status(400).json({ error: company.error });
+    Object.assign(updates, company.updates);
+    if (req.body.company_public !== undefined) {
+      if (typeof req.body.company_public !== 'boolean') return res.status(400).json({ error: 'company_public must be true or false' });
+      updates.company_public = req.body.company_public;
+    }
+    // Showing one company is no permission to show the next one typed after it was cleared.
+    if (updates.company_name === null) updates.company_public = false;
+
     if (whyNowOnFor(user)) {
       const checked = whyNow.validateProfileFields(req.body, user, Date.now());
       if (checked.error) return res.status(400).json({ error: checked.error });
@@ -7612,6 +7626,7 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
       'trust_score','profile_score','is_profile_complete','premium',
       'banned','role','last_active','verification',
       'instagram','linkedin','website','created_at',
+      'headline','profession','company_name','company_public',
     ].join(',');
 
     // Exclusion sets (swipes/connections/blocks) and the candidate pool are
@@ -10715,10 +10730,12 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
       if (!proof.yes) return res.status(403).json({ error: 'To join BYN, connect LinkedIn, GitHub or a work email at buildyournetwork.online first.', code: 'JOIN_PROOF_REQUIRED' });
     }
 
-    const { headline, bio, profession, industry, experience_level, location, interests, working_on, skills, education, work, social_links } = req.body;
+    const { headline, bio, profession, company_name, industry, experience_level, location, interests, working_on, skills, education, work, social_links } = req.body;
 
     // Validate
     const errors = [];
+    const company = whyNow.validateProfileFields({ company_name }, user, Date.now());
+    if (company.error) errors.push({ field: 'company_name', error: company.error });
     let cleanHeadline = headline ? String(headline).trim().slice(0, 80) : undefined;
     if (cleanHeadline === '') cleanHeadline = undefined;
 
@@ -10745,7 +10762,9 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     if (cleanHeadline !== undefined) userUpdates.headline  = sanitize(cleanHeadline);
     if (cleanBio      !== undefined) userUpdates.bio       = sanitize(cleanBio);
     if (profession) userUpdates.profession  = sanitize(String(profession).trim().slice(0, 100));
-    if (industry)   userUpdates.industry    = sanitize(String(industry).trim().slice(0, 100));
+    // This screen says the company is shown on the profile (migration 032).
+    if (company.updates.company_name) Object.assign(userUpdates, { company_name: company.updates.company_name, company_public: true });
+    if (industry)   userUpdates.industry    =sanitize(String(industry).trim().slice(0, 100));
     if (cleanExp)   userUpdates.experience_level = cleanExp;
     if (location)   userUpdates.location    = sanitize(String(location).trim().slice(0, 100));
     if (working_on) userUpdates.working_on  = sanitize(String(working_on).trim().slice(0, 200));

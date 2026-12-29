@@ -5,6 +5,7 @@ import { animate, motion, useMotionValue, useTransform, type MotionValue, type P
 import PhotoFrame from '@/components/ui/PhotoFrame';
 import type { DiscoverProfile, User } from '@/lib/types';
 import { formatIntent } from '@/lib/intent';
+import { workLine } from '@/lib/workLine';
 import {
   IconPriority,
   IconVerified,
@@ -55,7 +56,7 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
   const user = (profile?.user ?? profile ?? {}) as User;
   const name = user?.name || 'Someone';
   const photos = user?.photos && user.photos.length > 0 ? user.photos : [];
-  const headline = user?.headline;
+  const work = workLine(user);
   const location = user?.location;
 
   const working_on = user?.working_on;
@@ -230,8 +231,8 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
                   <span className="min-w-0 break-words line-clamp-2">{name}</span>
                   {verified && <IconVerified size={20} className="shrink-0" />}
                 </h1>
-                {headline && (
-                  <p className="text-[15px] font-semibold text-white/95 mt-1 truncate" style={{ lineHeight: 1.35 }}>{headline}</p>
+                {work && (
+                  <p className="text-[15px] font-semibold text-white/95 mt-1 truncate" style={{ lineHeight: 1.35 }}>{work}</p>
                 )}
                 {(location || trustScore != null) && (
                   <p className="text-[13px] text-white/90 flex items-center gap-3 mt-1 font-medium">

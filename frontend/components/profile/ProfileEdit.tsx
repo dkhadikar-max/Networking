@@ -73,6 +73,8 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
   const [skillInput, setSkillInput] = useState('');
   const [customInterestInput, setCustomInterestInput] = useState('');
   const [whyNow, setWhyNow] = useState(() => whyNowFormOf(user));
+  // Off only for a company typed when BYN said just matches would see it.
+  const [showCompany, setShowCompany] = useState(user.company_name ? user.company_public === true : true);
 
   function field(key: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -176,7 +178,8 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { ...form, interests, skills, remote, ...(user.why_now_enabled ? whyNowPayload(whyNow) : {}) };
+      const payload = { ...form, interests, skills, remote, ...(user.why_now_enabled ? whyNowPayload(whyNow) : {}),
+        company_name: whyNow.company_name, company_public: showCompany && !!whyNow.company_name.trim() };
       const updated = await apiPut<User>('/api/me', payload);
       toast('Profile saved', 'success');
       onSave(updated);
@@ -308,7 +311,17 @@ export default function ProfileEdit({ user, onSave, onCancel }: Props) {
           </div>
           <div>
             <label className="pe-label">Current role</label>
-            <input type="text" value={form.profession} onChange={field('profession')} maxLength={100} placeholder="e.g. Product Manager" className="pe-input" />
+            <input type="text" value={form.profession} onChange={field('profession')} maxLength={100} placeholder="e.g. Founder" className="pe-input" />
+          </div>
+          <div>
+            <label className="pe-label" htmlFor="pe-company">Company</label>
+            <input id="pe-company" type="text" value={whyNow.company_name} onChange={e => setWhyNow(w => ({ ...w, company_name: e.target.value }))} maxLength={80} placeholder="e.g. Tallyroute" autoComplete="organization" className="pe-input" />
+            {whyNow.company_name.trim() && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, color: 'var(--sub)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={showCompany} onChange={e => setShowCompany(e.target.checked)} style={{ width: 16, height: 16, accentColor: '#157A6E' }} />
+                Show my company on my profile
+              </label>
+            )}
           </div>
           <div>
             <label className="pe-label">Location</label>

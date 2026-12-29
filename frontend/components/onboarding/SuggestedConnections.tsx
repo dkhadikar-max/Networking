@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { workLine } from '@/lib/workLine';
 import { motion } from 'framer-motion';
 import Avatar from '@/components/ui/Avatar';
 import { apiGet, apiPost } from '@/lib/api';
@@ -12,6 +13,7 @@ interface Profile {
   name: string;
   headline: string | null;
   profession: string | null;
+  company_name?: string | null;
   location: string | null;
   photos: string[];
   interests: string[];
@@ -82,7 +84,7 @@ export default function SuggestedConnections({ firstName, profiles, ready, onDon
                 <Avatar src={p.photos?.[0]} name={p.name} size={56} className="shrink-0" />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <p className="ob-match-name">{p.name}</p>
-                  <p className="ob-match-line">{p.headline ?? p.profession ?? 'BYN member'}</p>
+                  <p className="ob-match-line">{workLine(p) ?? 'BYN member'}</p>
                   {p.location && <p className="ob-match-line" style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}><IconPin size={11} />{p.location}</p>}
                   {why && <span className="ob-match-why">{why}</span>}
                 </div>

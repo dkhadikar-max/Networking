@@ -15,7 +15,9 @@ export default function FinishQuestions({ user, onClose }: { user: User; onClose
   const { setUser } = useAuth();
   const router = useRouter();
   const [ask] = useState(() => missingAnswers(user)); // fixed while open, so nothing moves while typing
-  const [text, setText] = useState({ seeking: '', working: '', help: '', city: '', bio: '' });
+  const [text, setText] = useState({ role: '', company: '', seeking: '', working: '', help: '', city: '', bio: '' });
+  // One they already gave is theirs to show from Edit Profile, not asked for again here.
+  const [askCompany] = useState(!user.company_name);
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +31,7 @@ export default function FinishQuestions({ user, onClose }: { user: User; onClose
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const t = { seeking: text.seeking.trim(), working: text.working.trim(), help: text.help.trim(), city: text.city.trim(), bio: text.bio.trim() };
+  const t = { role: text.role.trim(), company: text.company.trim(), seeking: text.seeking.trim(), working: text.working.trim(), help: text.help.trim(), city: text.city.trim(), bio: text.bio.trim() };
   const something = picked.length > 0 || Object.values(t).some(Boolean);
 
   async function save(): Promise<boolean> {
@@ -38,6 +40,8 @@ export default function FinishQuestions({ user, onClose }: { user: User; onClose
     setSaving(true); setError('');
     try {
       const updated = await apiPut<User>('/api/me', {
+        ...(t.role && { profession: t.role }),
+        ...(t.company && { company_name: t.company, company_public: true }),
         ...(t.seeking && { currently_exploring: t.seeking }),
         ...(t.working && { working_on: t.working }),
         ...(t.help && { can_help: { modes: ['advise'], topic: t.help } }),
@@ -69,6 +73,18 @@ export default function FinishQuestions({ user, onClose }: { user: User; onClose
         <h2 id="fq-title" className="ob-title" style={{ fontSize: 22 }}>Finish your profile</h2>
         <p className="ob-sub" style={{ marginBottom: 18 }}>We use this to tell people why you’re worth talking to. Answer what you like.</p>
 
+        {ask.includes('work') && (
+          <div className="ob-section" style={{ marginBottom: 18 }} role="group" aria-labelledby="fq-work">
+            <div className="ob-label" id="fq-work">What do you do?</div>
+            <p className="ob-help">Shown under your name.</p>
+            <div className={askCompany ? 'ob-pair' : undefined}>
+              <input className="ob-input" aria-label="Your role" maxLength={100} value={text.role} placeholder="Role, e.g. Founder"
+                autoComplete="organization-title" onChange={e => setText(prev => ({ ...prev, role: e.target.value }))} />
+              {askCompany && <input className="ob-input" aria-label="Your company" maxLength={80} value={text.company} placeholder="Company"
+                autoComplete="organization" onChange={e => setText(prev => ({ ...prev, company: e.target.value }))} />}
+            </div>
+          </div>
+        )}
         {ask.includes('seeking') && field('seeking', 'Who would you like to meet?', 'e.g. a co-founder who can build mobile apps', 140)}
         {ask.includes('working') && field('working', 'What are you working on?', 'e.g. a stock app for restaurants', 140)}
         {ask.includes('help') && field('help', 'What could you give advice on?', 'e.g. selling to restaurants', 60)}

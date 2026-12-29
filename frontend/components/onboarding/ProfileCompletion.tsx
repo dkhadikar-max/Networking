@@ -14,7 +14,8 @@ export type ProfileSubmit = {
   interests: string[];
   bio?: string;
   working_on?: string;
-  headline?: string;
+  profession?: string;
+  company_name?: string;
 };
 export type HelpAnswer = NonNullable<User['can_help']>;
 
@@ -28,11 +29,13 @@ interface Props {
   existingPhoto?: string | null;
   initialLocation?: string | null;
   initialInterests?: string[];
+  initialRole?: string | null;
+  initialCompany?: string | null;
   initialWorkingOn?: string | null;
   initialHelp?: User['can_help'];
 }
 
-export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialWorkingOn, initialHelp }: Props) {
+export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialRole, initialCompany, initialWorkingOn, initialHelp }: Props) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(existingPhoto ?? null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -43,7 +46,8 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
   const [bio, setBio] = useState('');
   const [workingOn, setWorkingOn] = useState(initialWorkingOn ?? '');
   const [helpTopic, setHelpTopic] = useState(initialHelp?.topic ?? '');
-  const [headline, setHeadline] = useState('');
+  const [role, setRole] = useState(initialRole ?? '');
+  const [company, setCompany] = useState(initialCompany ?? '');
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -91,7 +95,8 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       interests,
       bio: bioTrim || undefined,
       working_on: workingOn.trim() || undefined,
-      headline: headline.trim() || undefined,
+      profession: role.trim() || undefined,
+      company_name: company.trim() || undefined,
       // "Advise" is what the question asks about; a choice made earlier in the profile editor is kept.
     }, topic ? { modes: initialHelp?.modes?.length ? initialHelp.modes : ['advise'], topic } : null);
   }
@@ -121,6 +126,17 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
           <input id="ob-photo-input" type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploading} style={{ display: 'none' }} />
         </div>
         {photoError && <p role="alert" style={{ fontSize: 13, color: '#B45309', margin: '8px 2px 0' }}>{photoError}</p>}
+      </div>
+
+      <div className="ob-section" role="group" aria-labelledby="ob-work">
+        <div className="ob-label" id="ob-work">What do you do? <small>optional</small></div>
+        <p className="ob-help">Shown under your name, so people know who they’re meeting.</p>
+        <div className="ob-pair">
+          <input className="ob-input" aria-label="Your role" maxLength={100} value={role} onChange={e => setRole(e.target.value)}
+            placeholder="Role, e.g. Founder" autoComplete="organization-title" />
+          <input className="ob-input" aria-label="Your company" maxLength={80} value={company} onChange={e => setCompany(e.target.value)}
+            placeholder="Company" autoComplete="organization" />
+        </div>
       </div>
 
       {/* What a match insight is written from (server: why-now.js) */}
@@ -171,11 +187,6 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
               {bioTooShort
                 ? <p style={{ fontSize: 12, color: '#B45309', margin: '4px 2px 0' }}>A little longer, at least 10 characters.</p>
                 : <p className="ob-count">{bio.length}/180</p>}
-            </div>
-            <div>
-              <label className="ob-label" htmlFor="ob-headline">Headline</label>
-              <input id="ob-headline" className="ob-input" maxLength={80} value={headline} onChange={e => setHeadline(e.target.value)}
-                placeholder="e.g. Founder · B2B SaaS" />
             </div>
           </div>
         )}

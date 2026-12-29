@@ -91,10 +91,6 @@ export default function WhyNowFields({ form, onChange }: { form: WhyNowForm; onC
       </div>
 
       <div>
-        <label className="pe-label" htmlFor={`${id}-company`}>Company</label>
-        <input id={`${id}-company`} type="text" value={form.company_name} onChange={set('company_name')} maxLength={80} placeholder="Company name" className="pe-input" />
-      </div>
-      <div>
         <label className="pe-label" htmlFor={`${id}-site`}>Company website</label>
         <input id={`${id}-site`} type="url" value={form.company_website} onChange={set('company_website')} maxLength={500} placeholder="https://company.com" className="pe-input" />
       </div>
