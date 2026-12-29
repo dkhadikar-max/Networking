@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { C, SHADOW } from '../utils/theme';
+import DeleteAccountDialog from '../components/DeleteAccountDialog';
 import { trackSupportClicked } from '../utils/analytics';
 
 function Row({ icon, label, sub, onPress, danger = false, chevron = true }) {
@@ -33,6 +34,7 @@ function Section({ title, children }) {
 
 export default function SettingsScreen({ navigation }) {
   const { logout } = useAuth();
+  const [deleting, setDeleting] = useState(false);
 
   function confirmLogout() {
     Alert.alert(
@@ -85,11 +87,21 @@ export default function SettingsScreen({ navigation }) {
             chevron={false}
             onPress={confirmLogout}
           />
+          <View style={s.divider} />
+          <Row
+            icon="🗑"
+            label="Delete Account"
+            sub="Permanently delete your account and data"
+            danger
+            chevron={false}
+            onPress={() => setDeleting(true)}
+          />
         </Section>
 
         <Text style={s.versionTxt}>Build Your Network v1.0.0</Text>
 
       </ScrollView>
+      {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
     </SafeAreaView>
   );
 }

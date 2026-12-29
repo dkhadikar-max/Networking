@@ -28,27 +28,24 @@ const av = StyleSheet.create({
 });
 
 // ── LOCKED STATE (free users) ─────────────────────────────────────────────────
-function LockedView({ count, previews, onUpgrade }) {
+function LockedView({ count, previews }) {
   return (
     <View style={s.lockedWrap}>
       <Text style={s.lockedIcon}>♡</Text>
       <Text style={s.lockedTitle}>{count} {count === 1 ? 'person' : 'people'} liked you</Text>
-      <Text style={s.lockedSub}>Upgrade to Premium to see who they are and connect back</Text>
+      <Text style={s.lockedSub}>Keep connecting in Discover. You will see who they are when you both connect.</Text>
 
       <View style={s.blurRow}>
         {(previews || []).slice(0, 4).map((p, i) => (
           <View key={i} style={s.blurCard}>
-            {(p.photos || [])[0]
-              ? <Image source={{ uri: p.photos[0] }} style={s.blurImg} blurRadius={20} />
+            {p.photo // already blurred by the server
+              ? <Image source={{ uri: p.photo }} style={s.blurImg} />
               : <View style={[s.blurImg, { backgroundColor: C.sur2 }]} />
             }
           </View>
         ))}
       </View>
 
-      <TouchableOpacity style={s.upgradeBtn} onPress={onUpgrade}>
-        <Text style={s.upgradeBtnTxt}>✦  Unlock with Premium</Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -231,7 +228,6 @@ export default function LikesScreen({ navigation }) {
         <LockedView
           count={data.count}
           previews={data.previews}
-          onUpgrade={() => navigation.navigate('Upgrade')}
         />
         <MatchModal matchData={matched} onClose={() => setMatched(null)} onChat={openChat} />
       </View>
@@ -344,8 +340,6 @@ const s = StyleSheet.create({
   blurRow:       { flexDirection: 'row', gap: 10, marginBottom: 32 },
   blurCard:      { borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
   blurImg:       { width: 70, height: 90 },
-  upgradeBtn:    { backgroundColor: C.gold, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 14 },
-  upgradeBtnTxt: { color: C.bg, fontSize: 15 },
 });
 
 // ── Match Modal Styles ────────────────────────────────────────────────────────
