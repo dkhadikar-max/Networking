@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  View, Text, Image, TextInput, TouchableOpacity, StyleSheet,
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
@@ -28,7 +28,7 @@ export default function LoginScreen({ navigation }) {
 
         {/* Brand */}
         <View style={s.brandWrap}>
-          <Text style={s.brandIcon}>✦</Text>
+          <Image source={require('../../assets/icon.png')} style={s.brandLogo} accessibilityLabel="Build Your Network" />
           <Text style={s.brandName}>Build Your Network</Text>
           <Text style={s.brandTag}>Professional connections that matter</Text>
         </View>
@@ -93,7 +93,7 @@ const s = StyleSheet.create({
   inner:      { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 70 },
 
   brandWrap:  { alignItems: 'center', marginBottom: 40 },
-  brandIcon:  { fontSize: 32, color: C.gold, marginBottom: 10 },
+  brandLogo:  { width: 72, height: 72, borderRadius: 16, marginBottom: 14 },
   brandName:  { fontSize: 22, color: C.text, letterSpacing: 0.5, marginBottom: 6 },
   brandTag:   { fontSize: 13, color: C.sub },
 
