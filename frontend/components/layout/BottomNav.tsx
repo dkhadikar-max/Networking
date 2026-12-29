@@ -52,7 +52,8 @@ export default function BottomNav() {
   return (
     <nav className="bottom-nav">
       {TABS.map(tab => {
-        const active = path.startsWith(tab.href);
+        // /profile/<id> is somebody else's page, so it isn't the member's own Profile tab.
+        const active = tab.href === '/profile' ? path === '/profile' : path.startsWith(tab.href);
         return (
           <Link
             key={tab.href}

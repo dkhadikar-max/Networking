@@ -61,7 +61,7 @@ export default function Sidebar() {
       {/* Nav */}
       <nav className="flex flex-col gap-1 p-3 flex-1">
         {TABS.map(tab => {
-          const active = path.startsWith(tab.href);
+          const active = tab.href === '/profile' ? path === '/profile' : path.startsWith(tab.href); // not /profile/<id>
           return (
             <Link
               key={tab.href}

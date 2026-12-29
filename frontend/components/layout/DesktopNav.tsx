@@ -52,7 +52,7 @@ export default function DesktopNav() {
       </Link>
 
       {TABS.map(tab => {
-        const active = path.startsWith(tab.href);
+        const active = tab.href === '/profile' ? path === '/profile' : path.startsWith(tab.href); // not /profile/<id>
         return (
           <Link
             key={tab.href}
