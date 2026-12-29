@@ -5,13 +5,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C } from '../utils/theme';
 
-const LAST_UPDATED = 'May 1, 2025';
+const LAST_UPDATED = 'December 29, 2026';
 
 const DATA_TABLE = [
   { type: 'Name & email',         why: 'Account creation & login',             kept: 'Until deletion' },
   { type: 'Professional info',    why: 'Profile & matching',                   kept: 'Until deletion' },
   { type: 'Photos',               why: 'Profile display',                      kept: 'Until deletion' },
-  { type: 'Location (approx.)',   why: 'Proximity-based discovery',            kept: 'Session only' },
+  { type: 'Location (approx.)',   why: 'Proximity-based discovery',            kept: 'Until deletion' },
   { type: 'Messages',             why: 'Chat between matched users',           kept: 'Until deletion' },
   { type: 'Usage data',           why: 'App improvement & analytics',          kept: '12 months' },
   { type: 'Device identifiers',   why: 'Push notifications & crash reporting', kept: '12 months' },
@@ -49,7 +49,7 @@ const SECTIONS = [
   },
   {
     title: 'Data retention',
-    body: 'We retain your data for as long as your account is active. When you delete your account, your personal data is removed within 30 days, except where retention is required by law (e.g., financial records for tax purposes).',
+    body: 'We retain your data for as long as your account is active. When you delete your account, your personal data is erased right away. We keep some records, such as reports about safety and payment records (up to 7 years).',
   },
   {
     title: 'Children',
@@ -108,7 +108,7 @@ export default function PrivacyScreen() {
           </View>
         ))}
 
-        <Text style={s.footer}>Build Your Network · Privacy Policy © 2025</Text>
+        <Text style={s.footer}>Build Your Network · Privacy Policy © 2026</Text>
 
       </ScrollView>
     </SafeAreaView>

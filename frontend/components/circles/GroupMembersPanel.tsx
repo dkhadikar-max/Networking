@@ -1,167 +1,97 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { apiGet, apiPost, apiDelete } from '@/lib/api';
+import { useCallback, useEffect, useState } from 'react';
+import { apiDelete, apiGet, apiPost } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
-import type { CircleGroupMember } from '@/lib/types';
-import { IconClose } from '@/components/ui/BynIcons';
+import Avatar from '@/components/ui/Avatar';
+import type { CircleGroup, CircleGroupMember } from '@/lib/types';
+import CircleSheet from './CircleSheet';
+import ConfirmRow from './ConfirmRow';
+import { useOpenMember } from './useOpenMember';
 
-type Props = {
-  groupId: string;
-  groupName: string;
-  isAdmin: boolean;
-  isCreator: (userId: string) => boolean;
-  myUserId?: string;
-  onClose: () => void;
-  onLeft: () => void;
-};
+type Props = { group: CircleGroup; myUserId?: string; onClose: () => void; onLeft: () => void; onChanged: () => void };
 
-export default function GroupMembersPanel({ groupId, groupName, isAdmin, isCreator, myUserId, onClose, onLeft }: Props) {
-  const router = useRouter();
+export default function GroupMembersPanel({ group, myUserId, onClose, onLeft, onChanged }: Props) {
   const toast = useToast();
-  const [members, setMembers] = useState<CircleGroupMember[]>([]);
-  const [loading, setLoading] = useState(true);
+  const openMember = useOpenMember();
+  const [members, setMembers] = useState<CircleGroupMember[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null); // a member id, or 'exit'
+  const isAdmin = group.my_role === 'admin';
+  const isCreator = myUserId === group.creator_id;
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const data = await apiGet<{ members: CircleGroupMember[] }>(`/api/circle-groups/${groupId}/members`);
-      setMembers(data.members);
-    } catch {
-      toast('Failed to load members', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [groupId, toast]);
-
+      setMembers((await apiGet<{ members: CircleGroupMember[] }>(`/api/circle-groups/${group.id}/members`)).members);
+      setFailed(false);
+    } catch { setFailed(true); }
+  }, [group.id]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   async function act(userId: string, action: 'promote' | 'demote' | 'remove') {
     setBusyId(userId);
     try {
-      await apiPost(`/api/circle-groups/${groupId}/members/${userId}/${action}`, {});
+      await apiPost(`/api/circle-groups/${group.id}/members/${userId}/${action}`, {});
+      setConfirm(null);
       await load();
+      if (action === 'remove') onChanged();
     } catch (e) {
-      toast(e instanceof Error ? e.message : `Failed to ${action}`, 'error');
+      toast(e instanceof Error ? e.message : 'Could not change this', 'error');
     } finally {
       setBusyId(null);
     }
   }
 
-  async function handleLeave() {
-    setBusyId('__leave__');
+  async function exit() {
     try {
-      await apiPost(`/api/circle-groups/${groupId}/leave`, {});
-      toast('Left circle', 'success');
+      if (isCreator) await apiDelete(`/api/circle-groups/${group.id}`);
+      else await apiPost(`/api/circle-groups/${group.id}/leave`, {});
+      toast(isCreator ? 'Circle deleted' : 'You left the circle', 'success');
       onLeft();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed to leave', 'error');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleDelete() {
-    setBusyId('__delete__');
-    try {
-      await apiDelete(`/api/circle-groups/${groupId}`);
-      toast('Circle deleted', 'success');
-      onLeft();
-      router.push('/circles/groups');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed to delete', 'error');
-    } finally {
-      setBusyId(null);
+      toast(e instanceof Error ? e.message : 'Could not do that', 'error');
     }
   }
 
   return (
-    <motion.div
-      className="compose-overlay"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
+    <CircleSheet
+      title="Members"
+      onClose={onClose}
+      footer={confirm === 'exit' ? (
+        <ConfirmRow
+          question={isCreator ? `Delete ${group.name} and every post in it? This cannot be undone.` : group.member_count === 1 ? 'You’re the last member, so leaving deletes this circle and its posts.' : `Leave ${group.name}?`}
+          action={isCreator ? 'Delete circle' : 'Leave'} onConfirm={exit} onCancel={() => setConfirm(null)}
+        />
+      ) : <button type="button" className="circle-btn circle-btn-quiet-danger" onClick={() => setConfirm('exit')}>{isCreator ? 'Delete circle' : 'Leave circle'}</button>}
     >
-      <motion.div
-        className="compose-sheet"
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 300 }}
-      >
-        <div className="compose-header">
-          <span className="compose-title">{groupName} · Members</span>
-          <button className="compose-close" onClick={onClose}>
-            <IconClose size={14} strokeWidth={2.5} />
-          </button>
-        </div>
-
-        <div className="compose-body">
-          {loading && (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
-              <div className="w-6 h-6 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
-            </div>
-          )}
-          {!loading && members.map(m => m.user && (
-            <div key={m.user_id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ width: 36, height: 36, borderRadius: '50%', overflow: 'hidden', background: 'var(--sur2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 13, fontWeight: 700, color: 'var(--primary)' }}>
-                {m.user.photos?.[0]
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={m.user.photos[0]} alt={m.user.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : m.user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
-                  {m.user.name}{m.user_id === myUserId && ' (you)'}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  {m.role === 'admin' ? 'Admin' : 'Member'}{isCreator(m.user_id) && ' · Creator'}
-                </div>
-              </div>
-              {isAdmin && m.user_id !== myUserId && !isCreator(m.user_id) && (
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {m.role === 'member' ? (
-                    <button className="circle-edit-cancel" disabled={busyId === m.user_id} onClick={() => act(m.user_id, 'promote')}>
-                      Make admin
+      {failed ? <button type="button" className="circle-btn" onClick={load}>Could not load members. Try again</button>
+        : !members ? <p className="circle-hint" role="status">Loading members…</p> : (
+          <ul className="circle-people">
+            {members.map(m => m.user && (
+              <li key={m.user_id}>
+                <button type="button" className="circle-post-person" onClick={() => { onClose(); openMember(m.user_id); }}>
+                  <Avatar src={m.user.photos?.[0]} name={m.user.name} size={38} />
+                  <span className="circle-person-text">
+                    <strong>{m.user.name}{m.user_id === myUserId && ' (you)'}</strong>
+                    <span>{m.user_id === group.creator_id ? 'Creator' : m.role === 'admin' ? 'Admin' : m.user.headline || 'Member'}</span>
+                  </span>
+                </button>
+                {isAdmin && m.user_id !== myUserId && m.user_id !== group.creator_id && (confirm === m.user_id ? (
+                  <ConfirmRow question={`Remove ${m.user.name}?`} action="Remove" onConfirm={() => act(m.user_id, 'remove')} onCancel={() => setConfirm(null)} />
+                ) : (
+                  <span className="circle-confirm-actions">
+                    <button type="button" className="circle-btn" disabled={busyId === m.user_id} onClick={() => act(m.user_id, m.role === 'admin' ? 'demote' : 'promote')}>
+                      {m.role === 'admin' ? 'Remove as admin' : 'Make admin'}
                     </button>
-                  ) : (
-                    <button className="circle-edit-cancel" disabled={busyId === m.user_id} onClick={() => act(m.user_id, 'demote')}>
-                      Remove admin
-                    </button>
-                  )}
-                  <button className="circle-post-delete" style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '5px 9px', background: 'none', cursor: 'pointer' }} disabled={busyId === m.user_id} onClick={() => act(m.user_id, 'remove')}>
-                    Remove
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="compose-footer" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-          {myUserId && isCreator(myUserId) ? (
-            <button className="circle-post-delete" style={{ border: '1.5px solid var(--danger)', borderRadius: 12, padding: '11px', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }} disabled={busyId === '__delete__'} onClick={handleDelete}>
-              {busyId === '__delete__' ? 'Deleting…' : 'Delete circle'}
-            </button>
-          ) : (
-            <button className="circle-post-delete" style={{ border: '1.5px solid var(--danger)', borderRadius: 12, padding: '11px', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }} disabled={busyId === '__leave__'} onClick={handleLeave}>
-              {busyId === '__leave__' ? 'Leaving…' : 'Leave circle'}
-            </button>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
+                    <button type="button" className="circle-btn circle-btn-quiet-danger" onClick={() => setConfirm(m.user_id)}>Remove</button>
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+    </CircleSheet>
   );
 }

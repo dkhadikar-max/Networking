@@ -234,6 +234,14 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
                     <span className="truncate">{location}</span>
                   </p>
                 )}
+                {/* The strongest reason sits on the photo, so it's seen without scrolling. */}
+                {matchReasons[0] && (
+                  <p className="inline-flex max-w-full items-start gap-1.5 mt-2.5 rounded-lg bg-white/95 px-2.5 py-1.5 text-[13px] font-semibold text-[#0D6E63]" style={{ lineHeight: 1.3 }}>
+                    <IconInsight size={14} className="shrink-0 mt-px" />
+                    <span className="sr-only">Why you match: </span>
+                    <span className="min-w-0 break-words line-clamp-2">{matchReasons[0]}</span>
+                  </p>
+                )}
               </div>
               <IconChevronRight size={20} strokeWidth={2.5} className="shrink-0 text-white/85" />
             </button>
@@ -259,13 +267,13 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
           )}
         </section>
 
-        {/* --- DIRECT MATCH — why this person, when the API supplies it --- */}
+        {/* --- WHY YOU MATCH: every reason; the strongest is also on the photo --- */}
         {matchReasons.length > 0 && (
           <section style={{ margin: '20px 0 0', padding: '0 20px' }}>
             <div className="rounded-xl border border-[#157A6E]/15 bg-gradient-to-br from-teal-50 to-emerald-50 px-3.5 py-3">
               <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#157A6E] mb-1">
                 <IconInsight size={12} className="text-[#157A6E]" />
-                <span>Direct Match</span>
+                <span>Why you match</span>
               </p>
               {matchReasons.map((r, i) => (
                 <p key={i} className="text-[13px] text-slate-800 leading-relaxed">{r}</p>

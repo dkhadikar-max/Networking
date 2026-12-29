@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, FlatList, TextInput, TouchableOpacity,
   StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator,
   ScrollView, Image,
 } from 'react-native';
 import api from '../utils/api';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
+import MemberSafetyMenu from '../components/MemberSafetyMenu';
+import { isBlocked } from '../utils/blocked';
 import { C } from '../utils/theme';
 
 function initials(name) {
@@ -35,12 +38,22 @@ export default function ChatScreen({ route, navigation }) {
 
   useEffect(() => {
     if (!connId) { setLoading(false); return; }
-    navigation.setOptions({ title: chatUser?.name || 'Chat' });
+    navigation.setOptions({
+      title: chatUser?.name || 'Chat',
+      headerRight: chatUser?.id ? () => (
+        <MemberSafetyMenu memberId={chatUser.id} memberName={chatUser.name} onBlocked={() => navigation.popToTop()} />
+      ) : undefined,
+    });
     loadMessages();
     loadStarters();
     pollRef.current = setInterval(loadMessages, 4000);
     return () => clearInterval(pollRef.current);
   }, [connId]);
+
+  // Blocked from another tab while this chat stayed open: the conversation is gone.
+  useFocusEffect(useCallback(() => {
+    if (chatUser?.id && isBlocked(chatUser.id)) navigation.popToTop();
+  }, [chatUser?.id]));
 
   async function loadMessages() {
     if (!connId) return;

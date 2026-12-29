@@ -6,6 +6,10 @@ const BASE_URL = 'https://buildyournetwork.online';
 
 const api = axios.create({ baseURL: BASE_URL, timeout: 8000 });
 
+// Set by AuthContext: called with the refused token when the server no longer accepts it (they last 24 hours).
+let onSessionEnded = null;
+export function setSessionEndedHandler(fn) { onSessionEnded = fn; }
+
 // ── Request: attach auth token ────────────────────────────────────────────
 api.interceptors.request.use(async (config) => {
   try {
@@ -25,6 +29,9 @@ api.interceptors.response.use(
     if (!error.response) {
       // No response = network error (offline, DNS fail, timeout)
       notifyNetworkError();
+    } else if (error.response.status === 401) {
+      const sent = /^Bearer (.+)$/.exec(error.config?.headers?.Authorization || '')?.[1];
+      if (sent) onSessionEnded?.(sent);
     }
     return Promise.reject(error);
   },

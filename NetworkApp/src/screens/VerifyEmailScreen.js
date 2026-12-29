@@ -8,7 +8,7 @@ import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { C } from '../utils/theme';
 
-export default function VerifyEmailScreen() {
+export default function VerifyEmailScreen({ navigation }) {
   const { user, logout, refreshUser, markDeviceVerified } = useAuth();
 
   const [code,      setCode]      = useState('');
@@ -177,6 +177,9 @@ export default function VerifyEmailScreen() {
         <TouchableOpacity style={s.logoutBtn} onPress={logout}>
           <Text style={s.logoutTxt}>Use a different account</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={s.settingsBtn} onPress={() => navigation.navigate('Settings')}>
+          <Text style={s.logoutTxt}>Settings, support and account deletion</Text>
+        </TouchableOpacity>
 
       </ScrollView>
     </KeyboardAvoidingView>
@@ -229,5 +232,6 @@ const s = StyleSheet.create({
   resendTxt:      { color: C.primary, fontSize: 14, fontWeight: '500' },
 
   logoutBtn:      { marginTop: 28 },
+  settingsBtn:    { marginTop: 18 },
   logoutTxt:      { color: C.sub, fontSize: 13, textDecorationLine: 'underline' },
 });

@@ -1,354 +1,232 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { CIRCLE_TAGS, type CircleTag, type LinkPreview } from '@/lib/types';
+import { useEffect, useRef, useState } from 'react';
+import { CIRCLE_TAGS, type CircleGroup, type CircleTag, type LinkPreview } from '@/lib/types';
 import { apiPost } from '@/lib/api';
+import { track } from '@/lib/analytics';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
+import FinishProfileSheet from '@/components/discover/FinishProfileSheet';
+import CircleSheet from './CircleSheet';
 import LinkPreviewCard from './LinkPreviewCard';
-import { IconClose } from '@/components/ui/BynIcons';
+import { wordCount } from './CirclePostCard';
 
-type StructuredMeta = {
-  looking_for: string;
-  building: string;
-  current_goal: string;
-  open_to: string;
-  industry: string;
-  skill_level: string;
-  location: string;
-  timeline: string;
-};
+type Meta = Partial<Record<'looking_for' | 'building' | 'current_goal' | 'open_to' | 'industry' | 'skill_level' | 'location' | 'timeline', string>>;
+type Draft = { text: string; tags: CircleTag[]; meta: Meta };
+
+const STARTERS: { label: string; text: string; tag: CircleTag }[] = [
+  { label: 'Find a co-founder', text: 'Looking for a co-founder to build ', tag: 'Collab' },
+  { label: 'Get feedback', text: 'I’d like feedback on ', tag: 'Seeking' },
+  { label: 'Hire', text: 'Hiring a ', tag: 'Hiring' },
+  { label: 'Share progress', text: 'This week I ', tag: 'Progress' },
+];
+const DETAILS: [keyof Meta, string, string][] = [
+  ['open_to', 'Open to', 'e.g. part-time, equity'],
+  ['current_goal', 'Current goal', 'e.g. 10 paying customers'],
+  ['industry', 'Industry', 'e.g. fintech'],
+  ['skill_level', 'Skill level', 'e.g. senior'],
+  ['location', 'Location', 'e.g. Pune or remote'],
+  ['timeline', 'Timeline', 'e.g. next 2 months'],
+];
+
+// A half-written post survives closing the sheet, a reload or a failed send. This device only, and kept
+// per member: on a shared computer the next person to sign in must not see it.
+const draftKey = (userId?: string) => `byn_circle_draft_${userId ?? ''}`;
+function readDraft(userId?: string): Draft {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(userId)) || 'null');
+    if (d && typeof d.text === 'string') {
+      return { text: d.text, tags: (Array.isArray(d.tags) ? d.tags : []).filter((t: CircleTag) => CIRCLE_TAGS.includes(t)), meta: d.meta && typeof d.meta === 'object' ? d.meta : {} };
+    }
+  } catch { /* no storage: start empty */ }
+  return { text: '', tags: [], meta: {} };
+}
+function writeDraft(userId: string | undefined, d: Draft | null) {
+  try { if (d) localStorage.setItem(draftKey(userId), JSON.stringify(d)); else localStorage.removeItem(draftKey(userId)); } catch { /* nothing to keep it in */ }
+}
+const asUrl = (raw: string) => /^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`;
 
 type Props = {
   onClose: () => void;
-  onPosted: () => void;
-  groupId?: string;
+  onPosted: (groupId: string | null) => void;
+  groupId?: string;       // fixed: opened from inside a circle
   groupName?: string;
+  myCircles?: CircleGroup[]; // otherwise the author can choose one of these
 };
 
-function wordCount(t: string) {
-  return t.trim().split(/\s+/).filter(Boolean).length;
-}
-
-const STARTER_TEMPLATES = [
-  { label: 'Build', starter: "Building ", tag: 'Building' as CircleTag },
-  { label: 'Collab', starter: "Looking for a collaborator or co-founder to build ", tag: 'Collab' as CircleTag },
-  { label: 'Feedback', starter: "Seeking feedback from builders on ", tag: 'Seeking' as CircleTag },
-  { label: 'Hiring', starter: "Looking to hire a ", tag: 'Hiring' as CircleTag },
-];
-
-export default function ComposePost({ onClose, onPosted, groupId, groupName }: Props) {
+export default function ComposePost({ onClose, onPosted, groupId, groupName, myCircles = [] }: Props) {
+  const { user } = useAuth();
   const toast = useToast();
-  const [text, setText] = useState('');
-  const [selectedTags, setSelectedTags] = useState<CircleTag[]>([]);
-  const [meta, setMeta] = useState<StructuredMeta>({
-    looking_for: '',
-    building: '',
-    current_goal: '',
-    open_to: '',
-    industry: '',
-    skill_level: '',
-    location: '',
-    timeline: '',
-  });
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState<Draft>(() => readDraft(user?.id));
+  const [restored, setRestored] = useState(!!draft.text.trim());
+  const [target, setTarget] = useState(groupId ?? '');
   const [linkUrl, setLinkUrl] = useState('');
-  const [linkPreview, setLinkPreview] = useState<LinkPreview | null>(null);
+  const [link, setLink] = useState<LinkPreview | null>(null);
   const [fetchingLink, setFetchingLink] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [showMeta, setShowMeta] = useState(false);
+  const [showDetails, setShowDetails] = useState(() => DETAILS.some(([k]) => draft.meta[k]));
+  const [finishProfile, setFinishProfile] = useState(false);
 
+  const { text, tags, meta } = draft;
   const words = wordCount(text);
+  const blocker = !text.trim() ? 'Write something to post' : words > 250 ? 'Keep it under 250 words' : !tags.length ? 'Pick at least one topic' : null;
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const blank = !text.trim() && !tags.length && !Object.values(meta).some(v => v?.trim());
+  useEffect(() => { writeDraft(user?.id, blank ? null : draft); }, [user?.id, draft, blank]);
+  useEffect(() => { textRef.current?.focus(); }, []);
 
-  const canPost = text.trim().length > 0 && selectedTags.length > 0 && words <= 250 && !submitting;
+  const setMeta = (key: keyof Meta, value: string) => setDraft(d => ({ ...d, meta: { ...d.meta, [key]: value } }));
+  const toggleTag = (tag: CircleTag) => setDraft(d => ({
+    ...d, tags: d.tags.includes(tag) ? d.tags.filter(t => t !== tag) : d.tags.length < 3 ? [...d.tags, tag] : d.tags,
+  }));
 
-  function toggleTag(tag: CircleTag) {
-    setSelectedTags(prev =>
-      prev.includes(tag)
-        ? prev.filter(t => t !== tag)
-        : prev.length < 3
-        ? [...prev, tag]
-        : prev
-    );
-  }
-
-  function applyStarter(starter: string, tag: CircleTag) {
-    if (!text.trim()) {
-      setText(starter);
-    } else {
-      setText(prev => `${prev} ${starter}`);
-    }
-    if (!selectedTags.includes(tag) && selectedTags.length < 3) {
-      setSelectedTags(prev => [...prev, tag]);
-    }
+  function applyStarter(s: typeof STARTERS[number]) {
+    setDraft(d => ({ ...d, text: s.text, tags: d.tags.includes(s.tag) || d.tags.length >= 3 ? d.tags : [...d.tags, s.tag] }));
+    textRef.current?.focus();
   }
 
   async function fetchPreview() {
-    if (!linkUrl.trim()) return;
+    if (!linkUrl.trim() || fetchingLink) return;
     setFetchingLink(true);
     try {
-      const data = await apiPost<LinkPreview>('/api/circles/link-preview', { url: linkUrl.trim() });
-      setLinkPreview(data);
+      setLink(await apiPost<LinkPreview>('/api/circles/link-preview', { url: asUrl(linkUrl) }));
       setLinkUrl('');
     } catch {
-      toast('Could not fetch link preview', 'error');
+      toast('No preview for this link. It will still be added to your post', 'info');
     } finally {
       setFetchingLink(false);
     }
   }
 
-  async function handleSubmit() {
-    if (!canPost) return;
+  async function submit() {
+    if (blocker || submitting) return;
+    let url: string | null = link?.url ?? null;
+    if (!url && linkUrl.trim()) {
+      try { url = new URL(asUrl(linkUrl)).href; } catch { toast('That link doesn’t look right', 'error'); return; }
+    }
     setSubmitting(true);
     try {
-      const cleanMeta = Object.fromEntries(
-        Object.entries(meta).filter(([, v]) => v.trim())
-      );
       await apiPost('/api/circles/posts', {
         text: text.trim(),
-        tags: selectedTags,
-        structured_meta: cleanMeta,
-        links: linkPreview ? [linkPreview] : [],
-        group_id: groupId,
+        tags,
+        structured_meta: Object.fromEntries(Object.entries(meta).filter(([, v]) => v?.trim())),
+        links: url ? [url] : [],
+        group_id: target || undefined,
       });
-      toast(groupName ? `Posted to ${groupName}` : 'Posted to Circles', 'success');
-      onPosted();
+      track('circle_post', { in_circle: !!target, has_ask: !!meta.looking_for?.trim() });
+      writeDraft(user?.id, null);
+      const name = groupName ?? myCircles.find(g => g.id === target)?.name;
+      toast(name ? `Posted to ${name}` : 'Posted', 'success');
+      onPosted(target || null);
       onClose();
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Failed to post';
-      toast(msg, 'error');
-    } finally {
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === 'PROFILE_INCOMPLETE' || code === 'TRUST_TOO_LOW') setFinishProfile(true);
+      else toast(e instanceof Error ? e.message : 'Failed to post', 'error');
       setSubmitting(false);
     }
   }
 
+  // The draft is saved, so the profile sheet can take over and hand back.
+  if (finishProfile) {
+    return <FinishProfileSheet open onClose={() => setFinishProfile(false)} onReady={() => setFinishProfile(false)} />;
+  }
+
   return (
-    <motion.div
-      className="compose-overlay"
-      onClick={e => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
+    <CircleSheet
+      title={groupName ? `Post to ${groupName}` : 'New post'}
+      onClose={onClose}
+      footer={
+        <>
+          {blocker && !submitting && <p className="circle-hint" style={{ textAlign: 'center' }}>{blocker}</p>}
+          <button type="button" className="compose-post-btn" onClick={submit} disabled={!!blocker || submitting}>
+            {submitting ? 'Posting…' : 'Post'}
+          </button>
+        </>
+      }
     >
-      <motion.div
-        className="compose-sheet max-w-xl mx-auto"
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 300 }}
-      >
-        {/* Header */}
-        <div className="compose-header">
-          <span className="compose-title font-display">
-            {groupName ? `Share to ${groupName}` : 'Share to Circles'}
-          </span>
-          <button className="compose-close" onClick={onClose} aria-label="Close composer">
-            <IconClose size={14} strokeWidth={2.5} />
-          </button>
+      {!groupId && myCircles.length > 0 && (
+        <label className="compose-target">
+          <span>Post to</span>
+          <select value={target} onChange={e => setTarget(e.target.value)}>
+            <option value="">Everyone on BYN</option>
+            {myCircles.map(g => <option key={g.id} value={g.id}>{g.name}{g.privacy === 'private' ? ' (private)' : ''}</option>)}
+          </select>
+        </label>
+      )}
+
+      {restored ? (
+        <p className="circle-hint">
+          Your unfinished post is back.{' '}
+          <button type="button" className="circle-link-btn" onClick={() => { setDraft({ text: '', tags: [], meta: {} }); setRestored(false); textRef.current?.focus(); }}>Start over</button>
+        </p>
+      ) : !text.trim() && (
+        <div className="compose-tags-grid" style={{ marginBottom: 10 }}>
+          {STARTERS.map(s => <button key={s.label} type="button" className="compose-tag-btn" onClick={() => applyStarter(s)}>{s.label}</button>)}
         </div>
+      )}
 
-        <div className="compose-body">
-          {/* Quick Starter Chips */}
-          <div className="flex items-center gap-1.5 flex-wrap pb-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">
-              Start with:
-            </span>
-            {STARTER_TEMPLATES.map(t => (
-              <button
-                key={t.label}
-                type="button"
-                className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-teal-50 hover:text-teal-800 border border-slate-200 hover:border-teal-300 transition-all cursor-pointer"
-                onClick={() => applyStarter(t.starter, t.tag)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+      <textarea
+        ref={textRef}
+        className="compose-textarea"
+        aria-label="Your post"
+        placeholder="What do you need, or what are you working on? Say what you can offer in return."
+        value={text}
+        onChange={e => setDraft(d => ({ ...d, text: e.target.value }))}
+      />
+      {words > 200 && <div className={`compose-word-count${words > 250 ? ' over' : ''}`}>{words}/250 words</div>}
 
-          {/* Text Area */}
-          <textarea
-            className="compose-textarea"
-            placeholder="What are you building, learning, solving, seeking, or progressing toward?"
-            value={text}
-            onChange={e => setText(e.target.value)}
-            autoFocus
+      <label className="compose-section-label compose-block-label" htmlFor="compose-looking">Who are you looking for? <span className="compose-optional">(optional)</span></label>
+      <input
+        id="compose-looking" className="circle-field" maxLength={200} placeholder="e.g. React developer, angel investor"
+        value={meta.looking_for ?? ''} onChange={e => setMeta('looking_for', e.target.value)}
+      />
+      <p className="circle-hint">People with matching skills see your post higher in their feed.</p>
+
+      <div className="compose-section-label">Topics <span className="compose-optional">(1 to 3)</span></div>
+      <div className="compose-tags-grid">
+        {CIRCLE_TAGS.map(tag => {
+          const on = tags.includes(tag);
+          return (
+            <button key={tag} type="button" className={`compose-tag-btn${on ? ' selected' : ''}`} aria-pressed={on} disabled={!on && tags.length >= 3} onClick={() => toggleTag(tag)}>
+              {tag}
+            </button>
+          );
+        })}
+      </div>
+
+      <label className="compose-section-label compose-block-label" htmlFor="compose-link">Link <span className="compose-optional">(optional)</span></label>
+      {link ? (
+        <div style={{ position: 'relative' }}>
+          <LinkPreviewCard preview={link} />
+          <button type="button" className="compose-link-remove" onClick={() => setLink(null)}>Remove</button>
+        </div>
+      ) : (
+        <div className="compose-link-row">
+          <input
+            id="compose-link" className="circle-field" inputMode="url" placeholder="yourproduct.com" value={linkUrl}
+            onChange={e => setLinkUrl(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); fetchPreview(); } }}
           />
-
-          {/* Word Count Indicator */}
-          <div className="flex items-center justify-between text-xs pt-1">
-            <span className="text-[11px] text-slate-400">
-              Say what you need and what you can offer.
-            </span>
-            <span
-              className={`tabular-nums font-bold text-[11px] ${
-                words > 250
-                  ? 'text-rose-600 font-extrabold'
-                  : words > 230
-                  ? 'text-amber-500'
-                  : 'text-slate-400'
-              }`}
-            >
-              {words}/250 words
-            </span>
-          </div>
-
-          {/* Tags */}
-          <div className="compose-section-label">
-            Tags <span style={{ color: 'var(--muted)', fontWeight: 400, textTransform: 'none' }}>(pick 1 to 3)</span>
-          </div>
-          <div className="compose-tags-grid">
-            {CIRCLE_TAGS.map(tag => (
-              <button
-                key={tag}
-                type="button"
-                className={`compose-tag-btn${selectedTags.includes(tag) ? ' selected' : ''}`}
-                onClick={() => toggleTag(tag)}
-              >
-                #{tag}
-              </button>
-            ))}
-          </div>
-
-          {/* Link attachment */}
-          <div className="compose-section-label">
-            Link <span style={{ color: 'var(--muted)', fontWeight: 400, textTransform: 'none' }}>(optional)</span>
-          </div>
-          {!linkPreview ? (
-            <div className="compose-link-row">
-              <input
-                className="compose-link-input"
-                placeholder="https://github.com/…"
-                value={linkUrl}
-                onChange={e => setLinkUrl(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    fetchPreview();
-                  }
-                }}
-              />
-              <button
-                className="compose-link-fetch-btn"
-                onClick={fetchPreview}
-                disabled={!linkUrl.trim() || fetchingLink}
-              >
-                {fetchingLink ? '…' : 'Preview'}
-              </button>
-            </div>
-          ) : (
-            <div style={{ position: 'relative' }}>
-              <LinkPreviewCard preview={linkPreview} />
-              <button
-                onClick={() => setLinkPreview(null)}
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  background: 'rgba(0,0,0,0.5)',
-                  border: 'none',
-                  color: 'white',
-                  borderRadius: '50%',
-                  width: 22,
-                  height: 22,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-          )}
-
-          {/* Structured metadata (collapsible) */}
-          <button
-            onClick={() => setShowMeta(v => !v)}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--primary)',
-              fontSize: 12,
-              fontWeight: 700,
-              fontFamily: 'inherit',
-              padding: '10px 0 0',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              style={{ transform: showMeta ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-            {showMeta ? 'Hide context' : 'Add structured context'}
-          </button>
-
-          {showMeta && (
-            <>
-              <div className="compose-section-label" style={{ marginTop: 10 }}>Context chips</div>
-              <div className="compose-meta-grid">
-                {[
-                  ['looking_for', 'Looking for…'],
-                  ['building', 'Building…'],
-                  ['current_goal', 'Current goal…'],
-                  ['open_to', 'Open to…'],
-                  ['industry', 'Industry…'],
-                  ['skill_level', 'Skill level…'],
-                  ['location', 'Location…'],
-                  ['timeline', 'Timeline…'],
-                ].map(([key, ph]) => (
-                  <input
-                    key={key}
-                    className="compose-meta-input"
-                    placeholder={ph}
-                    value={meta[key as keyof StructuredMeta]}
-                    onChange={e => setMeta(m => ({ ...m, [key]: e.target.value }))}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          <div style={{ height: 16 }} />
+          <button type="button" className="circle-btn" onClick={fetchPreview} disabled={!linkUrl.trim() || fetchingLink}>{fetchingLink ? 'Loading…' : 'Preview'}</button>
         </div>
+      )}
 
-        <div className="compose-footer" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-          {!canPost && !submitting && (
-            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 8 }}>
-              {text.trim().length === 0
-                ? 'Write something to post'
-                : words > 250
-                ? 'Keep it under 250 words'
-                : 'Pick at least one tag'}
-            </div>
-          )}
-          <button className="compose-post-btn" onClick={handleSubmit} disabled={!canPost}>
-            {submitting ? 'Posting…' : groupName ? `Post to ${groupName}` : 'Post to Circles'}
-          </button>
+      {showDetails ? (
+        <div className="compose-meta-grid">
+          <label className="compose-detail compose-detail-wide"><span>Building</span>
+            <input className="circle-field" maxLength={200} placeholder="e.g. an invoicing tool for freelancers" value={meta.building ?? ''} onChange={e => setMeta('building', e.target.value)} />
+          </label>
+          {DETAILS.map(([key, label, ph]) => (
+            <label key={key} className="compose-detail"><span>{label}</span>
+              <input className="circle-field" maxLength={200} placeholder={ph} value={meta[key] ?? ''} onChange={e => setMeta(key, e.target.value)} />
+            </label>
+          ))}
         </div>
-      </motion.div>
-    </motion.div>
+      ) : (
+        <button type="button" className="circle-link-btn" style={{ marginTop: 14 }} onClick={() => setShowDetails(true)}>Add details like timeline or location</button>
+      )}
+    </CircleSheet>
   );
 }

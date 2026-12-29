@@ -10,6 +10,7 @@ import { cleanEachIsolated, runCleanupNonFatal } from './contact-sweep.js';
 import { FLOW_TTL_S, authorizeUrl, createFlow, fetchIdentity, readFlow } from './linkedin-auth.js';
 import { fetchGithubIdentity, githubAuthorizeUrl } from './github-auth.js';
 import { isPersonalDomain, parseWorkEmail } from './work-email.js';
+import { brevoClient, greetingName } from './email.js';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -47,9 +48,15 @@ const { Expo } = expoPkg;
 const resendPkg = optionalRequire('resend', null);
 // Only create the Resend client if both the package is available AND an API key is set.
 // Creating with an empty string produces a client that silently fails on every send.
-const ResendClient = (resendPkg && process.env.RESEND_API_KEY)
-  ? new resendPkg.Resend(process.env.RESEND_API_KEY)
-  : null;
+// Brevo is used as soon as its key is set (Resend closed our account in October 2026); it answers in the same shape.
+const ResendClient = process.env.BREVO_API_KEY
+  ? brevoClient(process.env.BREVO_API_KEY)
+  : (resendPkg && process.env.RESEND_API_KEY)
+    ? new resendPkg.Resend(process.env.RESEND_API_KEY)
+    : null;
+// onboarding@resend.dev is Resend's sandbox sender: it only delivers to the Resend account's owner.
+const EMAIL_FROM = process.env.EMAIL_FROM || process.env.RESEND_FROM
+  || (process.env.BREVO_API_KEY ? 'Build Your Network <noreply@buildyournetwork.online>' : 'Build Your Network <onboarding@resend.dev>');
 // Provider-wide health, observed from real sends. Every send path
 // (OTP, magic link, notices, digests) goes through this one wrapper, so an
 // account-level failure such as a suspended Resend account is noticed after
@@ -59,6 +66,7 @@ let emailProviderDownSince = null;
 if (ResendClient && ResendClient.emails && typeof ResendClient.emails.send === 'function') {
   const origSend = ResendClient.emails.send.bind(ResendClient.emails);
   ResendClient.emails.send = async (...args) => {
+    countEmailSent(); // here, so that every real send is counted and a refused request isn't
     try {
       const result = await origSend(...args);
       if (result && result.error) {
@@ -100,12 +108,12 @@ const uuidv4 = () => crypto.randomUUID();
 const SLACK_SIGNUP_WEBHOOK_URL   = process.env.SLACK_SIGNUP_WEBHOOK_URL   || null;
 const SLACK_FEEDBACK_WEBHOOK_URL = process.env.SLACK_FEEDBACK_WEBHOOK_URL || null;
 
-// Why Now (the seven-day match insight). On by default for new members; WHY_NOW_ENABLED=false switches it
-// off for everyone. Needs migrations/029_why_now.sql.
+// Why Now (the seven-day match insight). On by default for every member; WHY_NOW_ENABLED=false switches it
+// off. Needs migrations/029_why_now.sql.
 const WHY_NOW_ENABLED = whyNow.switchedOn(process.env.WHY_NOW_ENABLED);
-// Who gets it (why-now.js trialFrom): members who joined on or after WHY_NOW_JOINED_SINCE (YYYY-MM-DD, or
-// "all" for everyone; NEW_SINCE in why-now.js when not set), plus anyone named in WHY_NOW_MEMBERS (account
-// emails or ids, comma-separated). A date that can't be read lets nobody in by date.
+// Who gets it (why-now.js trialFrom): everyone, unless WHY_NOW_JOINED_SINCE is set to a date (YYYY-MM-DD).
+// Then it is members who joined on or after it, plus anyone named in WHY_NOW_MEMBERS (account emails or ids,
+// comma-separated). A date that can't be read lets nobody in by date.
 const WHY_NOW_TRIAL = whyNow.trialFrom(process.env.WHY_NOW_JOINED_SINCE, process.env.WHY_NOW_MEMBERS);
 if (WHY_NOW_ENABLED && WHY_NOW_TRIAL.badDate) console.error('[WhyNow] WHY_NOW_JOINED_SINCE is not a YYYY-MM-DD date: no member gets Why Now by join date');
 const whyNowOnFor = u => WHY_NOW_ENABLED && whyNow.inTrial(WHY_NOW_TRIAL, u);
@@ -330,20 +338,20 @@ const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { e
 const worksLimiter      = rateLimit({ windowMs: 60*1000, max: 5, message: { error: 'Works creation rate limit reached' } });
 // BUG FIX 9: Public profile scraping — per-IP cap
 const profileViewLimiter = rateLimit({ windowMs: 60*1000, max: 30, message: { error: 'Too many profile requests' } });
-const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again inan hour' } });
+const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again in an hour' } });
 const resetPasswordLimiter  = rateLimit({ windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts. Wait 15 minutes' } });
 // Strict limiter for DSA illegal-content reports — prevents mass auto-ban abuse
-const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again inan hour' } });
+const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' } });
 // A7: the ordinary report channel had no rate limit at all (unlike the DSA one above) — a single
 // account could fire unlimited reports against unlimited targets. Own separate quota, same shape, so
 // a burst on one channel never eats the other's budget. Keyed by the authenticated user id (auth()
 // already runs before this in POST /api/report's chain) rather than IP — a true per-user limit that
 // rotating X-Forwarded-For cannot bypass.
-const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again inan hour' },
+const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' },
   keyGenerator: (req) => req.user?.id || req.ip });
 const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached. Try again later' } });
 const circlePostLimiter = rateLimit({ windowMs: 5*60*1000,  max: 10, message: { error: 'You’re posting very quickly. Wait a few minutes' } });
-const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try again inan hour' } });
+const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try again in an hour' } });
 const circleGroupActionLimiter = rateLimit({ windowMs: 60*1000,     max: 20, message: { error: 'Slow down' } });
 
 // ── EMAIL-VERIFICATION ABUSE PROTECTION (2026-08-15 audit, revised 2026-08-25) ──
@@ -374,13 +382,13 @@ function otpIpBlockGate(req, res, next) {
   const v = otpIpViolations.get(req.ip);
   if (v && v.blockedUntil > Date.now()) {
     const waitMin = Math.ceil((v.blockedUntil - Date.now()) / 60000);
-    return res.status(429).json({ error: `Too many attempts from this network. Try again in${waitMin} minute(s)`, code: 'IP_BLOCKED' });
+    return res.status(429).json({ error: `Too many attempts from this network. Try again in ${waitMin} minute(s)`, code: 'IP_BLOCKED' });
   }
   next();
 }
 
 const otpIpLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 10,
+  windowMs: 60 * 60 * 1000, max: 6,
   message: { error: 'Too many verification requests from this network. Please try again later' },
   handler: (req, res, _next, options) => {
     const v = otpIpViolations.get(req.ip) || { count: 0, blockedUntil: 0 };
@@ -397,25 +405,27 @@ const otpIpLimiter = rateLimit({
 // volume across many different accounts on many different networks. A
 // sufficiently distributed sender (e.g. many accounts, each staying under
 // its own 3/hour cap) can still exhaust Resend's own account-level quota.
-// This is BYN's own approximate hourly/daily budget for OTP emails
-// specifically, checked immediately before every Resend call — once it's
-// hit, no further OTP sends are attempted until the window rolls over,
-// regardless of which account or IP is asking. Tune the two env vars to
-// your actual Resend plan; these defaults are conservative placeholders,
-// not a measured number from your account.
-const OTP_GLOBAL_HOUR_BUDGET = parseInt(process.env.OTP_GLOBAL_HOURLY_BUDGET || '100', 10);
-const OTP_GLOBAL_DAY_BUDGET  = parseInt(process.env.OTP_GLOBAL_DAILY_BUDGET  || '500', 10);
+// Every email counts, but only sign-in emails (links and codes, which anyone
+// can ask for) stop at the budget. Brevo's free plan allows 300 a day, so
+// these defaults always leave room for receipts and account notices.
+const OTP_GLOBAL_HOUR_BUDGET = parseInt(process.env.OTP_GLOBAL_HOURLY_BUDGET || '40', 10);
+const OTP_GLOBAL_DAY_BUDGET  = parseInt(process.env.OTP_GLOBAL_DAILY_BUDGET  || '200', 10);
 let otpGlobalHourCount = 0, otpGlobalHourWindowStart = Date.now();
 let otpGlobalDayCount  = 0, otpGlobalDayWindowStart  = Date.now();
 
-function claimGlobalOtpBudget() {
+function rollEmailWindows() {
   const now = Date.now();
   if (now - otpGlobalHourWindowStart >= 60 * 60 * 1000) { otpGlobalHourCount = 0; otpGlobalHourWindowStart = now; }
   if (now - otpGlobalDayWindowStart  >= 24 * 60 * 60 * 1000) { otpGlobalDayCount = 0; otpGlobalDayWindowStart = now; }
-  if (otpGlobalHourCount >= OTP_GLOBAL_HOUR_BUDGET) return false;
-  if (otpGlobalDayCount  >= OTP_GLOBAL_DAY_BUDGET)  return false;
+}
+function countEmailSent() {
+  rollEmailWindows();
   otpGlobalHourCount++; otpGlobalDayCount++;
-  return true;
+}
+// Only looks: a request that is then refused (cooldown, daily limit) must not use the budget up.
+function emailBudgetLeft() {
+  rollEmailWindows();
+  return otpGlobalHourCount < OTP_GLOBAL_HOUR_BUDGET && otpGlobalDayCount < OTP_GLOBAL_DAY_BUDGET;
 }
 
 // ── PER-ACCOUNT LOGIN LOCKOUT ──
@@ -3704,67 +3714,19 @@ function getInsight(a, b) {
 // (skills, interests, city names). Trim + lowercase both sides before
 // comparing, so "Product " and "Product" match — fixes a real pre-existing
 // bug that would silently drop shared-skill/interest matches at any
-// trailing whitespace. Used by getMatchReasons AND getIcebreakers so the
-// two systems can never disagree on whether a pair shares a tag. Empty
+// trailing whitespace. Used by getIcebreakers; the Discover card's reasons
+// (why-now.js cardReasons) compare tags the same way. Empty
 // string return also prevents two absent/nullish fields from ever matching
 // each other as "shared".
 function normalizeStr(s) {
   return typeof s === 'string' ? s.trim().toLowerCase() : '';
 }
 
-function getMatchReasons(a, b) {
-  const reasons = [];
-
-  // Same city
-  if (a.location && b.location) {
-    const aCity = normalizeStr(a.location.split(',')[0]);
-    const bCity = normalizeStr(b.location.split(',')[0]);
-    if (aCity && bCity && aCity === bCity) reasons.push(`Same city · ${a.location.split(',')[0].trim()}`);
-  }
-
-  // Both remote
-  if (a.remote && b.remote) reasons.push('Both working remotely');
-
-  // Intent — shared or theirs
-  if (b.intent) {
-    const bIntent = formatIntent(b.intent);
-    const aIntent = normalizeStr(formatIntent(a.intent));
-    if (aIntent && aIntent === bIntent.toLowerCase()) {
-      reasons.push(`Both looking for ${bIntent.toLowerCase()}`);
-    } else {
-      reasons.push(`Looking for ${bIntent.toLowerCase()}`);
-    }
-  }
-
-  // Shared skills
-  const sharedSkills = (a.skills||[]).filter(s => {
-    const na = normalizeStr(s);
-    return na && (b.skills||[]).some(x => normalizeStr(x) === na);
-  });
-  if (sharedSkills.length) reasons.push(`Shared skills · ${sharedSkills.slice(0,2).map(s => s.trim()).join(', ')}`);
-
-  // Shared interests
-  const sharedInterests = (a.interests||[]).filter(s => {
-    const na = normalizeStr(s);
-    return na && (b.interests||[]).some(x => normalizeStr(x) === na);
-  });
-  if (sharedInterests.length) reasons.push(`Both into ${sharedInterests.slice(0,2).map(s => s.trim()).join(' & ')}`);
-
-  // Exploring ↔ building overlap
-  if (exploringMatchesWorkingOn(a.currently_exploring, b.working_on)) {
-    reasons.push("Their work connects to what you're exploring");
-  }
-
-  return reasons.slice(0, 3);
-}
-
 // Shared "does this exploring-text overlap this working-on text" check, used
-// by both getMatchReasons (single direction, viewer→other) and getIcebreakers
-// (bidirectional, since either party's exploring can match the other party's
-// build). Words shorter than 4 chars are dropped as noise; the check is
-// substring inclusion (fast enough at chip-generation scale, matches the
-// pre-existing shape of the getMatchReasons detection so both systems agree
-// on when this signal fires).
+// by getIcebreakers (bidirectional, since either party's exploring can match
+// the other party's build). Words shorter than 4 chars are dropped as noise;
+// the check is substring inclusion. The Discover card (why-now.js cardReasons)
+// is stricter: whole words, and everyday words don't count.
 function exploringMatchesWorkingOn(exploringText, workingText) {
   if (typeof exploringText !== 'string' || typeof workingText !== 'string') return false;
   if (!exploringText.trim() || !workingText.trim()) return false;
@@ -3778,13 +3740,12 @@ function exploringMatchesWorkingOn(exploringText, workingText) {
 // Rule-based ice-breaker chips shown in a chat's empty state (frontend
 // consumes via `connection.icebreakers` on GET /api/connections/:connId).
 //
-// Uses the same underlying match signals as getMatchReasons (city / skills /
+// Uses the same profile fields as the Discover card's reasons (city / skills /
 // interests / intent / working_on / currently_exploring), but prioritizes
 // concrete conversational hooks over abstract match signals — a chip like
 // "You mentioned working on X — how did you get into that?" gives an obvious
 // answer path in a way that "we both matched on find-a-cofounder" doesn't.
-// This is a deliberate divergence from getMatchReasons's ranking, not
-// alignment with it — earlier code comment claiming they mirror was wrong.
+// It ranks them differently from the card on purpose.
 //
 // Pure function of its arguments: no Math.random, no Date.now, no closure
 // or global state — same (me, other) profile pair always produces the same
@@ -3865,9 +3826,8 @@ function getIcebreakers(me, other) {
 
   // 0. Mutual fit — the strongest possible personalization moment: one
   // party is building what the other is looking for. Two independent
-  // directions, each detected by the same exploringMatchesWorkingOn helper
-  // getMatchReasons uses, so the two systems can never disagree on when
-  // this signal fires. When it does fire, the chip references BOTH sides
+  // directions, each detected by exploringMatchesWorkingOn.
+  // When it does fire, the chip references BOTH sides
   // (not just the other party) — the only chip that does. Sits at priority
   // 0 above every other signal because it's both the highest-signal AND
   // the most conversationally actionable ("you need X, I do X" gives an
@@ -4600,6 +4560,27 @@ function generateOtp() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
+// users.otp_code never holds the code itself, only "<tries used>:<keyed hash>". Keeping both in one column
+// lets a single conditional UPDATE count a try, with no extra column to migrate.
+const OTP_TRIES = 5;
+const otpHash = (userId, code) =>
+  crypto.createHmac('sha256', String(JWT_SECRET)).update(`byn-sign-in|${userId}|${code}`).digest('hex');
+const newStoredOtp = (userId, code) => `0:${otpHash(userId, code)}`;
+
+// Checks a typed code against the row just read: 'ok', 'wrong', 'spent' (none, expired or out of tries) or 'error'.
+// The try is counted before the code is compared, and only from the state just read, so sending many guesses at
+// once gives no extra tries.
+async function checkOtp(userId, stored, expiresAt, typed) {
+  const m = /^(\d+):([0-9a-f]{64})$/.exec(stored || '');
+  if (!m || Number(m[1]) >= OTP_TRIES || !(Date.parse(expiresAt) > Date.now())) return 'spent';
+  const { data: counted, error } = await supabase.from('users')
+    .update({ otp_code: `${Number(m[1]) + 1}:${m[2]}` })
+    .eq('id', userId).eq('otp_code', stored).select('id');
+  if (error) { console.error('[OTP] counting a try failed:', error.message); return 'error'; }
+  if (!counted?.length) return 'wrong';
+  return timingSafeStringEqual(otpHash(userId, String(typed).trim()), m[2]) ? 'ok' : 'wrong';
+}
+
 // Resend's JS SDK (v2) never throws for an API-level rejection — fetchRequest()
 // always resolves `{ data, error }`, even for a 403/422 (suppressed recipient,
 // invalid address, domain not verified, etc.); it only throws for a genuine
@@ -4628,13 +4609,10 @@ function classifyResendError(error) {
 
 async function sendOtpEmail(toEmail, otp, name) {
   if (!ResendClient) {
-    console.error('[OTP] Resend client not created — RESEND_API_KEY env var is missing or empty in Railway');
+    console.error('[OTP] No email service: BREVO_API_KEY is missing or empty in Railway');
     return { ok: false, reason: 'not_configured' };
   }
-  // onboarding@resend.dev is a Resend sandbox sender that ONLY delivers to the
-  // Resend account owner's email. For production, set RESEND_FROM to an address
-  // on a verified domain (e.g. noreply@buildyournetwork.online).
-  const FROM = process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>';
+  const FROM = EMAIL_FROM;
   console.log(`[OTP] Sending from="${FROM}" to="${maskEmail(toEmail)}"`);
   try {
     const { error } = await ResendClient.emails.send({
@@ -4646,7 +4624,7 @@ async function sendOtpEmail(toEmail, otp, name) {
           <h2 style="color:#0F766E;margin-bottom:4px">Build Your Network</h2>
           <p style="color:#6B7280;font-size:13px;margin-top:0">connect · grow · thrive</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
-          <p style="font-size:16px;color:#111827">Hi ${name || 'there'},</p>
+          <p style="font-size:16px;color:#111827">Hi ${greetingName(name)},</p>
           <p style="font-size:15px;color:#374151">Your verification code is:</p>
           <div style="background:#F0FDF4;border:2px solid #0F766E;border-radius:12px;padding:24px;text-align:center;margin:20px 0">
             <span style="font-size:40px;font-weight:700;letter-spacing:10px;color:#0F766E">${otp}</span>
@@ -4702,8 +4680,8 @@ async function issueAndSendOtp(user) {
   // shouldn't cost them one of their own 3-per-hour/5-per-day attempts —
   // once the global window rolls over they should still have their normal
   // personal budget intact.
-  if (!claimGlobalOtpBudget()) {
-    console.error(`[OTP] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing send to protect the Resend account quota`);
+  if (!emailBudgetLeft()) {
+    console.error(`[OTP] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing send to protect the email account's quota`);
     return { ok: false, code: 'GLOBAL_BUDGET_EXHAUSTED' };
   }
 
@@ -4727,7 +4705,7 @@ async function issueAndSendOtp(user) {
   // race and gets zero rows back.
   const { data: claimed, error: claimErr } = await supabase.from('users')
     .update({
-      otp_code: otp, otp_expires_at: otpExpiry,
+      otp_code: newStoredOtp(user.id, otp), otp_expires_at: otpExpiry,
       otp_last_sent_at: nowIso,
       otp_hour_count: nextHourCount, otp_hour_window_start: hourStale ? nowIso : user.otp_hour_window_start,
       otp_day_count: nextDayCount, otp_day_window_start: dayStale ? nowIso : user.otp_day_window_start,
@@ -4794,10 +4772,10 @@ function safeNextPath(raw) {
 
 async function sendMagicLinkEmail(toEmail, link, name) {
   if (!ResendClient) {
-    console.error('[MagicLink] Resend client not created — RESEND_API_KEY env var is missing or empty');
+    console.error('[MagicLink] No email service: BREVO_API_KEY is missing or empty');
     return { ok: false, reason: 'not_configured' };
   }
-  const FROM = process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>';
+  const FROM = EMAIL_FROM;
   console.log(`[MagicLink] Sending from="${FROM}" to="${maskEmail(toEmail)}"`); // never logs the link/token itself
   try {
     const { error } = await ResendClient.emails.send({
@@ -4809,7 +4787,7 @@ async function sendMagicLinkEmail(toEmail, link, name) {
           <h2 style="color:#0F766E;margin-bottom:4px">Build Your Network</h2>
           <p style="color:#6B7280;font-size:13px;margin-top:0">connect · grow · thrive</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
-          <p style="font-size:16px;color:#111827">Hi ${name || 'there'},</p>
+          <p style="font-size:16px;color:#111827">Hi ${greetingName(name)},</p>
           <p style="font-size:15px;color:#374151">Click below to sign in. This link is valid for 15 minutes and can only be used once.</p>
           <div style="text-align:center;margin:28px 0">
             <a href="${link}" style="display:inline-block;background:#0F766E;color:#ffffff;font-weight:700;font-size:15px;padding:14px 32px;border-radius:10px;text-decoration:none">Sign in to BYN</a>
@@ -4839,10 +4817,10 @@ async function sendMagicLinkEmail(toEmail, link, name) {
 // itself; it only points the recipient at /login and /forgot-password.
 async function sendAlreadyRegisteredEmail(toEmail, name) {
   if (!ResendClient) {
-    console.error('[MagicLink] Resend client not created — RESEND_API_KEY env var is missing or empty');
+    console.error('[MagicLink] No email service: BREVO_API_KEY is missing or empty');
     return { ok: false, reason: 'not_configured' };
   }
-  const FROM = process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>';
+  const FROM = EMAIL_FROM;
   console.log(`[MagicLink] Sending already-registered notice from="${FROM}" to="${maskEmail(toEmail)}"`);
   const baseUrl = process.env.BASE_URL || 'https://buildyournetwork.online';
   const loginLink = `${baseUrl}/login`;
@@ -4857,7 +4835,7 @@ async function sendAlreadyRegisteredEmail(toEmail, name) {
           <h2 style="color:#0F766E;margin-bottom:4px">Build Your Network</h2>
           <p style="color:#6B7280;font-size:13px;margin-top:0">connect · grow · thrive</p>
           <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0">
-          <p style="font-size:16px;color:#111827">Hi ${name || 'there'},</p>
+          <p style="font-size:16px;color:#111827">Hi ${greetingName(name)},</p>
           <p style="font-size:15px;color:#374151">Someone just tried to sign in to Build Your Network with this email address. This account already has a password set, so a sign-in link can't be used here.</p>
           <div style="text-align:center;margin:28px 0">
             <a href="${loginLink}" style="display:inline-block;background:#0F766E;color:#ffffff;font-weight:700;font-size:15px;padding:14px 32px;border-radius:10px;text-decoration:none">Sign in with your password</a>
@@ -4883,14 +4861,14 @@ async function sendAlreadyRegisteredEmail(toEmail, name) {
 // Shared per-account cooldown/hour/day claim, same atomic-UPDATE-WHERE
 // pattern as issueAndSendOtp — see that function's comment for why this is
 // genuinely race-safe, not just app-level. Also claims the SAME global
-// budget (claimGlobalOtpBudget) as OTP sends — required so magic-link
+// budget (emailBudgetLeft) as OTP sends — required so magic-link
 // requests can't bypass the circuit breaker protecting the Resend account
 // itself by using a "different" budget.
 async function issueAndSendMagicLink(user, next) {
   if (user.email_suppressed) {
     return { ok: false, code: 'EMAIL_SUPPRESSED' };
   }
-  if (!claimGlobalOtpBudget()) {
+  if (!emailBudgetLeft()) {
     console.error(`[MagicLink] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing send`);
     return { ok: false, code: 'GLOBAL_BUDGET_EXHAUSTED' };
   }
@@ -4974,7 +4952,7 @@ async function issueAlreadyRegisteredNotice(user) {
   if (user.email_suppressed) {
     return { ok: false, code: 'EMAIL_SUPPRESSED' };
   }
-  if (!claimGlobalOtpBudget()) {
+  if (!emailBudgetLeft()) {
     console.error(`[MagicLink] Global email budget exhausted (hour:${otpGlobalHourCount}/${OTP_GLOBAL_HOUR_BUDGET}, day:${otpGlobalDayCount}/${OTP_GLOBAL_DAY_BUDGET}) — refusing already-registered notice`);
     return { ok: false, code: 'GLOBAL_BUDGET_EXHAUSTED' };
   }
@@ -5324,7 +5302,7 @@ async function verifyGoogleIdToken(idToken) {
   }
 }
 
-// Creates the account for an email address that Google or LinkedIn has just confirmed. The caller has already
+// Creates the account for an email address that Google, LinkedIn or GitHub has just confirmed. The caller has already
 // checked that the person is 18+ and accepted the Terms. Returns { user }, or { error: 'RETRY' } when the
 // email was taken a moment ago, or { error: 'UNAVAILABLE' }.
 async function createVerifiedAccount({ email, rawName, refCode, tag }) {
@@ -5335,7 +5313,7 @@ async function createVerifiedAccount({ email, rawName, refCode, tag }) {
   const newUser = {
     id, email,
     // Random, never-disclosed hash (NOT NULL column). The account signs in
-    // with Google or LinkedIn; "Forgot password" can set a real password later.
+    // with that service; "Forgot password" can set a real password later.
     password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
     name: name.slice(0, 120),
     bio: '', photos: [], instagram: '', linkedin: '', website: '',
@@ -5446,7 +5424,7 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
   }
 });
 
-// ── CONNECTED ACCOUNTS: LinkedIn (also a way to sign in), GitHub and a work email ──
+// ── CONNECTED ACCOUNTS: LinkedIn and GitHub (also ways to sign in) and a work email ──
 // Protocols: linkedin-auth.js, github-auth.js. Which addresses count: work-email.js.
 // Storage: migrations/030_connected_accounts.sql.
 //
@@ -5495,31 +5473,54 @@ const linkedinLimiter = rateLimit({ windowMs: 15*60*1000, max: 60, message: { er
 // Where a trip to connect started, and so where it ends. Never taken from the request as a path.
 const connectPage = from => (from === 'onboarding' ? '/onboarding' : '/profile');
 
-app.get('/api/auth/linkedin/config', (_req, res) => res.json({ enabled: LINKEDIN_ON }));
+// What differs between the two. `url` is where the browser goes, `identify` reads who came back.
+const TRIPS = {
+  linkedin: {
+    label: 'LinkedIn', on: LINKEDIN_ON, cookie: LINKEDIN_COOKIE, cookieOpts: LINKEDIN_COOKIE_OPTS,
+    url: ({ state }) => authorizeUrl({ clientId: LINKEDIN_CLIENT_ID, redirectUri: LINKEDIN_REDIRECT_URI, state }),
+    identify: code => fetchIdentity({ code, clientId: LINKEDIN_CLIENT_ID, clientSecret: LINKEDIN_CLIENT_SECRET, redirectUri: LINKEDIN_REDIRECT_URI }),
+  },
+  github: {
+    label: 'GitHub', on: GITHUB_ON, cookie: GITHUB_COOKIE, cookieOpts: GITHUB_COOKIE_OPTS,
+    // The email is asked for only to sign in; connecting doesn't need it.
+    url: ({ state, mode, verifier }) => githubAuthorizeUrl({ clientId: GITHUB_CLIENT_ID, redirectUri: GITHUB_REDIRECT_URI, state, verifier, withEmail: mode !== 'connect' }),
+    identify: (code, flow) => fetchGithubIdentity({ code, clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, redirectUri: GITHUB_REDIRECT_URI, verifier: flow.verifier, withEmail: flow.mode !== 'connect' }),
+    // Written so that a missing or unreadable date counts as too new.
+    tooNew: identity => !(Date.now() - identity.createdAt >= GITHUB_MIN_AGE_MS),
+  },
+};
+for (const [provider, t] of Object.entries(TRIPS)) {
+  app.get(`/api/auth/${provider}/config`, (_req, res) => res.json({ enabled: t.on }));
+}
 
-// Connecting needs a signed-in member; signing in does not.
-const authIfConnecting = (req, res, next) => (req.body?.mode === 'connect' ? auth(req, res, next) : next());
+// Connecting needs a signed-in member; signing in does not. No mode means connect, as older pages send for GitHub.
+const authIfConnecting = (req, res, next) => ((req.body?.mode ?? 'connect') === 'connect' ? auth(req, res, next) : next());
 
-app.post('/api/auth/linkedin/start', linkedinLimiter, authIfConnecting, (req, res) => {
-  if (!LINKEDIN_ON) return res.status(503).json({ error: 'LinkedIn is not available right now', code: 'LINKEDIN_OFF' });
-  const { mode, next, ref_code, age_confirmed, from } = req.body || {};
+const startTrip = provider => (req, res) => {
+  const t = TRIPS[provider];
+  if (!t.on) return res.status(503).json({ error: `${t.label} is not available right now`, code: `${provider.toUpperCase()}_OFF` });
+  const { mode = 'connect', next, ref_code, age_confirmed, from } = req.body || {};
   if (!['login', 'signup', 'connect'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
   if (mode === 'signup' && age_confirmed !== true) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
+  const verifier = provider === 'github' ? crypto.randomBytes(32).toString('base64url') : undefined;
   const { state, cookie } = createFlow(JWT_SECRET, {
-    mode,
+    mode, verifier,
     uid: mode === 'connect' ? req.user.id : undefined,
     page: mode === 'connect' ? connectPage(from) : undefined,
     age: mode === 'signup' ? true : undefined,
     next: safeNextPath(next) || undefined,
     ref: mode === 'signup' && typeof ref_code === 'string' ? ref_code.slice(0, 40) : undefined,
-  });
-  res.cookie(LINKEDIN_COOKIE, cookie, { ...LINKEDIN_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
-  res.json({ url: authorizeUrl({ clientId: LINKEDIN_CLIENT_ID, redirectUri: LINKEDIN_REDIRECT_URI, state }) });
-});
+  }, provider);
+  res.cookie(t.cookie, cookie, { ...t.cookieOpts, maxAge: FLOW_TTL_S * 1000 });
+  res.json({ url: t.url({ state, mode, verifier }) });
+};
+app.post('/api/auth/linkedin/start', linkedinLimiter, authIfConnecting, startTrip('linkedin'));
+app.post('/api/auth/github/start', linkedinLimiter, authIfConnecting, startTrip('github'));
 
 const connectionRow = (userId, provider, identity) => ({
   user_id: userId, provider, provider_user_id: identity.sub,
-  name: identity.name ?? null, email: identity.email ?? null, picture_url: identity.picture ?? null,
+  // GitHub's address is used to find or create the account and isn't kept a second time here.
+  name: identity.name ?? null, email: provider === 'github' ? null : identity.email ?? null, picture_url: identity.picture ?? null,
   connected_at: new Date().toISOString(),
 });
 
@@ -5581,27 +5582,29 @@ async function hasConnection(userId) {
 }
 
 // Finds or creates the account. Returns { user, isNew } or { code }.
-async function linkedinSignIn(flow, identity) {
-  const owner = await connectionOwner('linkedin', identity.sub);
-  if (owner.error) { console.error('[linkedin] connection lookup failed:', owner.error.message); return { code: 'unavailable' }; }
+async function outsideSignIn(provider, flow, identity) {
+  const owner = await connectionOwner(provider, identity.sub);
+  if (owner.error) { console.error(`[${provider}] connection lookup failed:`, owner.error.message); return { code: 'unavailable' }; }
+  // Someone already connected keeps getting in; the age rule is for new connections.
+  if (!owner.userId && TRIPS[provider].tooNew?.(identity)) return { code: 'too_new' };
 
   const emailOk = !!identity.email && EMAIL_REGEX.test(identity.email);
   const lookup = owner.userId ? ['id', owner.userId] : (emailOk ? ['email', identity.email] : null);
   if (!lookup) return { code: 'no_email' };
-  // Without LinkedIn's word that the email is theirs, it proves nothing: neither sign in nor create.
+  // Without the provider's word that the email is theirs, it proves nothing: neither sign in nor create.
   if (!owner.userId && !identity.emailVerified) return { code: 'email_unverified' };
 
   const { data: user, error } = await supabase.from('users').select('*').eq(...lookup).maybeSingle();
-  if (error) { console.error('[linkedin] user lookup failed:', error.message); return { code: 'unavailable' }; }
+  if (error) { console.error(`[${provider}] user lookup failed:`, error.message); return { code: 'unavailable' }; }
 
   if (!user) {
-    // An administrator account is never created or entered on the strength of LinkedIn's email alone.
+    // An administrator account is never created or entered on the strength of the provider's email alone.
     if (ADMIN_EMAILS.includes(identity.email)) return { code: 'connect_first' };
     if (flow.mode !== 'signup' || !flow.age) return { code: 'no_account' };
-    const made = await createVerifiedAccount({ email: identity.email, rawName: identity.name, refCode: flow.ref, tag: 'linkedin' });
+    const made = await createVerifiedAccount({ email: identity.email, rawName: identity.fullName || identity.name, refCode: flow.ref, tag: provider });
     if (made.error) return { code: made.error === 'RETRY' ? 'failed' : 'unavailable' };
-    // Not fatal: the account exists and is theirs; the next LinkedIn sign-in matches the email and tries again.
-    await saveConnection(made.user.id, 'linkedin', identity);
+    // Not fatal: the account exists and is theirs; the next sign-in this way matches the email and tries again.
+    await saveConnection(made.user.id, provider, identity);
     return { user: made.user, isNew: true };
   }
 
@@ -5610,49 +5613,52 @@ async function linkedinSignIn(flow, identity) {
   if (!owner.userId) {
     if (user.role === 'admin' || ADMIN_EMAILS.includes(user.email)) return { code: 'connect_first' };
     const { data: mine, error: mineErr } = await supabase.from('connected_accounts')
-      .select('provider_user_id').eq('user_id', user.id).eq('provider', 'linkedin').maybeSingle();
+      .select('provider_user_id').eq('user_id', user.id).eq('provider', provider).maybeSingle();
     if (mineErr) return { code: 'unavailable' };
     if (mine) return { code: 'other_account' };
     if (!user.email_verified) {
-      // Whoever opened this account never proved they own the email. LinkedIn just did that for this person,
+      // Whoever opened this account never proved they own the email. The provider just did that for this person,
       // so shut out any password or session set up before now. Whole seconds: a session's own issue time has
       // no finer resolution, and the one created below must stay valid.
       updates.email_verified = true;
       updates.password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
       updates.password_changed_at = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
     }
-    const code = await saveConnection(user.id, 'linkedin', identity);
+    const code = await saveConnection(user.id, provider, identity);
     if (code) return { code };
   }
   const { error: updErr } = await supabase.from('users').update(updates).eq('id', user.id);
   if (updErr) {
-    console.error('[linkedin] login update failed:', updErr.message);
+    console.error(`[${provider}] login update failed:`, updErr.message);
     if (updates.password) { await deleteConnectedAccounts(user.id); return { code: 'unavailable' }; }
   }
   authCacheInvalidate(user.id);
   if (updates.email_verified && user.referred_by) {
-    maybeGrantReferralReward(user.referred_by).catch(e => console.error('[ReferralReward] linkedin hook failed:', e.message));
+    maybeGrantReferralReward(user.referred_by).catch(e => console.error(`[ReferralReward] ${provider} hook failed:`, e.message));
   }
   return { user: { ...user, ...updates }, isNew: false };
 }
 
-app.get('/api/auth/linkedin/callback', linkedinLimiter, async (req, res) => {
+const finishTrip = provider => async (req, res) => {
+  const t = TRIPS[provider];
   res.set('Cache-Control', 'no-store');
-  const flow = readFlow(JWT_SECRET, req.cookies?.[LINKEDIN_COOKIE], req.query.state);
-  res.clearCookie(LINKEDIN_COOKIE, LINKEDIN_COOKIE_OPTS); // one use
+  const flow = readFlow(JWT_SECRET, req.cookies?.[t.cookie], req.query.state, provider);
+  res.clearCookie(t.cookie, t.cookieOpts); // one use
   // Redirects are built only from fixed paths, fixed codes and a `next` already checked by safeNextPath.
   const go = (page, params = {}) => {
     const q = new URLSearchParams(Object.entries({ ...params, next: flow?.next }).filter(([, v]) => v));
     res.redirect(303, `${LINKEDIN_SITE}${page}${q.size ? `?${q}` : ''}`);
   };
   const back = code => {
-    if (flow?.mode === 'connect') return go(flow.page, { linkedin: code });
-    if (code === 'no_account') return go('/signup', { linkedin: code });
+    if (flow?.mode === 'connect') return go(flow.page, { [provider]: code });
+    // An expired trip says nothing about where it began; someone signed in was connecting from their profile.
+    if (!flow && req.cookies?.byn_token) return go('/profile', { [provider]: code });
+    if (code === 'no_account') return go('/signup', { [provider]: code });
     // `ref`: a referred person who cancels must still be credited to their referrer if they join after all.
-    return go(flow?.mode === 'signup' ? '/signup' : '/login', { linkedin: code, ref: flow?.ref });
+    return go(flow?.mode === 'signup' ? '/signup' : '/login', { [provider]: code, ref: flow?.ref });
   };
   try {
-    if (!LINKEDIN_ON) return back('unavailable');
+    if (!t.on) return back('unavailable');
     if (!flow) return back('expired');
     if (req.query.error) return back(/cancel|denied/i.test(String(req.query.error)) ? 'cancelled' : 'failed');
     const code = req.query.code;
@@ -5660,72 +5666,32 @@ app.get('/api/auth/linkedin/callback', linkedinLimiter, async (req, res) => {
 
     let identity;
     try {
-      identity = await fetchIdentity({ code, clientId: LINKEDIN_CLIENT_ID, clientSecret: LINKEDIN_CLIENT_SECRET, redirectUri: LINKEDIN_REDIRECT_URI });
+      identity = await t.identify(code, flow);
     } catch (e) {
-      console.error('[linkedin] could not reach LinkedIn:', e.message);
+      console.error(`[${provider}] could not reach ${t.label}:`, e.message);
       return back('unavailable');
     }
     if (!identity) return back('failed');
 
     if (flow.mode === 'connect') {
       if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
-      return back((await connectAccount(flow.uid, 'linkedin', identity)) || 'connected');
+      if (t.tooNew?.(identity)) return back('too_new');
+      return back((await connectAccount(flow.uid, provider, identity)) || 'connected');
     }
 
-    const { user, code: problem } = await linkedinSignIn(flow, identity);
+    const { user, code: problem } = await outsideSignIn(provider, flow, identity);
     if (!user) return back(problem);
     const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
     res.cookie('byn_token', token, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
     if (user.onboarding_stage !== 'complete') return go('/onboarding');
     return res.redirect(303, LINKEDIN_SITE + (flow.next || '/discover'));
   } catch (e) {
-    console.error('LinkedIn callback error:', e);
+    console.error(`${t.label} callback error:`, e);
     return back('failed');
   }
-});
-
-// ── GitHub: connect only, never a way to sign in ──
-app.post('/api/auth/github/start', linkedinLimiter, auth, (req, res) => {
-  if (!GITHUB_ON) return res.status(503).json({ error: 'GitHub is not available right now', code: 'GITHUB_OFF' });
-  const { next, from } = req.body || {};
-  const verifier = crypto.randomBytes(32).toString('base64url');
-  const { state, cookie } = createFlow(JWT_SECRET, { uid: req.user.id, page: connectPage(from), next: safeNextPath(next) || undefined, verifier }, 'github');
-  res.cookie(GITHUB_COOKIE, cookie, { ...GITHUB_COOKIE_OPTS, maxAge: FLOW_TTL_S * 1000 });
-  res.json({ url: githubAuthorizeUrl({ clientId: GITHUB_CLIENT_ID, redirectUri: GITHUB_REDIRECT_URI, state, verifier }) });
-});
-
-app.get('/api/auth/github/callback', linkedinLimiter, async (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  const flow = readFlow(JWT_SECRET, req.cookies?.[GITHUB_COOKIE], req.query.state, 'github');
-  res.clearCookie(GITHUB_COOKIE, GITHUB_COOKIE_OPTS); // one use
-  const back = code => {
-    const q = new URLSearchParams({ github: code, ...(flow?.next ? { next: flow.next } : {}) });
-    res.redirect(303, `${LINKEDIN_SITE}${flow?.page || '/profile'}?${q}`);
-  };
-  try {
-    if (!GITHUB_ON) return back('unavailable');
-    if (!flow) return back('expired');
-    if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
-    if (req.query.error) return back(req.query.error === 'access_denied' ? 'cancelled' : 'failed');
-    const code = req.query.code;
-    if (typeof code !== 'string' || !code || code.length > 4096) return back('failed');
-
-    let identity;
-    try {
-      identity = await fetchGithubIdentity({ code, clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, redirectUri: GITHUB_REDIRECT_URI, verifier: flow.verifier });
-    } catch (e) {
-      console.error('[github] could not reach GitHub:', e.message);
-      return back('unavailable');
-    }
-    if (!identity) return back('failed');
-    // Written so that a missing or unreadable date counts as too new.
-    if (!(Date.now() - identity.createdAt >= GITHUB_MIN_AGE_MS)) return back('too_new');
-    return back((await connectAccount(flow.uid, 'github', identity)) || 'connected');
-  } catch (e) {
-    console.error('GitHub callback error:', e);
-    return back('failed');
-  }
-});
+};
+app.get('/api/auth/linkedin/callback', linkedinLimiter, finishTrip('linkedin'));
+app.get('/api/auth/github/callback', linkedinLimiter, finishTrip('github'));
 
 // ── Work email: a code sent to the address and typed in here ──
 const WORK_CODE_TRIES = 5;
@@ -5752,7 +5718,7 @@ async function issueWorkCode(userId, email) {
   const newHour = !row || now - Date.parse(row.hour_window_start) >= 60 * 60 * 1000;
   const newDay  = !row || now - Date.parse(row.day_window_start) >= 24 * 60 * 60 * 1000;
   if ((!newHour && row.hour_count >= OTP_HOUR_LIMIT) || (!newDay && row.day_count >= OTP_DAY_LIMIT)) return { problem: 'LIMIT' };
-  if (!claimGlobalOtpBudget()) { console.error('[work_email] global email budget exhausted'); return { problem: 'EMAIL_DOWN' }; }
+  if (!emailBudgetLeft()) { console.error('[work_email] global email budget exhausted'); return { problem: 'EMAIL_DOWN' }; }
 
   const code = generateOtp();
   const next = {
@@ -6025,13 +5991,13 @@ app.post('/api/auth/passwordless/otp/verify', verifyLimiter, async (req, res) =>
     const { data: user } = await supabase.from('users')
       .select('id, email, name, otp_code, otp_expires_at, onboarding_stage, magic_link_used_at, magic_link_token_hash, email_verified, referred_by')
       .eq('email', normalizedEmail).maybeSingle();
-    // Same shape of error for "no such account" and "wrong code" — an
-    // unauthenticated endpoint that distinguished them would let an
-    // attacker enumerate registered emails by trying a bogus code against
+    // One answer for "no such account", "wrong code", "expired" and "out of
+    // tries" — an unauthenticated endpoint that distinguished them would let
+    // an attacker enumerate registered emails by trying a bogus code against
     // each one and reading the response.
-    if (!user || !user.otp_code) return res.status(400).json({ error: 'Incorrect code', code: 'INVALID' });
-    if (new Date() > new Date(user.otp_expires_at)) return res.status(400).json({ error: 'Code expired. Request a new one', code: 'EXPIRED' });
-    if (String(code).trim() !== String(user.otp_code)) return res.status(400).json({ error: 'Incorrect code', code: 'INVALID' });
+    const checked = user ? await checkOtp(user.id, user.otp_code, user.otp_expires_at, code) : 'spent';
+    if (checked === 'error') return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+    if (checked !== 'ok') return res.status(400).json({ error: 'That code is wrong or has expired. Check it, or request a new one', code: 'INVALID' });
 
     const justVerified = !user.email_verified; // real false->true transition, not a re-verify
     const updates = { email_verified: true, otp_code: null, otp_expires_at: null };
@@ -6182,7 +6148,7 @@ app.post('/api/login', authLimiter, async (req, res) => {
 // limits below by rotating accounts. The precise, spec-matching
 // 60s/3-per-hour/5-per-day enforcement is in issueAndSendOtp() (DB-backed,
 // so it's authoritative and survives restarts/multiple instances) — which
-// also enforces the global cross-account budget (claimGlobalOtpBudget()).
+// also enforces the global cross-account budget (emailBudgetLeft()).
 app.post('/api/auth/send-otp', otpIpBlockGate, otpIpLimiter, otpSendLimiter, auth, async (req, res) => {
   try {
     const { data: user, error: userErr } = await supabase.from('users')
@@ -6248,11 +6214,10 @@ app.post('/api/auth/verify-otp', verifyLimiter, auth, async (req, res) => {
     // Always validate the actual OTP code — even for already-verified accounts.
     // Bypassing here lets any 6-digit number pass on web, since send-otp also skipped sending
     // a real code when email_verified was true. Both gates must be enforced together.
-    if (!user.otp_code) return res.status(400).json({ error: 'No verification code found. Request a new one' });
-    if (new Date() > new Date(user.otp_expires_at))
-      return res.status(400).json({ error: 'Code expired. Request a new one' });
-    if (String(code).trim() !== String(user.otp_code))
-      return res.status(400).json({ error: 'Incorrect code' });
+    const checked = await checkOtp(req.user.id, user.otp_code, user.otp_expires_at, code);
+    if (checked === 'error') return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.', code: 'SERVICE_UNAVAILABLE' });
+    if (checked === 'spent') return res.status(400).json({ error: 'That code no longer works. Request a new one' });
+    if (checked !== 'ok') return res.status(400).json({ error: 'Incorrect code' });
 
     const justVerified = !user.email_verified; // real false->true transition, not a re-verify
     // Mark email_verified = true (idempotent — safe to re-apply even if already true)
@@ -6317,10 +6282,9 @@ app.post('/api/auth/forgot-password', forgotPasswordLimiter, async (req, res) =>
 // /api/auth/verify-otp (requires an existing session) — instead mirrors
 // /api/auth/passwordless/otp/verify's shape: email+code, same-shaped error
 // for "no account" / "no pending code" / "wrong code" (anti-enumeration),
-// plaintext comparison against the stored code. No persisted per-account
-// wrong-attempt counter, matching every other OTP-verify route in this
-// codebase — resetPasswordLimiter (10/15min per IP) is this endpoint's
-// brute-force defense, same role verifyLimiter plays for the others.
+// checkOtp() for the comparison and the five tries per code. The per-IP
+// resetPasswordLimiter (10/15min) comes on top, as verifyLimiter does for the
+// others.
 app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
   try {
     const { email, code, newPassword } = req.body;
@@ -6338,9 +6302,9 @@ app.post('/api/auth/reset-password', resetPasswordLimiter, async (req, res) => {
     // Same shape of error for "no such account", "no pending code", and
     // "wrong code" — an unauthenticated endpoint that distinguished these
     // would let an attacker enumerate registered emails.
-    if (!user || !user.otp_code) return res.status(400).json({ error: INVALID });
-    if (new Date() > new Date(user.otp_expires_at)) return res.status(400).json({ error: INVALID });
-    if (String(code).trim() !== String(user.otp_code)) return res.status(400).json({ error: INVALID });
+    const checked = user ? await checkOtp(user.id, user.otp_code, user.otp_expires_at, code) : 'spent';
+    if (checked === 'error') return res.status(503).json({ error: 'Service temporarily unavailable. Please try again shortly.' });
+    if (checked !== 'ok') return res.status(400).json({ error: INVALID });
 
     const hashed = await bcrypt.hash(String(newPassword), 12);
     await supabase.from('users').update({
@@ -7734,7 +7698,7 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
       return Object.assign({}, cleanPublic(u), {
         matchScore:    Math.min(base + (isActive ? ACTIVE_BOOST : 0), 99),
         insight:       getInsight(me, u),
-        matchReasons:  getMatchReasons(me, u),
+        matchReasons:  whyNow.cardReasons(me, u),
         works:      worksMap[u.id] || [],
         distance:   dist,
       });
@@ -9402,8 +9366,13 @@ app.get('/api/admin/reports', adminAuth, async (req, res) => {
       data.forEach(p => posts.set(p.id, p));
     }
 
+    // A post report is also filed in `reports`, where it outlives the post (see POST .../report). Shown once:
+    // the copy appears only when the original is gone.
+    const listed = new Set(postReports.data.map(r => `${r.from_user} ${r.post_id}`));
+    const isCopy = r => listed.has(`${r.from_user} ${/^Circles post (\S+) \(/.exec(r.reason || '')?.[1]}`);
+
     const rows = [
-      ...memberReports.data.map(r => ({
+      ...memberReports.data.filter(r => !isCopy(r)).map(r => ({
         id: r.id, kind: r.type === 'illegal_content' ? 'illegal_content' : 'member',
         reason: r.reason, created_at: r.created_at, from: r.from_user, about: r.target_id,
       })),
@@ -10380,13 +10349,13 @@ app.post('/api/payments/verify', auth, async (req, res) => {
     if (u && ResendClient) {
       const planLabel = orderRec.plan === 'quarterly' ? 'Quarterly' : 'Monthly';
       ResendClient.emails.send({
-        from: process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>',
+        from: EMAIL_FROM,
         to:   u.email,
         subject: '🎉 Welcome to BYN Premium!',
         html: `
           <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px">
             <h2 style="color:#0F766E">You're Premium! 🎉</h2>
-            <p>Hi ${u.name},</p>
+            <p>Hi ${greetingName(u.name)},</p>
             <p>Your <strong>BYN ${planLabel} Premium</strong> is now active. Here's what you unlocked:</p>
             <ul style="color:#374151;line-height:2">
               <li>✅ 200 swipes/day (was 30)</li>
@@ -11081,6 +11050,8 @@ function sanitizeStructuredMeta(raw) {
   return out;
 }
 
+const CIRCLE_TEXT_MAX = 5000; // 250 words is the real limit; this stops 250 enormous "words"
+
 function circleWordCount(text) {
   return (text || '').trim().split(/\s+/).filter(Boolean).length;
 }
@@ -11293,10 +11264,40 @@ app.post('/api/circles/link-preview', auth, linkPreviewLimiter, async (req, res)
   }
 });
 
+// The composer sends the preview object it showed, older clients a plain URL. Only the URL is trusted:
+// the title, text and image are always the server's own reading of that page (cached from the composer's
+// preview call), so a post cannot carry a made-up card. A slow or unreadable page still keeps its link.
+async function resolveCircleLinks(raw) {
+  const urls = [];
+  for (const l of Array.isArray(raw) ? raw : []) {
+    const value = typeof l === 'string' ? l : l?.url;
+    if (typeof value !== 'string' || value.length > 2000) continue;
+    try {
+      const u = new URL(value.trim());
+      if (['http:', 'https:'].includes(u.protocol) && !urls.includes(u.href)) urls.push(u.href);
+    } catch { /* not a URL: dropped */ }
+  }
+  return Promise.all(urls.slice(0, 3).map(async url => {
+    let timer;
+    const preview = await Promise.race([
+      fetchLinkPreview(url).catch(() => null),
+      new Promise(r => { timer = setTimeout(() => r(null), 4000); }),
+    ]);
+    clearTimeout(timer);
+    return preview || bareCircleLink(url);
+  }));
+}
+function bareCircleLink(url) {
+  let domain = url;
+  try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch { /* keep the raw text */ }
+  return { url, title: null, description: null, image: null, domain };
+}
+
 app.post('/api/circles/posts', auth, profileGuard, circlePostLimiter, async (req, res) => {
   try {
     const { text, tags, structured_meta, links, group_id } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Text required' });
+    if (text.length > CIRCLE_TEXT_MAX) return res.status(400).json({ error: 'Post is too long' });
     if (circleWordCount(text) > 250) return res.status(400).json({ error: 'Post exceeds 250 words' });
     if (!Array.isArray(tags) || tags.length === 0) return res.status(400).json({ error: 'Select at least one tag' });
     if (tags.length > 3) return res.status(400).json({ error: 'Max 3 tags allowed' });
@@ -11319,7 +11320,7 @@ app.post('/api/circles/posts', auth, profileGuard, circlePostLimiter, async (req
       text: text.trim(),
       tags: validTags,
       structured_meta: sanitizeStructuredMeta(structured_meta),
-      links: Array.isArray(links) ? links.filter(l => typeof l === 'string' && /^https?:\/\//i.test(l)).slice(0, 3) : [],
+      links: await resolveCircleLinks(links),
       group_id: groupId,
       created_at: new Date().toISOString(),
     });
@@ -11334,12 +11335,14 @@ app.post('/api/circles/posts', auth, profileGuard, circlePostLimiter, async (req
 app.delete('/api/circles/posts/:id', auth, async (req, res) => {
   try {
     const { data, error } = await supabase.from('circle_posts')
-      .select('user_id').eq('id', req.params.id).single();
+      .select('user_id, group_id').eq('id', req.params.id).single();
     if (error || !data) return res.status(404).json({ error: 'Post not found' });
-    if (data.user_id !== req.user.id && req.userData?.role !== 'admin') {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
-    await supabase.from('circle_posts').delete().eq('id', req.params.id);
+    // The author, a site admin, or an admin of the circle the post is in (their space to moderate).
+    const mayDelete = data.user_id === req.user.id || req.userData?.role === 'admin'
+      || (!!data.group_id && await requireGroupAdmin(data.group_id, req.user.id));
+    if (!mayDelete) return res.status(403).json({ error: 'Forbidden' });
+    const { error: delErr } = await supabase.from('circle_posts').delete().eq('id', req.params.id);
+    if (delErr) throw delErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to delete post' });
@@ -11350,6 +11353,7 @@ app.patch('/api/circles/posts/:id', auth, async (req, res) => {
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Text required' });
+    if (text.length > CIRCLE_TEXT_MAX) return res.status(400).json({ error: 'Post is too long' });
     if (circleWordCount(text) > 250) return res.status(400).json({ error: 'Post exceeds 250 words' });
     const { data, error } = await supabase.from('circle_posts')
       .select('user_id, created_at, public_opt_in').eq('id', req.params.id).single();
@@ -11410,11 +11414,12 @@ app.post('/api/circles/posts/:id/public-opt-in', auth, async (req, res) => {
       return res.status(400).json({ error: 'This post has been reported and is not eligible' });
     }
 
-    await supabase.from('circle_posts').update({
+    const { error: optErr } = await supabase.from('circle_posts').update({
       public_opt_in: true,
       public_opt_in_at: new Date().toISOString(),
       indexed_at: null,
     }).eq('id', req.params.id);
+    if (optErr) throw optErr;
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/public-opt-in]', e.message);
@@ -11433,10 +11438,12 @@ app.post('/api/circles/posts/:id/public-opt-out', auth, async (req, res) => {
     // public endpoint can 410 rather than 404 it. External caches may still
     // retain the content — acknowledged residual risk, not something a
     // takedown endpoint can guarantee away.
-    await supabase.from('circle_posts').update({
+    // Saying "removed" when the write failed would leave the post public against the author's wish.
+    const { error: optErr } = await supabase.from('circle_posts').update({
       public_opt_in: false, public_opt_in_at: null, indexed_at: null,
       ...(post.indexed_at ? { revoked_at: new Date().toISOString() } : {}),
     }).eq('id', req.params.id);
+    if (optErr) throw optErr;
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/public-opt-out]', e.message);
@@ -11449,12 +11456,11 @@ app.post('/api/circles/posts/:id/public-opt-out', auth, async (req, res) => {
 // an already-indexed post immediately clears indexed_at rather than waiting
 // for the next sweep — defense in depth beyond the locked spec's literal
 // "zero reports at both checkpoints" wording.
-app.post('/api/circles/posts/:id/report', auth, async (req, res) => {
+app.post('/api/circles/posts/:id/report', circleGroupActionLimiter, auth, async (req, res) => {
   try {
     const { reason } = req.body;
-    const { data: post, error } = await supabase.from('circle_posts')
-      .select('id, user_id, indexed_at').eq('id', req.params.id).single();
-    if (error || !post) return res.status(404).json({ error: 'Post not found' });
+    const post = await loadCirclePostFor(req.params.id, req.user.id, 'id, user_id, group_id, text, indexed_at');
+    if (!post) return res.status(404).json({ error: 'Post not found' });
     if (post.user_id === req.user.id) return res.status(400).json({ error: 'Cannot report your own post' });
 
     const { error: insertError } = await supabase.from('circle_post_reports').insert({
@@ -11472,6 +11478,16 @@ app.post('/api/circles/posts/:id/report', auth, async (req, res) => {
         .update({ indexed_at: null, revoked_at: new Date().toISOString() })
         .eq('id', req.params.id);
     }
+
+    // Deleting the post also deletes its rows in circle_post_reports, so a copy goes in `reports`, which stays.
+    // The admin list (GET /api/admin/reports) shows the pair once. That table keeps one ordinary report
+    // per (reporter, target): a second post by the same author is then a 23505, fine.
+    const { error: reportErr } = await supabase.from('reports').insert({
+      id: uuidv4(), from_user: req.user.id, target_id: post.user_id,
+      reason: `Circles post ${post.id} (${String(reason || 'no reason given').slice(0, 120)}): "${(post.text || '').slice(0, 240)}"`.slice(0, 500),
+      created_at: new Date().toISOString(),
+    });
+    if (reportErr && reportErr.code !== '23505') console.error('[circles/posts report] not filed for moderators:', reportErr.message);
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/posts report]', e.message);
@@ -11631,6 +11647,116 @@ function circleRelevanceScore(me, post) {
   return score;
 }
 
+const CIRCLE_POOL = 200; // newest posts the ranked / filtered feeds choose from
+const CIRCLE_POST_SELECT = `id, text, tags, structured_meta, links, created_at, user_id, group_id,
+        author:users!circle_posts_user_id_fkey(id, name, photos, intent, trust_score, verification, last_active, headline, skills, interests, lat, lng, location, banned, deleted_at)`;
+
+// Map(group_id -> 'admin' | 'member') for every circle the user is in.
+async function myCircleRoles(userId) {
+  const { data, error } = await supabase.from('circle_group_members').select('group_id, role').eq('user_id', userId);
+  if (error) throw error;
+  return new Map((data || []).map(m => [m.group_id, m.role]));
+}
+
+// Extras around a post (labels, counts, flags): a failed lookup costs that extra, never the feed.
+async function circleExtra(label, query) {
+  const { data, error } = await query;
+  if (error) console.error(`[circles] ${label} lookup failed:`, error.message);
+  return data || [];
+}
+
+async function myReportedCirclePosts(userId) {
+  const rows = await circleExtra('reported posts', supabase.from('circle_post_reports').select('post_id').eq('from_user', userId));
+  return new Set(rows.map(r => r.post_id));
+}
+
+// Rows -> what the client gets. Drops the author fields used only for ranking, and adds likes, the
+// circle's name, whether the caller already raised a hand, an open chat with the author if there is
+// one, and - on the caller's OWN posts only - who raised a hand.
+async function presentCirclePosts(posts, callerId, roles, blocked) {
+  if (!posts.length) return [];
+  const ids = posts.map(p => p.id);
+  const own = posts.filter(p => p.user_id === callerId);
+  const ownIds = own.map(p => p.id);
+  const groupIds = [...new Set(posts.map(p => p.group_id).filter(Boolean))];
+  const none = Promise.resolve([]);
+  const [likes, groups, sent, received, conns, optIns] = await Promise.all([
+    circleExtra('likes', supabase.from('circle_post_likes').select('post_id, user_id').in('post_id', ids)),
+    groupIds.length ? circleExtra('circle names', supabase.from('circle_groups').select('id, name, privacy').in('id', groupIds)) : none,
+    circleExtra('sent interest', supabase.from('notifications').select('ref_id')
+      .eq('actor_id', callerId).eq('type', 'circle_collaborate').in('ref_id', ids)),
+    ownIds.length ? circleExtra('received interest', supabase.from('notifications').select('ref_id, actor_id')
+      .eq('user_id', callerId).eq('type', 'circle_collaborate').in('ref_id', ownIds)) : none,
+    own.length < posts.length ? openCircleConnections(callerId) : none,
+    own.some(p => p.group_id) ? circleExtra('web preview state', supabase.from('circle_posts').select('id, public_opt_in').in('id', ownIds)) : none,
+  ]);
+
+  const actorIds = [...new Set(received.map(n => n.actor_id).filter(id => id && !blocked.has(id)))];
+  const actors = actorIds.length
+    ? await circleExtra('interested people', supabase.from('users').select('id, name, photos, headline, banned, deleted_at').in('id', actorIds.slice(0, 100)))
+    : [];
+  const actorMap = new Map(actors.filter(isLiveTarget).map(u => [u.id, { id: u.id, name: u.name, photo: u.photos?.[0] || null, headline: u.headline || null }]));
+
+  const likeCounts = {};
+  const likedByMe = new Set();
+  likes.forEach(l => {
+    likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
+    if (l.user_id === callerId) likedByMe.add(l.post_id);
+  });
+  const groupMap = new Map(groups.map(g => [g.id, g]));
+  const sentSet = new Set(sent.map(n => n.ref_id));
+  const connByUser = new Map(conns.map(c => [c.user1 === callerId ? c.user2 : c.user1, c.id]));
+  const optedIn = new Set(optIns.filter(r => r.public_opt_in).map(r => r.id));
+
+  return posts.map(p => {
+    // Strip private author fields: never send lat/lng/skills/interests/location to the client
+    // eslint-disable-next-line no-unused-vars
+    const { lat, lng, skills, interests, location, last_active, banned, deleted_at, ...author } = p.author;
+    const isOwn = p.user_id === callerId;
+    return {
+      ...p,
+      author,
+      links: (Array.isArray(p.links) ? p.links : []).map(l => typeof l === 'string' ? bareCircleLink(l) : l).filter(l => l?.url),
+      like_count: likeCounts[p.id] || 0,
+      liked_by_me: likedByMe.has(p.id),
+      group: groupMap.get(p.group_id) || null,
+      can_delete: isOwn || roles.get(p.group_id) === 'admin',
+      ...(isOwn
+        ? {
+            interested: [...new Set(received.filter(n => n.ref_id === p.id).map(n => n.actor_id))].map(id => actorMap.get(id)).filter(Boolean),
+            public_opt_in: optedIn.has(p.id),
+          }
+        : { interest_sent: sentSet.has(p.id), connection_id: connByUser.get(p.user_id) || null }),
+    };
+  });
+}
+
+// Conversations the user can open right now: active, or matched and not yet expired (same rule as
+// GET /api/connections).
+async function openCircleConnections(userId) {
+  const rows = await circleExtra('connections', supabase.from('connections').select('id, user1, user2, active, expires_at')
+    .or(`user1.eq.${userId},user2.eq.${userId}`));
+  return rows.filter(c => c.active || new Date(c.expires_at) > new Date());
+}
+
+// One post, for a notification or a shared link. It may sit in a circle or far down the feed, so
+// "load the feed and scroll to it" could not find it.
+app.get('/api/circles/posts/:id', auth, async (req, res) => {
+  try {
+    if (!(await loadCirclePostFor(req.params.id, req.user.id, 'id, user_id, group_id'))) return res.status(404).json({ error: 'Post not found' });
+    const [{ data: post, error }, roles, blocked] = await Promise.all([
+      supabase.from('circle_posts').select(CIRCLE_POST_SELECT).eq('id', req.params.id).maybeSingle(),
+      myCircleRoles(req.user.id), blockedCounterparts(req.user.id),
+    ]);
+    if (error) throw error;
+    if (!post?.author) return res.status(404).json({ error: 'Post not found' });
+    res.json({ post: (await presentCirclePosts([post], req.user.id, roles, blocked))[0] });
+  } catch (e) {
+    console.error('[circles/posts GET]', e.message);
+    res.status(500).json({ error: 'Failed to load post' });
+  }
+});
+
 app.get('/api/circles/feed', auth, async (req, res) => {
   try {
     const { tags, offset = '0', limit = '20', mode = 'for-you', group_id } = req.query;
@@ -11643,106 +11769,96 @@ app.get('/api/circles/feed', auth, async (req, res) => {
     // near-me, and for-you silently lost all its personalisation (the web app warms the cache
     // with GET /api/me on every page load). Fetch the current row instead, but only in the modes
     // that actually read it: mode=all and group feeds never touch `me`, so they pay nothing.
-    let me = req.userData;
-    if ((mode === 'near-me' || (!group_id && mode !== 'all')) && (!me || me._cached)) {
-      const { data: fresh, error: meErr } = await supabase.from('users')
-        .select('id, skills, interests, lat, lng, location').eq('id', req.user.id).maybeSingle();
-      if (meErr) throw meErr;
-      me = fresh;
-    }
-
+    // ('circles' is in date order and does not read it either.) None of these lookups needs another's
+    // answer, so they share one round trip to the database.
+    const needsMe = (mode === 'near-me' || (!group_id && !['all', 'circles'].includes(mode))) && (!req.userData || req.userData._cached);
+    const nothing = Promise.resolve({ data: null, error: null });
+    const [fresh, group_, roles, blocked, hidden] = await Promise.all([
+      needsMe ? supabase.from('users').select('id, skills, interests, lat, lng, location').eq('id', req.user.id).maybeSingle() : nothing,
+      group_id ? supabase.from('circle_groups').select('privacy').eq('id', group_id).maybeSingle() : nothing,
+      myCircleRoles(req.user.id), blockedCounterparts(req.user.id), myReportedCirclePosts(req.user.id),
+    ]);
+    if (fresh.error || group_.error) throw fresh.error || group_.error;
+    const me = needsMe ? fresh.data : req.userData;
     if (group_id) {
-      const { data: group } = await supabase.from('circle_groups').select('privacy').eq('id', group_id).maybeSingle();
+      const group = group_.data;
       if (!group) return res.status(404).json({ error: 'Circle not found' });
-      if (group.privacy === 'private') {
-        const { data: membership } = await supabase.from('circle_group_members')
-          .select('id').eq('group_id', group_id).eq('user_id', req.user.id).maybeSingle();
-        if (!membership) return res.status(403).json({ error: 'This circle is private' });
-      }
+      if (group.privacy === 'private' && !roles.has(group_id)) return res.status(403).json({ error: 'This circle is private' });
     }
+    const myGroupIds = [...roles.keys()];
+    if (mode === 'circles' && !group_id && !myGroupIds.length) return res.json({ posts: [], hasMore: false, noCircles: true });
 
-    let query = supabase.from('circle_posts')
-      .select(`id, text, tags, structured_meta, links, created_at, user_id, group_id,
-        author:users!circle_posts_user_id_fkey(id, name, photos, intent, trust_score, verification, last_active, headline, skills, interests, lat, lng, location, banned, deleted_at)`)
-      .order('created_at', { ascending: false })
-      .range(off, off + lim - 1);
+    const tagArr = tags ? String(tags).split(',').map(t => t.trim()).filter(t => CIRCLE_TAGS.includes(t)) : [];
+    // Open posts plus posts from circles the caller joined (each labelled with its circle). Posts in
+    // circles they have not joined never appear here.
+    const rawPage = async (from, count) => {
+      let query = supabase.from('circle_posts').select(CIRCLE_POST_SELECT)
+        .order('created_at', { ascending: false }).range(from, from + count - 1);
+      if (group_id) query = query.eq('group_id', group_id);
+      else if (mode === 'circles') query = query.in('group_id', myGroupIds);
+      else if (myGroupIds.length) query = query.or(`group_id.is.null,group_id.in.(${myGroupIds.join(',')})`); // ids come from the database
+      else query = query.is('group_id', null);
+      if (tagArr.length) query = query.overlaps('tags', tagArr);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    };
 
-    query = group_id ? query.eq('group_id', group_id) : query.is('group_id', null);
+    // author is a LEFT JOIN (no !inner), and deletion here is anonymizeUser() (an UPDATE), so a
+    // deleted or banned author's row still joins. Same predicates every other "show me another user"
+    // surface uses: a live account (isLiveTarget), no block in either direction. Posts the caller
+    // reported are hidden from them too.
+    const visible = p => p.author && isLiveTarget(p.author) && !blocked.has(p.user_id) && !hidden.has(p.id);
 
-    if (tags) {
-      const tagArr = String(tags).split(',').map(t => t.trim()).filter(t => CIRCLE_TAGS.includes(t));
-      if (tagArr.length > 0) query = query.overlaps('tags', tagArr);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-
-    // author is a LEFT JOIN (no !inner) — filter out posts whose author
-    // account no longer exists rather than shipping author: null to clients.
-    // That alone is not enough: deletion here is anonymizeUser() (an UPDATE), so a deleted author's
-    // row still joins, a banned author's row joins, and blocks were never consulted - their posts
-    // all kept appearing. Apply the same predicates every other "show me another user" surface
-    // uses: a live account (isLiveTarget) with no block in either direction. Done in memory after
-    // the page is fetched, like the near-me filter below - hasMore still reflects the raw page.
-    const blocked = await blockedCounterparts(req.user.id);
-    let posts = (data || []).filter(p => p.author && isLiveTarget(p.author) && !blocked.has(p.user_id));
-
-    // Near Me: filter by haversine proximity (150km) or city string
-    if (mode === 'near-me') {
-      const meLat = parseFloat(me?.lat);
-      const meLng = parseFloat(me?.lng);
-      if (!isNaN(meLat) && !isNaN(meLng)) {
-        posts = posts.filter(p => {
-          const aLat = parseFloat(p.author?.lat);
-          const aLng = parseFloat(p.author?.lng);
-          if (isNaN(aLat) || isNaN(aLng)) return false;
-          return haversine(meLat, meLng, aLat, aLng) <= 150;
-        });
-      } else if (me?.location) {
-        const myCity = me.location.toLowerCase();
-        posts = posts.filter(p => (p.author?.location || '').toLowerCase() === myCity);
-      } else {
-        return res.json({ posts: [], hasMore: false, noLocation: true });
-      }
-    }
-
-    // Batch-fetch like counts + whether the current user liked each post —
-    // same pattern as /api/discover's batch works fetch, avoids N+1 queries.
-    const postIds = posts.map(p => p.id);
-    const likeCounts = {};
-    const likedByMe = new Set();
-    if (postIds.length > 0) {
-      const { data: allLikes } = await supabase.from('circle_post_likes')
-        .select('post_id, user_id').in('post_id', postIds);
-      (allLikes || []).forEach(l => {
-        likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1;
-        if (l.user_id === req.user.id) likedByMe.add(l.post_id);
-      });
-    }
-
-    // Group feeds stay chronological (members already opted in by joining) —
-    // relevance ranking is for the open global feed, not a joined community.
-    const ranked = (group_id ? posts.map(p => ({ ...p, _score: 0 })) : posts.map(p => {
-      const s = mode === 'all'
-        ? (() => {
-            const ageHours = (Date.now() - new Date(p.created_at).getTime()) / 3600000;
-            return (p.author?.trust_score || 0) * 0.3 + (1 / (ageHours + 1)) * 60
-              + Object.values(p.structured_meta || {}).filter(v => v && String(v).trim()).length * 2;
-          })()
-        : circleRelevanceScore(me, p);
-      return { ...p, _score: s };
-    })).sort((a, b) => group_id ? 0 : b._score - a._score)
-      .map(({ _score, ...p }) => {
-        // Strip private author fields — never send lat/lng/skills/interests/location to client
-        if (p.author) {
-          // eslint-disable-next-line no-unused-vars
-          const { lat, lng, skills, interests, location, last_active, banned, deleted_at, ...authorPublic } = p.author;
-          p = { ...p, author: authorPublic };
+    let page, nextOffset, hasMore;
+    if (mode === 'near-me' || (!group_id && !['all', 'circles'].includes(mode))) {
+      // Filtered (Near Me) and ranked (For You) feeds work on the newest CIRCLE_POOL posts and page
+      // through the RESULT. Doing it page by page meant "best for you" was only the best of the last
+      // 20, and a page whose posts were all far away came back empty and ended the scroll.
+      let pool = (await rawPage(0, CIRCLE_POOL)).filter(visible);
+      if (mode === 'near-me') {
+        const meLat = parseFloat(me?.lat);
+        const meLng = parseFloat(me?.lng);
+        if (!isNaN(meLat) && !isNaN(meLng)) {
+          pool = pool.filter(p => {
+            const aLat = parseFloat(p.author?.lat);
+            const aLng = parseFloat(p.author?.lng);
+            if (isNaN(aLat) || isNaN(aLng)) return false;
+            return haversine(meLat, meLng, aLat, aLng) <= 150;
+          });
+        } else if (me?.location) {
+          const myCity = me.location.toLowerCase();
+          pool = pool.filter(p => (p.author?.location || '').toLowerCase() === myCity);
+        } else {
+          return res.json({ posts: [], hasMore: false, noLocation: true });
         }
-        return { ...p, like_count: likeCounts[p.id] || 0, liked_by_me: likedByMe.has(p.id) };
-      });
+      }
+      if (!group_id) {
+        pool = pool.map(p => ({ p, s: circleRelevanceScore(me, p) })).sort((a, b) => b.s - a.s).map(x => x.p);
+      }
+      page = pool.slice(off, off + lim);
+      nextOffset = off + page.length;
+      hasMore = nextOffset < pool.length;
+    } else {
+      // Latest, My circles and a single circle: newest first. Keep reading until the page is full, so
+      // hidden posts never leave a short or empty page in the middle of the feed.
+      page = [];
+      nextOffset = off;
+      hasMore = true;
+      for (let i = 0; i < 5 && hasMore && page.length < lim; i++) {
+        const rows = await rawPage(nextOffset, lim);
+        hasMore = rows.length === lim;
+        for (const row of rows) {
+          if (page.length === lim) { hasMore = true; break; }
+          nextOffset++;
+          if (visible(row)) page.push(row);
+        }
+      }
+    }
 
-    res.json({ posts: ranked, hasMore: (data || []).length === lim });
+    // next_offset counts rows read, not posts shown: a client that adds up what it received would
+    // drift by every hidden post and load some posts twice.
+    res.json({ posts: await presentCirclePosts(page, req.user.id, roles, blocked), hasMore, next_offset: nextOffset });
   } catch (e) {
     console.error('[circles/feed]', e.message);
     res.status(500).json({ error: 'Failed to fetch feed' });
@@ -11758,14 +11874,39 @@ app.get('/api/circles/feed', auth, async (req, res) => {
 async function attachMyRole(groups, userId) {
   if (groups.length === 0) return groups;
   const groupIds = groups.map(g => g.id);
-  const [{ data: myMemberships }, { data: allMembers }] = await Promise.all([
-    supabase.from('circle_group_members').select('group_id, role').eq('user_id', userId).in('group_id', groupIds),
+  const [roles, { data: allMembers, error: membersErr }, recent] = await Promise.all([
+    myCircleRoles(userId),
     supabase.from('circle_group_members').select('group_id').in('group_id', groupIds),
+    circleExtra('recent posts', supabase.from('circle_posts').select('group_id').in('group_id', groupIds)
+      .gte('created_at', new Date(Date.now() - 7 * 24 * 3600000).toISOString())),
   ]);
-  const roleByGroup = Object.fromEntries((myMemberships || []).map(m => [m.group_id, m.role]));
-  const countByGroup = {};
-  (allMembers || []).forEach(m => { countByGroup[m.group_id] = (countByGroup[m.group_id] || 0) + 1; });
-  return groups.map(g => ({ ...g, my_role: roleByGroup[g.id] || null, member_count: countByGroup[g.id] || 0 }));
+  if (membersErr) throw membersErr;
+  const tally = rows => rows.reduce((m, r) => { m[r.group_id] = (m[r.group_id] || 0) + 1; return m; }, {});
+  const countByGroup = tally(allMembers || []);
+  const postsByGroup = tally(recent);
+  return groups.map(g => ({ ...g, my_role: roles.get(g.id) || null, member_count: countByGroup[g.id] || 0, posts_this_week: postsByGroup[g.id] || 0 }));
+}
+
+// Invitations. A private circle said "invite only" but there was no way to invite anyone, so its
+// creator could never have a second member. An invitation is a circle_invite notification (no new
+// table): it lets that person join, and it counts only while its sender could still send it - an admin
+// for a private circle, any member for a public one.
+async function pendingCircleInvites(userId, onlyGroupId) {
+  let q = supabase.from('notifications').select('ref_id, actor_id').eq('user_id', userId).eq('type', 'circle_invite');
+  if (onlyGroupId) q = q.eq('ref_id', onlyGroupId);
+  const { data: rows, error } = await q;
+  if (error) throw error;
+  const invites = (rows || []).filter(r => r.actor_id && r.ref_id);
+  if (!invites.length) return [];
+  const groupIds = [...new Set(invites.map(i => i.ref_id))];
+  const [{ data: groups, error: gErr }, { data: senders, error: sErr }, roles, blocked] = await Promise.all([
+    supabase.from('circle_groups').select('id, name, description, photo_url, privacy, creator_id, created_at').in('id', groupIds),
+    supabase.from('circle_group_members').select('group_id, user_id, role').in('group_id', groupIds).in('user_id', [...new Set(invites.map(i => i.actor_id))]),
+    myCircleRoles(userId), blockedCounterparts(userId),
+  ]);
+  if (gErr || sErr) throw gErr || sErr;
+  return (groups || []).filter(g => !roles.has(g.id) && invites.some(i => i.ref_id === g.id && !blocked.has(i.actor_id)
+    && (senders || []).some(s => s.group_id === g.id && s.user_id === i.actor_id && (g.privacy !== 'private' || s.role === 'admin'))));
 }
 
 app.post('/api/circle-groups', circleGroupCreateLimiter, auth, profileGuard, async (req, res) => {
@@ -11785,7 +11926,11 @@ app.post('/api/circle-groups', circleGroupCreateLimiter, auth, profileGuard, asy
     const { error: memberErr } = await supabase.from('circle_group_members').insert({
       id: uuidv4(), group_id: id, user_id: req.user.id, role: 'admin', joined_at: new Date().toISOString(),
     });
-    if (memberErr) throw memberErr;
+    if (memberErr) {
+      // A circle nobody belongs to can never be managed: undo it rather than list it.
+      await supabase.from('circle_groups').delete().eq('id', id);
+      throw memberErr;
+    }
     res.status(201).json({ ok: true, id });
   } catch (e) {
     console.error('[circle-groups POST]', e.message);
@@ -11797,22 +11942,24 @@ app.get('/api/circle-groups', auth, async (req, res) => {
   try {
     const { mine } = req.query;
     if (mine === 'true') {
-      const { data: memberships } = await supabase.from('circle_group_members')
-        .select('group_id').eq('user_id', req.user.id);
-      const groupIds = (memberships || []).map(m => m.group_id);
-      if (groupIds.length === 0) return res.json({ groups: [] });
+      const [roles, invited] = await Promise.all([myCircleRoles(req.user.id), pendingCircleInvites(req.user.id)]);
+      const invites = await attachMyRole(invited, req.user.id);
+      if (roles.size === 0) return res.json({ groups: [], invites });
       const { data: groups, error } = await supabase.from('circle_groups')
         .select('id, name, description, photo_url, privacy, creator_id, created_at')
-        .in('id', groupIds).order('created_at', { ascending: false });
+        .in('id', [...roles.keys()]).order('created_at', { ascending: false });
       if (error) throw error;
-      return res.json({ groups: await attachMyRole(groups || [], req.user.id) });
+      return res.json({ groups: await attachMyRole(groups || [], req.user.id), invites });
     }
     // Discover: public groups only
     const { data: groups, error } = await supabase.from('circle_groups')
       .select('id, name, description, photo_url, privacy, creator_id, created_at')
       .eq('privacy', 'public').order('created_at', { ascending: false }).limit(50);
     if (error) throw error;
-    res.json({ groups: await attachMyRole(groups || [], req.user.id) });
+    // Circles with something going on first (sort is stable: ties stay newest first)
+    const withRole = await attachMyRole(groups || [], req.user.id);
+    withRole.sort((a, b) => b.posts_this_week - a.posts_this_week || b.member_count - a.member_count);
+    res.json({ groups: withRole });
   } catch (e) {
     console.error('[circle-groups GET]', e.message);
     res.status(500).json({ error: 'Failed to fetch circles' });
@@ -11826,10 +11973,114 @@ app.get('/api/circle-groups/:id', auth, async (req, res) => {
       .eq('id', req.params.id).maybeSingle();
     if (error || !group) return res.status(404).json({ error: 'Circle not found' });
     const [withRole] = await attachMyRole([group], req.user.id);
-    if (group.privacy === 'private' && !withRole.my_role) return res.status(403).json({ error: 'This circle is private' });
-    res.json(withRole);
+    // Someone invited sees what they were invited to (name, description, size), not the posts.
+    const invited = !withRole.my_role && (await pendingCircleInvites(req.user.id, group.id)).length > 0;
+    if (group.privacy === 'private' && !withRole.my_role && !invited) return res.status(403).json({ error: 'This circle is private' });
+    res.json({ ...withRole, invited });
   } catch (e) {
+    console.error('[circle-groups/:id GET]', e.message);
     res.status(500).json({ error: 'Failed to fetch circle' });
+  }
+});
+
+// Name and description only. Privacy is fixed at creation: opening a private circle would expose
+// posts people wrote for its members.
+app.patch('/api/circle-groups/:id', circleGroupActionLimiter, auth, async (req, res) => {
+  try {
+    if (!await requireGroupAdmin(req.params.id, req.user.id)) return res.status(403).json({ error: 'Admins only' });
+    const { name, description } = req.body;
+    if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Name required' });
+    if (name.trim().length > 60) return res.status(400).json({ error: 'Name too long (60 char max)' });
+    if (description && String(description).length > 300) return res.status(400).json({ error: 'Description too long (300 char max)' });
+    const { error } = await supabase.from('circle_groups')
+      .update({ name: name.trim(), description: description ? String(description).trim() || null : null }).eq('id', req.params.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[circle-groups PATCH]', e.message);
+    res.status(500).json({ error: 'Failed to update circle' });
+  }
+});
+
+// Who the caller may invite: their own connections who are not in the circle yet.
+async function invitableConnections(groupId, callerId) {
+  const conns = await openCircleConnections(callerId);
+  const otherIds = [...new Set(conns.map(c => c.user1 === callerId ? c.user2 : c.user1))];
+  if (!otherIds.length) return [];
+  const [people, { data: members, error }, blocked] = await Promise.all([
+    selectUsersByIds(otherIds, 'id, name, photos, headline, banned, deleted_at'),
+    supabase.from('circle_group_members').select('user_id').eq('group_id', groupId),
+    blockedCounterparts(callerId),
+  ]);
+  if (error) throw error;
+  const inCircle = new Set((members || []).map(m => m.user_id));
+  return people.filter(u => isLiveTarget(u) && !blocked.has(u.id) && !inCircle.has(u.id));
+}
+// The circle if the caller may invite to it, else null after answering.
+async function circleForInviting(req, res) {
+  const [{ data: group, error }, roles] = await Promise.all([
+    supabase.from('circle_groups').select('id, name, privacy').eq('id', req.params.id).maybeSingle(),
+    myCircleRoles(req.user.id),
+  ]);
+  if (error) throw error;
+  const role = group && roles.get(group.id);
+  if (!role) { res.status(404).json({ error: 'Circle not found' }); return null; }
+  if (group.privacy === 'private' && role !== 'admin') { res.status(403).json({ error: 'Only admins can invite people to a private circle' }); return null; }
+  return group;
+}
+
+app.get('/api/circle-groups/:id/invitable', auth, async (req, res) => {
+  try {
+    const group = await circleForInviting(req, res);
+    if (!group) return;
+    const [people, sent] = await Promise.all([
+      invitableConnections(group.id, req.user.id),
+      circleExtra('sent invites', supabase.from('notifications').select('user_id').eq('ref_id', group.id).eq('type', 'circle_invite')),
+    ]);
+    const invited = new Set(sent.map(n => n.user_id));
+    res.json({ people: people.map(u => ({ id: u.id, name: u.name, photo: u.photos?.[0] || null, headline: u.headline || null, invited: invited.has(u.id) })) });
+  } catch (e) {
+    console.error('[circle-groups/invitable]', e.message);
+    res.status(500).json({ error: 'Failed to load your connections' });
+  }
+});
+
+app.post('/api/circle-groups/:id/invite', circleGroupActionLimiter, auth, async (req, res) => {
+  try {
+    const group = await circleForInviting(req, res);
+    if (!group) return;
+    const target = (await invitableConnections(group.id, req.user.id)).find(u => u.id === req.body.userId);
+    if (!target) return res.status(400).json({ error: 'You can invite your connections who are not in this circle yet' });
+    // One invitation from each sender: repeated taps never notify the same person again.
+    const { data: existing, error: exErr } = await supabase.from('notifications').select('id')
+      .eq('user_id', target.id).eq('ref_id', group.id).eq('type', 'circle_invite').eq('actor_id', req.user.id).limit(1);
+    if (exErr) throw exErr;
+    if (existing?.length) return res.json({ ok: true });
+    const { data: actor } = await supabase.from('users').select('name, photos').eq('id', req.user.id).single();
+    const { error } = await supabase.from('notifications').insert({
+      id: uuidv4(), user_id: target.id, type: 'circle_invite', actor_id: req.user.id,
+      actor_name: actor?.name || 'Someone', actor_photo: actor?.photos?.[0] || null,
+      ref_id: group.id, ref_type: 'circle_group', ref_text: group.name, read: false, created_at: new Date().toISOString(),
+    });
+    if (error) throw error;
+    const title = `${actor?.name || 'Someone'} invited you to a circle`;
+    sendPush([target.id], title, group.name, { screen: 'Circles', groupId: group.id }).catch(() => {});
+    sendWebPush([target.id], title, group.name, { screen: 'Circles', groupId: group.id }).catch(() => {});
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[circle-groups/invite]', e.message);
+    res.status(500).json({ error: 'Failed to send invitation' });
+  }
+});
+
+app.post('/api/circle-groups/:id/decline', circleGroupActionLimiter, auth, async (req, res) => {
+  try {
+    const { error } = await supabase.from('notifications').delete()
+      .eq('user_id', req.user.id).eq('ref_id', req.params.id).eq('type', 'circle_invite');
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to decline invitation' });
   }
 });
 
@@ -11839,10 +12090,16 @@ app.get('/api/circle-groups/:id/members', auth, async (req, res) => {
       .select('id').eq('group_id', req.params.id).eq('user_id', req.user.id).maybeSingle();
     if (!membership) return res.status(403).json({ error: 'Join this circle to see its members' });
     const { data: members, error } = await supabase.from('circle_group_members')
-      .select('user_id, role, joined_at, user:users!circle_group_members_user_id_fkey(id, name, photos, headline, trust_score)')
+      .select('user_id, role, joined_at, user:users!circle_group_members_user_id_fkey(id, name, photos, headline, trust_score, banned, deleted_at)')
       .eq('group_id', req.params.id).order('joined_at', { ascending: true });
     if (error) throw error;
-    res.json({ members: (members || []).filter(m => m.user) });
+    // Same rule as the feed: no banned, deleted or blocked people.
+    const blocked = await blockedCounterparts(req.user.id);
+    res.json({ members: (members || []).filter(m => isLiveTarget(m.user) && !blocked.has(m.user_id)).map(m => {
+      // eslint-disable-next-line no-unused-vars
+      const { banned, deleted_at, ...user } = m.user;
+      return { ...m, user };
+    }) });
   } catch (e) {
     res.status(500).json({ error: 'Failed to fetch members' });
   }
@@ -11852,14 +12109,16 @@ app.post('/api/circle-groups/:id/join', circleGroupActionLimiter, auth, profileG
   try {
     const { data: group } = await supabase.from('circle_groups').select('privacy').eq('id', req.params.id).maybeSingle();
     if (!group) return res.status(404).json({ error: 'Circle not found' });
-    if (group.privacy === 'private') return res.status(403).json({ error: 'This circle is invite-only' });
     const { data: existing } = await supabase.from('circle_group_members')
       .select('id').eq('group_id', req.params.id).eq('user_id', req.user.id).maybeSingle();
     if (existing) return res.json({ ok: true });
+    if (group.privacy === 'private' && !(await pendingCircleInvites(req.user.id, req.params.id)).length) {
+      return res.status(403).json({ error: 'This circle is invite-only' });
+    }
     const { error } = await supabase.from('circle_group_members').insert({
       id: uuidv4(), group_id: req.params.id, user_id: req.user.id, role: 'member', joined_at: new Date().toISOString(),
     });
-    if (error) throw error;
+    if (error && error.code !== '23505') throw error; // 23505: a double tap already joined
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to join circle' });
@@ -11876,14 +12135,16 @@ app.post('/api/circle-groups/:id/leave', circleGroupActionLimiter, auth, async (
 
     if ((members || []).length === 1) {
       // Last member leaving — delete the group entirely rather than orphan it.
-      await supabase.from('circle_groups').delete().eq('id', req.params.id);
+      const { error: delErr } = await supabase.from('circle_groups').delete().eq('id', req.params.id);
+      if (delErr) throw delErr;
       return res.json({ ok: true, groupDeleted: true });
     }
     const admins = (members || []).filter(m => m.role === 'admin');
     if (me.role === 'admin' && admins.length === 1) {
       return res.status(400).json({ error: 'Promote another member to admin before leaving' });
     }
-    await supabase.from('circle_group_members').delete().eq('id', me.id);
+    const { error: leaveErr } = await supabase.from('circle_group_members').delete().eq('id', me.id);
+    if (leaveErr) throw leaveErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to leave circle' });
@@ -11911,8 +12172,11 @@ app.post('/api/circle-groups/:id/members/:userId/promote', circleGroupActionLimi
 app.post('/api/circle-groups/:id/members/:userId/demote', circleGroupActionLimiter, auth, async (req, res) => {
   try {
     if (!await requireGroupAdmin(req.params.id, req.user.id)) return res.status(403).json({ error: 'Admins only' });
-    const { data: members } = await supabase.from('circle_group_members')
+    const { data: group } = await supabase.from('circle_groups').select('creator_id').eq('id', req.params.id).maybeSingle();
+    if (group?.creator_id === req.params.userId) return res.status(400).json({ error: "The circle's creator stays an admin" });
+    const { data: members, error: membersErr } = await supabase.from('circle_group_members')
       .select('user_id, role').eq('group_id', req.params.id);
+    if (membersErr) throw membersErr;
     const admins = (members || []).filter(m => m.role === 'admin');
     if (admins.length === 1 && admins[0].user_id === req.params.userId) {
       return res.status(400).json({ error: 'A circle must have at least one admin' });
@@ -11935,6 +12199,10 @@ app.post('/api/circle-groups/:id/members/:userId/remove', circleGroupActionLimit
     const { error } = await supabase.from('circle_group_members')
       .delete().eq('group_id', req.params.id).eq('user_id', req.params.userId);
     if (error) throw error;
+    // Their old invitation must not let them straight back into a private circle.
+    const { error: invErr } = await supabase.from('notifications').delete()
+      .eq('user_id', req.params.userId).eq('ref_id', req.params.id).eq('type', 'circle_invite');
+    if (invErr) throw invErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to remove member' });
@@ -11946,7 +12214,8 @@ app.delete('/api/circle-groups/:id', auth, async (req, res) => {
     const { data: group } = await supabase.from('circle_groups').select('creator_id').eq('id', req.params.id).maybeSingle();
     if (!group) return res.status(404).json({ error: 'Circle not found' });
     if (group.creator_id !== req.user.id) return res.status(403).json({ error: "Only the circle's creator can delete it" });
-    await supabase.from('circle_groups').delete().eq('id', req.params.id);
+    const { error: delErr } = await supabase.from('circle_groups').delete().eq('id', req.params.id);
+    if (delErr) throw delErr;
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: 'Failed to delete circle' });
@@ -11969,23 +12238,35 @@ async function circlePostAuthorReachable(post, callerId) {
   return !(await isBlockedEitherWay(callerId, post.user_id));   // post.user_id comes from the database
 }
 
+// The post if the caller may see it, else null: its author is reachable (above) and, in a private
+// circle, the caller is a member. `columns` must include user_id and group_id.
+async function loadCirclePostFor(postId, callerId, columns) {
+  const { data: post, error } = await supabase.from('circle_posts').select(columns).eq('id', postId).maybeSingle();
+  if (error) throw error;
+  if (!post || !(await circlePostAuthorReachable(post, callerId))) return null;
+  if (!post.group_id) return post;
+  const { data: group, error: gErr } = await supabase.from('circle_groups').select('privacy').eq('id', post.group_id).maybeSingle();
+  if (gErr) throw gErr;
+  return group && (group.privacy !== 'private' || (await myCircleRoles(callerId)).has(post.group_id)) ? post : null;
+}
+
 app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (req, res) => {
   try {
-    const { data: post, error: postErr } = await supabase
-      .from('circle_posts').select('user_id, text').eq('id', req.params.id).single();
-    if (postErr || !post) return res.status(404).json({ error: 'Post not found' });
-    if (!(await circlePostAuthorReachable(post, req.user.id))) return res.status(404).json({ error: 'Post not found' });
+    const post = await loadCirclePostFor(req.params.id, req.user.id, 'user_id, text, group_id');
+    if (!post) return res.status(404).json({ error: 'Post not found' });
 
     const { data: existing } = await supabase.from('circle_post_likes')
       .select('id').eq('post_id', req.params.id).eq('user_id', req.user.id).maybeSingle();
 
     if (existing) {
-      await supabase.from('circle_post_likes').delete().eq('id', existing.id);
+      const { error: unlikeErr } = await supabase.from('circle_post_likes').delete().eq('id', existing.id);
+      if (unlikeErr) throw unlikeErr;
     } else {
-      await supabase.from('circle_post_likes').insert({
+      const { error: likeErr } = await supabase.from('circle_post_likes').insert({
         id: uuidv4(), post_id: req.params.id, user_id: req.user.id,
         created_at: new Date().toISOString(),
       });
+      if (likeErr && likeErr.code !== '23505') throw likeErr; // 23505: a double tap already liked it
       if (post.user_id !== req.user.id) {
         // Dedupe — one notification per (actor, post), same as collaborate
         const { data: existingNotif } = await supabase.from('notifications')
@@ -12011,8 +12292,8 @@ app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (r
           });
           const pushTitle = `❤️ ${actorName} liked your post`;
           const pushBody  = post.text.slice(0, 80);
-          sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
-          sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
+          sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
+          sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
         }
       }
     }
@@ -12028,11 +12309,9 @@ app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (r
 
 app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, async (req, res) => {
   try {
-    const { data: post, error: postErr } = await supabase
-      .from('circle_posts').select('user_id, text').eq('id', req.params.id).single();
-    if (postErr || !post) return res.status(404).json({ error: 'Post not found' });
+    const post = await loadCirclePostFor(req.params.id, req.user.id, 'user_id, text, group_id');
+    if (!post) return res.status(404).json({ error: 'Post not found' });
     if (post.user_id === req.user.id) return res.status(400).json({ error: 'Cannot collaborate on own post' });
-    if (!(await circlePostAuthorReachable(post, req.user.id))) return res.status(404).json({ error: 'Post not found' });
 
     // Deduplicate — one notification per (actor, post)
     const { data: existing } = await supabase.from('notifications')
@@ -12045,7 +12324,7 @@ app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, a
     const actorName  = actor?.name  || 'Someone';
     const actorPhoto = actor?.photos?.[0] || null;
     const notifId = uuidv4();
-    await supabase.from('notifications').insert({
+    const { error: notifErr } = await supabase.from('notifications').insert({
       id: notifId,
       user_id: post.user_id,
       type: 'circle_collaborate',
@@ -12058,10 +12337,11 @@ app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, a
       read: false,
       created_at: new Date().toISOString(),
     });
+    if (notifErr) throw notifErr; // the notification IS the interest: without it nobody was told
     const pushTitle = `🤝 ${actorName} wants to collaborate`;
     const pushBody  = post.text.slice(0, 80);
-    sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
-    sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles' }).catch(() => {});
+    sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
+    sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
     res.json({ ok: true });
   } catch (e) {
     console.error('[circles/collaborate]', e.message);
@@ -12355,10 +12635,10 @@ app.listen(PORT, () => {
         warned++;
         if (ResendClient && u.email) {
           ResendClient.emails.send({
-            from: process.env.RESEND_FROM || 'Build Your Network <onboarding@resend.dev>',
+            from: EMAIL_FROM,
             to: u.email,
             subject: 'Your Build Your Network account will be deleted in 30 days',
-            html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px"><h2 style="color:#0F766E">Account Deletion Notice</h2><p>Hi ${u.name || 'there'},</p><p>Your Build Your Network account has been inactive for over 18 months. To comply with our data retention policy, your account and all associated data will be permanently deleted in <strong>30 days</strong>.</p><p>To keep your account, simply <a href="https://app.buildyournetwork.online" style="color:#0F766E">log in</a> before then.</p><p style="font-size:12px;color:#9CA3AF">Build Your Network · buildyournetwork.online</p></div>`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:32px"><h2 style="color:#0F766E">Account Deletion Notice</h2><p>Hi ${greetingName(u.name)},</p><p>Your Build Your Network account has been inactive for over 18 months. To comply with our data retention policy, your account and all associated data will be permanently deleted in <strong>30 days</strong>.</p><p>To keep your account, simply <a href="https://app.buildyournetwork.online" style="color:#0F766E">log in</a> before then.</p><p style="font-size:12px;color:#9CA3AF">Build Your Network · buildyournetwork.online</p></div>`,
           }).catch(() => {});
         }
       }

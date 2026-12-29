@@ -1,199 +1,162 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AnimatePresence } from 'framer-motion';
 import { apiGet, apiPost } from '@/lib/api';
+import { track } from '@/lib/analytics';
+import { useCircleFeed } from '@/lib/useCircleFeed';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import CirclePostCard from '@/components/circles/CirclePostCard';
 import ComposePost from '@/components/circles/ComposePost';
+import CreateGroupModal from '@/components/circles/CreateGroupModal';
+import FeedList, { FeedMessage, PostSkeletons } from '@/components/circles/FeedList';
 import GroupMembersPanel from '@/components/circles/GroupMembersPanel';
-import type { CircleGroup, CirclePost } from '@/lib/types';
+import GroupTile from '@/components/circles/GroupTile';
+import InviteSheet from '@/components/circles/InviteSheet';
+import FinishProfileSheet from '@/components/discover/FinishProfileSheet';
+import { IconBack } from '@/components/ui/BynIcons';
+import type { CircleGroup } from '@/lib/types';
 
-export default function CircleGroupDetailPage() {
-  const params = useParams();
-  const groupId = String(params.id);
+export default function CircleGroupPage() {
+  return <Suspense><CircleGroupDetail /></Suspense>;
+}
+
+function CircleGroupDetail() {
+  const groupId = String(useParams().id);
   const router = useRouter();
+  const justCreated = useSearchParams().get('invite') === '1';
   const toast = useToast();
   const { user } = useAuth();
 
   const [group, setGroup] = useState<CircleGroup | null>(null);
-  const [groupError, setGroupError] = useState<string | null>(null);
-  const [posts, setPosts] = useState<CirclePost[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [offset, setOffset] = useState(0);
-  const [composing, setComposing] = useState(false);
-  const [showMembers, setShowMembers] = useState(false);
-  const [joining, setJoining] = useState(false);
-  const loadingMoreRef = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'compose' | 'members' | 'invite' | 'edit' | null>(justCreated ? 'invite' : null);
+  const [busy, setBusy] = useState(false);
+  const [finishProfile, setFinishProfile] = useState(false);
+
+  const isMember = !!group?.my_role;
+  const canRead = !!group && (isMember || group.privacy === 'public');
+  const feed = useCircleFeed(canRead ? `group_id=${groupId}` : null);
+
+  const list = useRef<HTMLDivElement>(null);
+  const showNewest = () => { list.current?.scrollTo(0, 0); feed.reload(); };
 
   const loadGroup = useCallback(async () => {
     try {
-      const data = await apiGet<CircleGroup>(`/api/circle-groups/${groupId}`);
-      setGroup(data);
+      setGroup(await apiGet<CircleGroup>(`/api/circle-groups/${groupId}`));
+      setError(null);
     } catch (e) {
-      setGroupError(e instanceof Error ? e.message : 'Circle not found');
+      setError(e instanceof Error ? e.message : 'Circle not found');
     }
   }, [groupId]);
-
-  const loadPosts = useCallback(async (off: number, replace: boolean) => {
-    if (replace) setLoading(true); else { setLoadingMore(true); loadingMoreRef.current = true; }
-    try {
-      const data = await apiGet<{ posts: CirclePost[]; hasMore: boolean }>(`/api/circles/feed?group_id=${groupId}&offset=${off}&limit=20`);
-      setPosts(prev => replace ? data.posts : [...prev, ...data.posts]);
-      setHasMore(data.hasMore);
-      setOffset(off + data.posts.length);
-    } catch {
-      if (replace) toast('Failed to load posts', 'error');
-    } finally {
-      setLoading(false); setLoadingMore(false); loadingMoreRef.current = false;
-    }
-  }, [groupId, toast]);
-
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadGroup(); }, [loadGroup]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (group) loadPosts(0, true); }, [group, loadPosts]);
 
-  function handleScroll(e: React.UIEvent<HTMLDivElement>) {
-    const el = e.currentTarget;
-    if (!hasMore || loadingMoreRef.current || loading) return;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) loadPosts(offset, false);
+  function closeSheet() {
+    setSheet(null);
+    if (justCreated) router.replace(`/circles/groups/${groupId}`); // so a reload doesn't reopen it
   }
 
-  async function handleJoin() {
-    setJoining(true);
+  async function join() {
+    setBusy(true);
     try {
       await apiPost(`/api/circle-groups/${groupId}/join`, {});
+      track('circle_join', { privacy: group?.privacy ?? 'public' });
       await loadGroup();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed to join', 'error');
+      if ((e as { code?: string }).code === 'PROFILE_INCOMPLETE') setFinishProfile(true);
+      else toast(e instanceof Error ? e.message : 'Failed to join', 'error');
     } finally {
-      setJoining(false);
+      setBusy(false);
     }
   }
 
-  function handleDelete(id: string) { setPosts(prev => prev.filter(p => p.id !== id)); }
-  function handleEdit(id: string, newText: string) { setPosts(prev => prev.map(p => p.id === id ? { ...p, text: newText } : p)); }
+  async function decline() {
+    setBusy(true);
+    try {
+      await apiPost(`/api/circle-groups/${groupId}/decline`, {});
+      router.push('/circles/groups');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not decline', 'error');
+      setBusy(false);
+    }
+  }
 
-  if (groupError) {
+  const header = (
+    <div className="circles-header">
+      <div className="circles-header-title">
+        <Link href="/circles" className="circle-icon-btn" aria-label="Back to Circles"><IconBack size={20} /></Link>
+        <h1 className="circles-title font-display">{group?.name ?? 'Circle'}</h1>
+      </div>
+      {isMember && <button type="button" className="circle-btn circle-btn-primary" onClick={() => setSheet('compose')}>+ Post</button>}
+    </div>
+  );
+
+  if (!group) {
     return (
       <div className="circles-wrap">
-        <div className="circles-header">
-          <Link href="/circles/groups" style={{ color: 'var(--text-soft)', display: 'flex' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          </Link>
-          <span className="circles-title">Circles</span>
-        </div>
-        <div className="circles-empty">
-          <div className="circles-empty-title">{groupError}</div>
+        {header}
+        <div className="circles-feed">
+          {error ? <FeedMessage title={error}><Link href="/circles/groups" className="circle-btn circle-btn-primary">Find circles</Link></FeedMessage> : <PostSkeletons />}
         </div>
       </div>
     );
   }
 
-  const isMember = !!group?.my_role;
-  const isAdmin = group?.my_role === 'admin';
+  const members = `${group.member_count} ${group.member_count === 1 ? 'member' : 'members'}`;
+  const canInvite = group.my_role === 'admin' || (isMember && group.privacy === 'public');
 
   return (
     <div className="circles-wrap">
-      <div className="circles-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <Link href="/circles/groups" style={{ color: 'var(--text-soft)', display: 'flex', flexShrink: 0 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-          </Link>
-          <span className="circles-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{group?.name ?? 'Loading…'}</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          {isMember && (
-            <button onClick={() => setShowMembers(true)} className="circles-mode-btn" style={{ flex: 'none', padding: '6px 12px' }}>
-              {group?.member_count} {group?.member_count === 1 ? 'member' : 'members'}
-            </button>
+      {header}
+      <div className="circles-feed" ref={list} onScroll={feed.onScroll}>
+        <section className="circle-about">
+          <div className="circle-about-top">
+            <GroupTile name={group.name} size={52} />
+            <div className="circle-row-text">
+              <span className="circle-row-meta">{group.privacy === 'private' ? 'Private circle' : 'Public circle'} · {members}</span>
+              {group.description ? <p>{group.description}</p> : group.my_role === 'admin' && <button type="button" className="circle-link-btn" onClick={() => setSheet('edit')}>Add a description</button>}
+            </div>
+          </div>
+          {isMember ? (
+            <div className="circle-confirm-actions">
+              {canInvite && <button type="button" className="circle-btn" onClick={() => setSheet('invite')}>Invite</button>}
+              <button type="button" className="circle-btn" onClick={() => setSheet('members')}>Members</button>
+              {group.my_role === 'admin' && <button type="button" className="circle-btn" onClick={() => setSheet('edit')}>Edit</button>}
+            </div>
+          ) : (
+            <>
+              {group.invited && <p className="circle-hint">You’ve been invited to this circle.{group.privacy === 'private' && ' Join to read its posts.'}</p>}
+              <div className="circle-confirm-actions">
+                {group.invited && <button type="button" className="circle-btn" onClick={decline} disabled={busy}>Decline</button>}
+                <button type="button" className="circle-btn circle-btn-primary" onClick={join} disabled={busy}>{busy ? 'One moment…' : 'Join circle'}</button>
+              </div>
+            </>
           )}
-          {isMember && (
-            <button
-              onClick={() => setComposing(true)}
-              style={{ padding: '7px 14px', borderRadius: 'var(--r-lg)', background: 'linear-gradient(135deg,var(--primary),var(--primary-2))', color: 'white', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              + Post
-            </button>
-          )}
-        </div>
-      </div>
+        </section>
 
-      {group?.description && (
-        <div style={{ padding: '10px 16px', fontSize: 13, color: 'var(--text-soft)', borderBottom: '1px solid rgba(226,232,240,0.4)' }}>
-          {group.description}
-        </div>
-      )}
-
-      {!isMember && group && (
-        <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(226,232,240,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{group.member_count} {group.member_count === 1 ? 'member' : 'members'} · Join to post</span>
-          <button
-            className="profile-action-btn profile-action-primary"
-            style={{ flex: 'none', padding: '9px 18px' }}
-            onClick={handleJoin}
-            disabled={joining}
-          >
-            {joining ? 'Joining…' : 'Join circle'}
-          </button>
-        </div>
-      )}
-
-      <div className="circles-feed" onScroll={handleScroll}>
-        {loading && (
-          <div className="circles-empty">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
-          </div>
-        )}
-        {!loading && posts.length === 0 && (
-          <div className="circles-empty">
-            <div className="circles-empty-title">No posts yet</div>
-            <div className="circles-empty-sub">{isMember ? 'Be the first to share something here.' : 'Join to be the first to post.'}</div>
-          </div>
-        )}
-        {!loading && posts.filter(p => p.author).map(post => (
-          <CirclePostCard key={post.id} post={post} onDelete={handleDelete} onEdit={handleEdit} />
-        ))}
-        {loadingMore && (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
-            <div className="w-6 h-6 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
-          </div>
-        )}
-        {!loading && !hasMore && posts.length > 0 && (
-          <div style={{ textAlign: 'center', padding: '20px 0', fontSize: 12, color: 'var(--muted)' }}>You&apos;ve seen it all</div>
+        {canRead && (
+          <FeedList
+            feed={feed}
+            showGroup={false}
+            empty={
+              <FeedMessage title="No posts yet" sub={isMember ? 'Start with an introduction: what you do and what you need.' : 'Join to write the first one.'}>
+                {isMember && <button type="button" className="circle-btn circle-btn-primary" onClick={() => setSheet('compose')}>Write a post</button>}
+              </FeedMessage>
+            }
+          />
         )}
       </div>
 
       <AnimatePresence>
-        {composing && (
-          <ComposePost
-            onClose={() => setComposing(false)}
-            onPosted={() => loadPosts(0, true)}
-            groupId={groupId}
-            groupName={group?.name}
-          />
-        )}
+        {sheet === 'compose' && <ComposePost key="compose" onClose={closeSheet} onPosted={showNewest} groupId={groupId} groupName={group.name} />}
+        {sheet === 'invite' && canInvite && <InviteSheet key="invite" group={group} onClose={closeSheet} />}
+        {sheet === 'edit' && <CreateGroupModal key="edit" group={group} onClose={closeSheet} onDone={() => { closeSheet(); loadGroup(); }} />}
+        {sheet === 'members' && <GroupMembersPanel key="members" group={group} myUserId={user?.id} onClose={closeSheet} onLeft={() => router.push('/circles/groups')} onChanged={loadGroup} />}
       </AnimatePresence>
-
-      <AnimatePresence>
-        {showMembers && group && (
-          <GroupMembersPanel
-            groupId={groupId}
-            groupName={group.name}
-            isAdmin={isAdmin}
-            isCreator={(uid) => uid === group.creator_id}
-            myUserId={user?.id}
-            onClose={() => setShowMembers(false)}
-            onLeft={() => { setShowMembers(false); router.push('/circles/groups'); }}
-          />
-        )}
-      </AnimatePresence>
+      <FinishProfileSheet open={finishProfile} onClose={() => setFinishProfile(false)} onReady={() => setFinishProfile(false)} />
     </div>
   );
 }

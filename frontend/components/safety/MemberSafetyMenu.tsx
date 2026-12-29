@@ -66,7 +66,7 @@ export default function MemberSafetyMenu({ memberId, memberName, onBlocked, clas
           )}
 
           {step === 'report' && (
-            <ReportForm target={{ kind: 'member', id: memberId }} busy={busy} onBusy={setBusy} onSent={already => go(already ? 'already' : 'reported')} />
+            <ReportForm memberId={memberId} busy={busy} onBusy={setBusy} onSent={already => go(already ? 'already' : 'reported')} />
           )}
 
           {(step === 'reported' || step === 'already') && (

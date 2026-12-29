@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: 'Terms and conditions for using Build Your Network.',
 };
 
-const LAST_UPDATED = 'December 26, 2026';
+const LAST_UPDATED = 'December 29, 2026';
 const CONTACT_EMAIL = 'support@buildyournetwork.online';
 
 export default function TermsPage() {

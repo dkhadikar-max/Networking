@@ -126,13 +126,12 @@ function updateAgeDays(date, now) {
 }
 
 // ── WHO GETS IT ──
-// On unless switched off by name, so new members get it without anyone setting anything.
+// On unless switched off by name.
 export const switchedOn = v => !/^(false|off|no|0)$/i.test(String(v ?? '').trim());
-// Members who joined on or after a date (NEW_SINCE unless another is given), plus a few named accounts
-// (emails or ids). The date can also be the word "all": everyone.
-export const NEW_SINCE = '2026-12-26';
+// Every member, unless a join date is given: then members who joined on or after it, plus a few named
+// accounts (emails or ids).
 export function trialFrom(joinedSince, members) {
-  const date = String(joinedSince ?? '').trim() || NEW_SINCE;
+  const date = String(joinedSince ?? '').trim() || 'all';
   const everyone = date.toLowerCase() === 'all';
   const named = new Set(String(members ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
   const since = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date + 'T00:00:00+05:30') : NaN; // the day starts in India
@@ -367,4 +366,28 @@ export function buildInsight({ me, them, myGoal, theirGoal, matchedAt, now, hidd
     company: shown.length ? { name: tidy(them.company_name, 80), lines: shown } : null,
     opener: buildOpener({ me, them, theirGoal, reason, line: lines[0] }),
   };
+}
+
+// ── WHY YOU MATCH: the reasons on a Discover card, before anyone has connected ──
+// Only things the two really have in common, most telling first. None is better than a made-up one, so this
+// can be empty. The person's own goal isn't a reason; the card shows it separately.
+export function cardReasons(me, them) {
+  const tags = p => (Array.isArray(p) ? p : []).map(v => tidy(v, 40)).filter(Boolean);
+  const inCommon = key => {
+    const theirs = new Set(tags(them?.[key]).map(v => v.toLowerCase()));
+    return tags(me?.[key]).filter((v, i, all) => theirs.has(v.toLowerCase()) && all.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i).slice(0, 2);
+  };
+  const about = (a, b) => { const w = words(b); return [...words(a)].some(x => w.has(x)); };
+  const mine = goalFor(me?.intent), theirs = goalFor(them?.intent);
+  const interests = inCommon('interests'), skills = inCommon('skills');
+  const city = p => tidy(p?.location, 80).split(',')[0].trim();
+  return [
+    about(me?.currently_exploring, them?.working_on) && 'They work on something you’re exploring',
+    about(me?.working_on, them?.currently_exploring) && 'They’re exploring what you work on',
+    mine && mine.id === theirs?.id && `Both ${mine.doing}`,
+    interests.length && `Both into ${interests.join(' and ')}`,
+    skills.length && `Both skilled in ${skills.join(' and ')}`,
+    city(me) && city(me).toLowerCase() === city(them).toLowerCase() && `Both in ${city(me)}`,
+    me?.remote && them?.remote && 'Both work remotely',
+  ].filter(Boolean).slice(0, 3);
 }

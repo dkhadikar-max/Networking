@@ -96,6 +96,13 @@ try {
   check('report text is returned as written (the page escapes it)', by.r1.reason === evil, by.r1);
   check('only the needed fields about people are sent', Object.keys(by.r1.reported).sort().join() === 'banned,deleted,email,id,is_admin,name', by.r1.reported);
 
+  // A post report is also filed in `reports`: one line while both exist, and the copy once the post is deleted.
+  await pool.query(`INSERT INTO reports VALUES ('copy1',$1,$2,'Circles post p1 (no reason given): "Buy now"',NULL,$3), ('copy2',$4,$2,'Circles post p0 (Spam): "Old"',NULL,$3)`, [ann, bob, ago(20), boss]);
+  ({ body } = await call(boss));
+  const ids = body.reports.map(r => r.id);
+  check('a post report is listed once, and stays listed after its post is deleted', ids.includes('c1') && !ids.includes('copy1') && ids.includes('copy2'), ids);
+  await pool.query(`DELETE FROM reports WHERE id LIKE 'copy%'`);
+
   const ban = await call(boss, '/api/admin/ban', 'POST', { targetId: bob, banned: true });
   ({ body } = await call(boss));
   check('a ban shows on the list', ban.status === 200 && body.reports.find(r => r.id === 'r1').reported.banned === true, ban);

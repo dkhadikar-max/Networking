@@ -1,6 +1,6 @@
 import { apiPost } from '@/lib/api';
 
-// LinkedIn (sign in or connect), GitHub and work email. The exchange with LinkedIn and GitHub happens on the
+// LinkedIn and GitHub (sign in or connect) and work email. The exchange with LinkedIn and GitHub happens on the
 // server (server.js "CONNECTED ACCOUNTS"): the browser goes there and comes back to /login, /signup, /profile,
 // /onboarding or onward, with ?linkedin=<code> or ?github=<code> when there is something to say.
 
@@ -19,8 +19,8 @@ type StartOptions = {
   next?: string | null;
 };
 
-export async function startLinkedIn({ mode, ageConfirmed, refCode, next }: StartOptions): Promise<void> {
-  const { url } = await apiPost<{ url: string }>('/api/auth/linkedin/start', {
+export async function startSignIn(provider: Trip, { mode, ageConfirmed, refCode, next }: StartOptions): Promise<void> {
+  const { url } = await apiPost<{ url: string }>(`/api/auth/${provider}/start`, {
     mode,
     age_confirmed: ageConfirmed || undefined,
     ref_code: refCode || undefined,
@@ -35,13 +35,13 @@ export async function startConnect(provider: Trip, from: 'profile' | 'onboarding
   window.location.assign(url);
 }
 
-const NAMES: Record<Trip, string> = { linkedin: 'LinkedIn', github: 'GitHub' };
+export const NAMES: Record<Trip, string> = { linkedin: 'LinkedIn', github: 'GitHub' };
 const MESSAGES = new Map<string, (name: string) => string>([
   ['cancelled', n => `${n} was cancelled. Nothing was changed.`],
   ['expired', n => `That ${n} attempt expired. Please try again.`],
   ['unavailable', n => `${n} is temporarily unavailable. Please try again later.`],
-  ['no_email', n => `${n} didn’t share your email address. Join with your email first, then connect ${n}.`],
-  ['email_unverified', n => `Your email isn’t confirmed on ${n}. Join with your email first, then connect ${n}.`],
+  ['no_email', n => `${n} didn’t share your email address. Please use another way to sign in.`],
+  ['email_unverified', n => `Your email isn’t confirmed on ${n}. Confirm it there, or use another way to sign in.`],
   ['connect_first', n => `Sign in the way you usually do, then connect ${n} from your profile.`],
   ['account', () => 'This account is no longer available.'],
   ['in_use', n => `That ${n} account is already connected to another BYN account.`],
@@ -55,6 +55,10 @@ export function connectMessage(provider: Trip, code: string | null): string {
   if (!code) return '';
   return MESSAGES.get(code)?.(NAMES[provider]) ?? `${NAMES[provider]} didn’t work. Please try again.`;
 }
+
+// The message on /login and /signup after a trip that didn't sign the person in.
+export const signInTripMessage = (params: { get(name: string): string | null }): string =>
+  connectMessage('linkedin', params.get('linkedin')) || connectMessage('github', params.get('github'));
 
 // Reads the result of a trip and takes it out of the address, so it is said only once.
 export function takeTripResult(): { ok: boolean; message: string } | null {

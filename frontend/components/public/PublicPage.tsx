@@ -1,5 +1,6 @@
 import PublicFooter from './PublicFooter';
 import PublicHeader from './PublicHeader';
+import { pubClass } from './font';
 import './public.css';
 
 export interface Crumb { label: string; href: string }
@@ -8,7 +9,7 @@ export interface Faq { q: string; a: string }
 // The frame every public page shares. closing* fill the call above the footer.
 export default function PublicPage({ children, closingTitle, closingBody }: { children: React.ReactNode; closingTitle?: string; closingBody?: string }) {
   return (
-    <div className="pub">
+    <div className={pubClass}>
       <a href="#main" className="pub-skip">Skip to main content</a>
       <PublicHeader />
       <main id="main">{children}</main>

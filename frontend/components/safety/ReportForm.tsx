@@ -14,17 +14,15 @@ const REASONS = [
 const OTHER = 'Something else';
 const MAX_DETAILS = 400; // the server keeps 500 characters of reason and details together
 
-type Target = { kind: 'member' | 'post'; id: string };
-
-function failureMessage(err: unknown, kind: Target['kind']): string {
+function failureMessage(err: unknown): string {
   const { status } = err as { status?: number };
   if (status === 429) return 'You have sent several reports recently. Please wait an hour and try again.';
-  if (status === 404) return kind === 'post' ? 'This post is no longer available.' : 'This account is no longer available.';
+  if (status === 404) return 'This account is no longer available.';
   return 'We could not send your report. Please try again.';
 }
 
-export default function ReportForm({ target, busy, onBusy, onSent }: {
-  target: Target;
+export default function ReportForm({ memberId, busy, onBusy, onSent }: {
+  memberId: string;
   busy: boolean;
   onBusy: (busy: boolean) => void;
   onSent: (alreadyReported: boolean) => void;
@@ -43,13 +41,12 @@ export default function ReportForm({ target, busy, onBusy, onSent }: {
     setError('');
     const text = details.trim() ? `${reason}: ${details.trim()}` : reason;
     try {
-      if (target.kind === 'post') await apiPost(`/api/circles/posts/${target.id}/report`, { reason: text });
-      else await apiPost('/api/report', { targetId: target.id, reason: text });
+      await apiPost('/api/report', { targetId: memberId, reason: text });
       onSent(false);
     } catch (err) {
       const { status, message } = err as { status?: number; message?: string };
       if (status === 400 && /already reported/i.test(message ?? '')) onSent(true);
-      else setError(failureMessage(err, target.kind));
+      else setError(failureMessage(err));
     } finally {
       onBusy(false);
     }

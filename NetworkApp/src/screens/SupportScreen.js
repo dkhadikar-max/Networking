@@ -20,16 +20,12 @@ const FAQS = [
     a: 'Priority Messages let you send a highlighted message to someone before matching. They stand out in the recipient\'s inbox and can spark a conversation sooner.',
   },
   {
-    q: 'How do I get verified?',
-    a: 'Tap your profile photo and follow the verification flow. We review submissions within 24 hours. Verified users get a badge and increased visibility.',
-  },
-  {
     q: 'How do I delete my account?',
-    a: 'Go to Profile → Settings → Delete Account. Your data is permanently removed within 30 days, in line with our Privacy Policy.',
+    a: 'Go to Profile → Settings → Delete Account. It happens right away and cannot be undone.',
   },
   {
-    q: 'Can I report abusive users?',
-    a: 'Yes. Tap the three-dot menu (⋯) on any profile or message and select "Report". Our Trust & Safety team reviews all reports.',
+    q: 'How do I report or block someone?',
+    a: 'Tap the three dots (⋯) at the top of their profile or your chat with them, then choose Report or Block.',
   },
   {
     q: 'Why am I not seeing new profiles?',

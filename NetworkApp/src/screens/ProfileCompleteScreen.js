@@ -356,6 +356,10 @@ export default function ProfileCompleteScreen({ navigation }) {
         </View>
       )}
 
+      <TouchableOpacity style={s.settingsBtn} onPress={() => navigation.navigate('Settings')}>
+        <Text style={s.settingsTxt}>Settings, sign out and account deletion</Text>
+      </TouchableOpacity>
+
       <View style={{ height: 50 }} />
     </ScrollView>
   );
@@ -364,6 +368,8 @@ export default function ProfileCompleteScreen({ navigation }) {
 const s = StyleSheet.create({
   wrap:           { flex: 1, backgroundColor: C.bg },
   inner:          { padding: 24, paddingTop: 60 },
+  settingsBtn:    { padding: 14, alignItems: 'center' },
+  settingsTxt:    { color: C.sub, fontSize: 13, textDecorationLine: 'underline' },
   logo:           { fontSize: 24, fontWeight: '700', color: C.gold, textAlign: 'center', marginBottom: 20, letterSpacing: 1 },
   heading:        { fontSize: 22, fontWeight: '700', color: C.text, textAlign: 'center', marginBottom: 6 },
   sub:            { fontSize: 13, color: C.sub, textAlign: 'center', marginBottom: 20 },

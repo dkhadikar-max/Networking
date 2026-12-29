@@ -7,8 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
-import LinkedInButton from '@/components/auth/LinkedInButton';
-import { connectMessage } from '@/lib/connect';
+import ContinueWithButton from '@/components/auth/ContinueWithButton';
+import { signInTripMessage } from '@/lib/connect';
 import { safeNext, withNext } from '@/lib/authRedirect';
 
 function LoginInner() {
@@ -18,8 +18,9 @@ function LoginInner() {
   const next = searchParams.get('next');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  // ?linkedin=<code>: LinkedIn sent them back here without signing them in.
-  const [error, setError] = useState(() => connectMessage('linkedin', searchParams.get('linkedin')));
+  const [emailOpen, setEmailOpen] = useState(false); // email comes second, as on the signup page
+  // ?linkedin=<code> or ?github=<code>: that service sent them back here without signing them in.
+  const [error, setError] = useState(() => signInTripMessage(searchParams));
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -47,7 +48,18 @@ function LoginInner() {
         ? <p className="auth-intro" role="status">Your account has been deleted and you are signed out.</p>
         : <p className="auth-intro">Log in to pick up where you left off.</p>}
 
-      <form onSubmit={handleSubmit} noValidate>
+      {/* First, because they work without us sending an email. Each hides itself while switched off. */}
+      <div className="auth-social">
+        <GoogleSignInButton mode="login" next={next} onError={setError} text="continue_with" />
+        <ContinueWithButton provider="linkedin" mode="login" next={next} onError={setError} />
+        <ContinueWithButton provider="github" mode="login" next={next} onError={setError} />
+      </div>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+
+      {!emailOpen && (
+        <button type="button" className="auth-submit auth-quiet" onClick={() => setEmailOpen(true)}>Use email instead</button>
+      )}
+      {emailOpen && <form onSubmit={handleSubmit} noValidate>
         <div className="auth-field">
           <label htmlFor="email">Email</label>
           <input type="email" id="email" name="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
@@ -57,14 +69,8 @@ function LoginInner() {
           <input type="password" id="login-pw" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
         </div>
         <Link href={withNext('/forgot-password', next)} className="auth-forgot">Forgot password?</Link>
-        {error && <p className="auth-error" role="alert">{error}</p>}
         <button type="submit" disabled={loading} className="auth-submit">{loading ? 'Logging in…' : 'Log in'}</button>
-      </form>
-
-      <div className="auth-social">
-        <LinkedInButton mode="login" next={next} onError={setError} />
-        <GoogleSignInButton mode="login" next={next} onError={setError} />
-      </div>
+      </form>}
 
       <p className="auth-switch">New here? <Link href={withNext('/signup', next)}>Join free</Link></p>
     </>
