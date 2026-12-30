@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api, { messageOf } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import MemberSafetyMenu from '../../components/MemberSafetyMenu';
-import { Avatar, Button, Chip, Empty, IconButton, Loading, Sheet, T } from '../../ui';
+import { Avatar, Button, Chip, Empty, IconButton, KeyboardRoom, Loading, Sheet, T } from '../../ui';
 import { IconBack, IconPlus, IconSend } from '../../ui/icons';
 import { C, F } from '../../utils/theme';
 import { clock, firstName, timeLeft, workLine } from '../../utils/words';
@@ -88,7 +88,7 @@ function Chat({ id, person, detail, draft, navigation }) {
         </Pressable>
         <MemberSafetyMenu memberId={person.id} memberName={person.name} onBlocked={() => navigation.popToTop()} />
       </View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <KeyboardRoom>
         {why.insight && <WhyNowBar insight={why.insight} open={open} onToggle={() => setWhyOpen(!open)} onStart={d => { countWhyNow('start_with_this'); fill(d); }} onWriteOwn={() => fill(text)} onReport={why.report} />}
         {why.insight && !open && <View style={s.ask}><WhyNowPrompt name={why.insight.name} /></View>}
         {why.askOutcome && <OutcomePrompt onAnswer={why.answer} />}
@@ -121,7 +121,7 @@ function Chat({ id, person, detail, draft, navigation }) {
           <TextInput ref={box} style={s.box} value={text} onChangeText={setText} multiline maxLength={MAX} placeholder={`Message ${firstName(person.name)}`} placeholderTextColor={C.dim} accessibilityLabel="Message" maxFontSizeMultiplier={1.4} />
           <Pressable onPress={() => send(text)} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Send" style={({ pressed }) => [s.send, !text.trim() && { backgroundColor: C.border2 }, pressed && { opacity: 0.8 }]}><IconSend size={21} color="#fff" /></Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
       <Sheet open={sheet === 'more'} onClose={() => setSheet(null)} title={first}><View style={{ gap: 10 }}>
         <Button kind="line" label="Ask for contact details" onPress={() => setSheet('contact')} />
         <Button kind="line" label="Send a priority message" onPress={() => setSheet('priority')} />

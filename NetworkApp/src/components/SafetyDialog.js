@@ -1,9 +1,10 @@
 import React from 'react';
 import {
   View, Text, Modal, ScrollView, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, ActivityIndicator,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardRoom } from '../ui';
 import { C, F } from '../utils/theme';
 
 // The bottom sheet used for report, block and delete account. It can't be dismissed while `busy`.
@@ -12,7 +13,7 @@ export default function SafetyDialog({ title, busy, onClose, children }) {
   const close = () => { if (!busy) onClose(); };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView style={s.fill} behavior="padding">
+      <KeyboardRoom style={s.fill}>
         <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={close} accessibilityLabel="Close" />
         <View style={[s.sheet, { paddingBottom: 20 + insets.bottom }]}>
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
@@ -20,7 +21,7 @@ export default function SafetyDialog({ title, busy, onClose, children }) {
             {children}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }
