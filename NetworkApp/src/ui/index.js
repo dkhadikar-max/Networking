@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../utils/theme';
 import { IconBack, IconCheck, IconClose } from './icons';
 
 export function T({ kind = 'body', color, style, children, ...rest }) {
   return <Text style={[t.base, t[kind], color && { color }, style]} maxFontSizeMultiplier={1.4} {...rest}>{children}</Text>;
+}
+
+// Keeps what's inside above the keyboard. Switched off with the keyboard: React Native otherwise leaves a gap as tall
+// as the phone's navigation bar once it closes.
+export function KeyboardRoom({ style, children }) {
+  const [on, setOn] = useState(() => Keyboard.isVisible());
+  useEffect(() => { const subs = [Keyboard.addListener('keyboardDidShow', () => setOn(true)), Keyboard.addListener('keyboardDidHide', () => setOn(false))]; return () => subs.forEach(x => x.remove()); }, []);
+  return <KeyboardAvoidingView style={[{ flex: 1 }, style]} behavior="padding" enabled={on}>{children}</KeyboardAvoidingView>;
 }
 
 // kind: solid (the one thing to do), line, quiet (text only), danger. ink: the label's colour on an unusual background.
@@ -76,7 +84,7 @@ export const Bar = ({ title, onBack, children }) => <View style={[p.bar, { justi
 export function FormScreen({ onBack, step, title, intro, children, action, scrollRef }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <KeyboardRoom>
         <View style={p.bar}>
           {onBack ? <IconButton label="Back" onPress={onBack}><IconBack /></IconButton> : <View style={{ width: 44 }} />}
           {step ? <View style={p.steps} accessibilityLabel={`Step ${step[0]} of ${step[1]}`}>{Array.from({ length: step[1] }, (_, i) => <View key={i} style={[p.step, i < step[0] && { backgroundColor: C.primary }]} />)}</View> : null}
@@ -88,7 +96,7 @@ export function FormScreen({ onBack, step, title, intro, children, action, scrol
           {children}
         </ScrollView>
         {!!action && <View style={p.action}>{action}</View>}
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </SafeAreaView>
   );
 }
@@ -97,14 +105,14 @@ export function Sheet({ open, onClose, title, children, footer }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={!!open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior="padding">
+      <KeyboardRoom style={{ justifyContent: 'flex-end' }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close"><View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.5)' }} /></Pressable>
         <View style={[p.sheet, { paddingBottom: insets.bottom + 16, marginTop: insets.top + 24 }]} accessibilityViewIsModal>
           <View style={p.sheetTop}><T kind="heading" style={{ flex: 1 }}>{title}</T><IconButton label="Close" onPress={onClose} style={{ marginRight: -10 }}><IconClose size={20} color={C.sub} /></IconButton></View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }}>{children}</ScrollView>
           {footer}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }
