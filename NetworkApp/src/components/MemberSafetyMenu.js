@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import api from '../utils/api';
 import { markBlocked } from '../utils/blocked';
-import { C } from '../utils/theme';
+import { C, F } from '../utils/theme';
 import SafetyDialog, { DialogButton, DialogBullet, DialogError, DialogText } from './SafetyDialog';
 
 const OTHER = 'Something else';
@@ -129,10 +129,10 @@ export default function MemberSafetyMenu({ memberId, memberName, onBlocked }) {
 
 const s = StyleSheet.create({
   more:      { width: 48, height: 44, justifyContent: 'center', alignItems: 'center' },
-  moreTxt:   { fontSize: 24, color: C.text, fontWeight: '700' },
+  moreTxt:   { fontSize: 24, color: C.text, fontFamily: F.bold },
   reason:    { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: C.border2, marginBottom: 6 },
-  reasonOn:  { borderColor: C.primary, backgroundColor: 'rgba(15,118,110,0.06)' },
-  reasonDot: { fontSize: 16, color: C.primary },
-  reasonTxt: { fontSize: 14, color: C.text, flex: 1 },
-  details:   { minHeight: 76, borderWidth: 1, borderColor: C.border2, borderRadius: 10, padding: 12, fontSize: 15, color: C.text, textAlignVertical: 'top', marginTop: 6, marginBottom: 8 },
+  reasonOn:  { borderColor: C.primary, backgroundColor: '#E3F4F1' },
+  reasonDot: { fontSize: 16, fontFamily: F.body, color: C.primary },
+  reasonTxt: { fontSize: 14, fontFamily: F.body, color: C.text, flex: 1 },
+  details:   { minHeight: 76, borderWidth: 1, borderColor: C.border2, borderRadius: 10, padding: 12, fontSize: 15, fontFamily: F.body, color: C.text, textAlignVertical: 'top', marginTop: 6, marginBottom: 8 },
 });

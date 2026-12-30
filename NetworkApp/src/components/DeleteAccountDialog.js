@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Text, TextInput, StyleSheet } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { C } from '../utils/theme';
+import { C, F } from '../utils/theme';
 import SafetyDialog, { DialogButton, DialogBullet, DialogError } from './SafetyDialog';
 
 const CONFIRM_WORD = 'DELETE';
@@ -46,7 +46,7 @@ export default function DeleteAccountDialog({ onClose }) {
 }
 
 const s = StyleSheet.create({
-  warn:  { fontSize: 14, fontWeight: '700', color: C.text, marginTop: 4, marginBottom: 14 },
-  label: { fontSize: 13, color: C.sub, marginBottom: 6 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: C.border2, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: C.text, marginBottom: 8 },
+  warn:  { fontSize: 14, fontFamily: F.bold, color: C.text, marginTop: 4, marginBottom: 14 },
+  label: { fontSize: 13, fontFamily: F.body, color: C.sub, marginBottom: 6 },
+  input: { minHeight: 48, borderWidth: 1, borderColor: C.border2, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, fontFamily: F.body, color: C.text, marginBottom: 8 },
 });

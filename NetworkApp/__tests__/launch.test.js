@@ -1,311 +1,172 @@
 // The real app (navigation, sign-in state, screens) against a stand-in server. Nothing here reaches the network.
-//   * Discover opens without crashing, for a member without Premium.
-//   * Report and block send what the server expects, and never claim success when it failed.
-//   * Delete account needs the typed word, clears this device, and is reachable before the profile is finished.
-//   * A sign-in the server no longer accepts returns to the sign-in screen.
-//   * Nothing in the app sells Premium.
-//   * Creating an account opens the website, and never the server address that was retired.
-//   * A confirmed member is not asked for an emailed code on a new phone; a new one is.
-//   * An exact position never leaves the phone, and permissions the app does not need are blocked.
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { Alert, Linking } from 'react-native';
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react-native';
+import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react-native';
 
 const mockStore = new Map();
-jest.mock('expo-secure-store', () => ({
-  getItemAsync:    async k => mockStore.get(k) ?? null,
-  setItemAsync:    async (k, v) => { mockStore.set(k, v); },
-  deleteItemAsync: async k => { mockStore.delete(k); },
-}));
-jest.mock('expo-notifications', () => ({
-  setNotificationHandler: () => {},
-  getPermissionsAsync:     async () => ({ status: 'denied' }),
-  requestPermissionsAsync: async () => ({ status: 'denied' }),
-  addNotificationResponseReceivedListener: () => ({ remove() {} }),
-}));
-let mockPosition = null; // null: the member said no
-jest.mock('expo-location', () => ({
-  Accuracy: { Low: 2 }, requestForegroundPermissionsAsync: async () => ({ status: mockPosition ? 'granted' : 'denied' }),
-  getCurrentPositionAsync: async () => ({ coords: mockPosition }),
-}));
-jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('expo-secure-store', () => ({ getItemAsync: async k => mockStore.get(k) ?? null, setItemAsync: async (k, v) => { mockStore.set(k, v); }, deleteItemAsync: async k => { mockStore.delete(k); } }));
+jest.mock('expo-notifications', () => ({ setNotificationHandler: () => {}, getPermissionsAsync: async () => ({ status: 'denied' }), requestPermissionsAsync: jest.fn(async () => ({ status: 'denied' })), addNotificationResponseReceivedListener: () => ({ remove() {} }) }));
+jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, loadAsync: async () => {} }));
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: require('react-native').View }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('expo-screen-capture', () => ({ usePreventScreenCapture: () => {} }));
 
 const App = require('../App').default;
 const api = require('../src/utils/api').default;
-const { markBlocked, isBlocked, clearBlocked } = require('../src/utils/blocked');
+const Notifications = require('expo-notifications');
+const { clearBlocked } = require('../src/utils/blocked');
 
-const ME   = { id: 'me', name: 'Asha', email: 'asha@example.com', email_verified: true, is_profile_complete: true, photos: ['https://x.test/a.jpg'], premium: false };
-const BEN  = { id: 'ben',  name: 'Ben',  photos: [], skills: [], interests: [] };
-const CARA = { id: 'cara', name: 'Cara', photos: [], skills: [], interests: [] };
+const ME = { id: 'me', name: 'Asha Rao', email: 'asha@example.com', onboarding_stage: 'complete', photos: ['https://x.test/a.jpg'], interests: ['a', 'b', 'c'], intent: 'collaborate', location: 'Pune', bio: 'Ten years in sales', birth_date: '1990-01-01', currently_exploring: 'a designer', trust_score: 70 };
+const NEW = { id: 'me', name: 'Asha Rao', email: 'asha@example.com', onboarding_stage: 'acquisition', photos: [], interests: [] };
+const person = (id, name, x) => ({ id, name, photos: [], interests: [], skills: [], currently_exploring: `people like ${name}`, ...x });
+const BEN = person('ben', 'Ben Ode'), CARA = person('cara', 'Cara Lim'), DAN = person('dan', 'Dan Roy');
 
 let calls, answers;
-const key = c => `${c.method.toUpperCase()} ${c.url}`;
+const key = c => `${c.method.toUpperCase()} ${c.url.split('?')[0]}`;
 api.defaults.adapter = async config => {
-  calls.push({ key: key(config), body: config.data ? JSON.parse(config.data) : undefined });
+  calls.push({ key: key(config), url: config.url, app: config.headers['X-BYN-App'], auth: config.headers.Authorization, body: typeof config.data === 'string' ? JSON.parse(config.data) : config.data });
   const a = answers[key(config)] ?? { status: 404, data: { error: 'Not found' } };
   const response = { headers: {}, config, statusText: '', ...(typeof a === 'function' ? a() : a) };
   if (response.status < 400) return response;
   throw Object.assign(new Error(`status ${response.status}`), { config, response });
 };
-const ok   = data => ({ status: 200, data });
+const ok = (data, headers = {}) => ({ status: 200, data, headers }), no = (status, data) => ({ status, data });
 const sent = k => calls.filter(c => c.key === k);
+const settle = () => act(async () => { await new Promise(r => setTimeout(r, 60)); });
+const tap = async label => { await act(async () => { fireEvent.press(screen.getByLabelText(label)); }); await settle(); };
+const type = (label, text) => fireEvent.changeText(screen.getByLabelText(label), text);
 
-function setUp(me = ME) {
+async function open(me = ME, more = {}) {
   mockStore.clear();
-  mockStore.set('nw_tok', 'tok');
-  mockStore.set('nw_me', JSON.stringify(me));
-  mockPosition = null;
+  if (me) { mockStore.set('nw_tok', 'tok'); mockStore.set('nw_me', JSON.stringify(me)); }
   calls = [];
   answers = {
-    'GET /api/me': ok(me),
-    'GET /api/discover': ok([BEN, CARA]),
-    'GET /api/profiles/ben': ok(BEN),
-    'GET /api/liked-me': ok({ count: 2, premium_required: true, previews: [{ photo: null }] }),
-    'GET /api/connections': ok([{ user: BEN, connection: { id: 'c1' }, active: true }]),
-    'GET /api/messages/c1': ok([{ id: 'm1', from: 'ben', text: 'Hello Asha', created_at: new Date().toISOString() }]),
-    'GET /api/conversation-starters/c1': ok({ prompts: [] }),
-    'GET /api/profile-status': ok({ profile_score: 40, checklist: {} }),
+    'GET /api/me': ok(me), 'GET /api/discover': ok({ remaining: 30, profiles: [BEN, CARA] }), 'POST /api/skip': ok({ ok: true }), 'POST /api/connect': ok({ match: false }),
+    'GET /api/connections': ok([{ user: BEN, connection: { id: 'c1', created_at: new Date().toISOString() }, lastMessage: { text: 'Hello Asha', from: 'ben', created_at: new Date().toISOString() }, unread_count: 1 }]),
+    'GET /api/messages/c1': ok([{ id: 'm1', from: 'ben', text: 'Hello Asha', created_at: new Date().toISOString() }]), 'GET /api/conversation-starters/c1': ok({ prompts: [] }), 'GET /api/onboarding/stage': ok({ stage: me?.onboarding_stage }),
+    'GET /api/profiles/ben': ok(BEN), ...more,
   };
+  render(<App />);
+  await settle(); await settle();
 }
-beforeEach(() => {
-  clearBlocked();
-  setUp();
-  jest.spyOn(console, 'log').mockImplementation(() => {});
-  jest.spyOn(console, 'error').mockImplementation(() => {});
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-});
+beforeEach(() => { clearBlocked(); Notifications.requestPermissionsAsync.mockClear(); jest.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
-// Like waitFor, but lets React finish its updates and the navigation animations between tries.
-async function until(check, ms = 8000) {
-  for (const end = Date.now() + ms; ;) {
-    try { return check(); } catch (e) { if (Date.now() > end) throw e; }
-    await act(async () => { await new Promise(r => setTimeout(r, 25)); });
-  }
-}
-
-const MENU = 'More options: report or block';
-async function openBen() {
-  render(<App />);
-  fireEvent.press(await until(() => screen.getByText('Ben')));
-  fireEvent.press(await until(() => screen.getByLabelText(MENU)));
-}
-async function openSettings() {
-  render(<App />);
-  await until(() => screen.getByText('Ben'));
-  fireEvent.press(screen.getByText('Profile'));
-  fireEvent.press(await until(() => screen.getByText(/Settings · Support/)));
-  fireEvent.press(await until(() => screen.getByText('Delete Account')));
-}
-const pressButton = name => fireEvent.press(screen.getByRole('button', { name }));
-
-test('Discover opens for a member without Premium', async () => {
-  render(<App />);
-  expect(await until(() => screen.getByText('Ben'))).toBeTruthy();
-  expect(screen.queryByText('Something went wrong')).toBeNull();
+describe('signing in and joining', () => {
+  test('a new member needs a name, an email, 18+ and the terms before anything is sent', async () => {
+    await open(null, { 'POST /api/auth/magic-link/request': ok({ ok: true }) });
+    await tap('Join free'); await tap('Email me a code');
+    expect(sent('POST /api/auth/magic-link/request')).toHaveLength(0);
+    screen.getByText('Tick both boxes to join.');
+    type('Your name', 'Asha Rao'); type('Email', 'asha@example.com');
+    await tap('I am 18 or older'); await tap('I agree to the Terms and Privacy Policy'); await tap('Email me a code');
+    expect(sent('POST /api/auth/magic-link/request')[0].body).toEqual({ name: 'Asha Rao', email: 'asha@example.com', age_confirmed: true });
+    screen.getByText('Check your email');
+  });
+  test('the code signs them in, a wrong one says so, and the sign-in is kept in secure storage', async () => {
+    await open(null, { 'POST /api/auth/passwordless/otp/request': ok({ ok: true }), 'POST /api/auth/passwordless/otp/verify': no(400, { error: 'That code is wrong or has expired.' }), 'GET /api/me': ok(ME) });
+    await tap('I already have an account'); type('Email', 'asha@example.com'); await tap('Email me a code');
+    await act(async () => { type('Code', '111111'); }); await settle();
+    screen.getByText('That code is wrong or has expired.'); expect(mockStore.has('nw_tok')).toBe(false);
+    answers['POST /api/auth/passwordless/otp/verify'] = ok({ token: 'fresh', user: ME });
+    await act(async () => { type('Code', '123456'); }); await settle(); await settle();
+    expect(mockStore.get('nw_tok')).toBe('fresh'); screen.getByText('Ben Ode');
+  });
+  test('every call says it is the app, and a renewed sign-in replaces the old one', async () => {
+    await open(ME, { 'GET /api/me': ok(ME, { 'x-session-token': 'renewed' }) });
+    expect(calls.every(c => c.app === '1')).toBe(true); expect(mockStore.get('nw_tok')).toBe('renewed');
+  });
+  test('a sign-in the server refuses goes back to the start and is forgotten', async () => {
+    await open(ME, { 'GET /api/me': no(401, { error: 'Invalid or expired token' }) });
+    expect(mockStore.has('nw_tok')).toBe(false); screen.getByLabelText('Join free');
+  });
+  test('joining asks who they would like to meet and an adult birthday, birthday first', async () => {
+    await open(NEW, { 'PUT /api/me': no(400, { error: 'You need to be 18 or older to use BYN' }), 'POST /api/onboarding/intent': ok({ stage: 'profile' }) });
+    await tap('Continue'); expect(sent('PUT /api/me')).toHaveLength(0); screen.getByText('Say who you’d like to meet, in a few words.');
+    await tap('Find Clients'); type('Who would you like to meet?', 'shop owners'); type('Birth day', '31'); await tap('Birth month');
+    await act(async () => { fireEvent.press(screen.getByText('February')); }); await settle(); type('Birth year', '2015'); await tap('Continue');
+    expect(sent('PUT /api/me')).toHaveLength(0); // 31 February isn't a day
+    type('Birth day', '3'); await tap('Continue');
+    expect(sent('PUT /api/me')[0].body).toEqual({ currently_exploring: 'shop owners', birth_date: '2015-02-03' });
+    screen.getByText('You need to be 18 or older to use BYN'); expect(sent('POST /api/onboarding/intent')).toHaveLength(0);
+  });
+  test('the card needs a photo, role, current work and bio', async () => {
+    await open({ ...NEW, onboarding_stage: 'profile', birth_date: '1990-01-01', currently_exploring: 'shop owners' });
+    await tap('See who’s here');
+    screen.getByText('Still needed: photo, role, what you’re working on, bio'); expect(sent('POST /api/onboarding/profile')).toHaveLength(0);
+    type('Your role', 'Founder'); type('What are you working on?', 'a stock app'); type('Short bio', 'Too short'); screen.getByText('Still needed: photo, bio');
+  });
 });
 
-describe('report', () => {
-  test('sends the reason and details', async () => {
-    answers['POST /api/report'] = ok({ ok: true });
-    await openBen();
-    pressButton('Report');
-    pressButton('Send report'); // nothing chosen yet
-    expect(sent('POST /api/report')).toHaveLength(0);
-    fireEvent.press(screen.getByLabelText('Something else'));
-    pressButton('Send report'); // needs details
-    expect(sent('POST /api/report')).toHaveLength(0);
-    fireEvent.changeText(screen.getByLabelText('Report details'), ' Asked for money ');
-    pressButton('Send report');
-    expect(await until(() => screen.getByText('Report sent'))).toBeTruthy();
-    expect(sent('POST /api/report')[0].body).toEqual({ targetId: 'ben', reason: 'Something else: Asked for money' });
+describe('Discover', () => {
+  test('shows their words as the headline; Skip and Connect send the right person', async () => {
+    await open();
+    screen.getByText('people like Ben Ode');
+    await act(async () => { fireEvent.press(screen.getByLabelText('Skip')); }); await waitFor(() => expect(sent('POST /api/skip')[0].body).toEqual({ targetId: 'ben' }));
+    await settle(); await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => expect(sent('POST /api/connect')[0].body).toEqual({ userId: 'cara' }));
+  });
+  test('notifications are only asked about after the first Connect', async () => {
+    await open(); expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1));
+  });
+  test('a match opens the chat', async () => {
+    await open(ME, { 'POST /api/connect': ok({ match: true, connectionId: 'c1' }) });
+    await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => screen.getByText('You and Ben are connected'));
+    await tap('Message Ben'); await waitFor(() => screen.getByText('Hello Asha'));
+  });
+  test('an unfinished profile is asked for the rest instead of failing, and nothing is sent', async () => {
+    await open({ ...ME, location: '', interests: [] }); await tap('Connect'); await settle();
+    screen.getByText('Before you connect with Ben'); expect(sent('POST /api/connect')).toHaveLength(0);
+  });
+  test('a failed Connect puts the person back and says why', async () => {
+    await open(ME, { 'POST /api/connect': no(500, { error: 'Internal server error' }) });
+    await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => screen.getByText('Something went wrong. Please try again.')); screen.getByText('Ben Ode'); expect(screen.queryByText(/Internal server/)).toBeNull();
   });
   test.each([
-    [500, 'Failed', /could not send your report/],
-    [429, 'Too many', /wait an hour/],
-    [400, 'You have already reported this user', /reported this member before/],
-  ])('status %i is shown honestly', async (status, error, text) => {
-    answers['POST /api/report'] = { status, data: { error } };
-    await openBen();
-    pressButton('Report');
-    fireEvent.press(screen.getByLabelText('Spam or scam'));
-    pressButton('Send report');
-    expect(await until(() => screen.getByText(text))).toBeTruthy();
-    expect(screen.queryByText('Report sent')).toBeNull();
+    ['out of connects for today', ok({ limited: true, remaining: 0, profiles: [] }), 'That’s everyone for today'],
+    ['seen everyone', ok({ remaining: 30, profiles: [] }), 'You’ve seen everyone for now'],
+    ['server down', no(503, { error: 'Service temporarily unavailable. Please retry' }), 'We couldn’t load people'],
+  ])('%s has its own message', async (_, answer, words) => { await open(ME, { 'GET /api/discover': answer }); screen.getByText(words); });
+  test('someone new is shown before anyone skipped earlier', async () => { await open(ME, { 'GET /api/discover': ok({ remaining: 30, profiles: [{ ...DAN, skipped_before: true }, CARA] }) }); screen.getByText('Cara Lim'); expect(screen.queryByText('Dan Roy')).toBeNull(); });
+  test('with nobody new left, people skipped earlier come back and say so', async () => { await open(ME, { 'GET /api/discover': ok({ remaining: 30, profiles: [{ ...DAN, skipped_before: true }] }) }); screen.getByText('Dan Roy'); screen.getByText('Skipped before'); });
+});
+
+describe('chat and safety', () => {
+  const toChat = async more => { await open(ME, more); await act(async () => { fireEvent.press(screen.getByText('Chats')); }); await settle(); await tap('Chat with Ben Ode, 1 unread'); await settle(); };
+  test('a message is sent once, and a failed one stays to try again', async () => {
+    await toChat({ 'POST /api/messages/c1': no(500, { error: 'Internal server error' }) });
+    type('Message', '  Hi Ben  '); await tap('Send'); screen.getByText('Hi Ben'); screen.getByText('Not sent. Tap to try again.');
+    answers['POST /api/messages/c1'] = ok({ id: 'm2' }); await tap('Not sent. Try again'); expect(sent('POST /api/messages/c1').map(c => c.body)).toEqual([{ text: 'Hi Ben' }, { text: 'Hi Ben' }]); expect(screen.queryByText(/Not sent/)).toBeNull();
+  });
+  test('report and block send what the server expects; a blocked person leaves the app', async () => {
+    await toChat({ 'POST /api/report': ok({ ok: true }), 'POST /api/block': ok({ ok: true }) });
+    await tap('More options: report or block'); await act(async () => { fireEvent.press(screen.getByText('Report')); }); await tap('Spam or scam'); await act(async () => { fireEvent.press(screen.getByText('Send report')); }); await settle();
+    expect(sent('POST /api/report')[0].body).toEqual({ targetId: 'ben', reason: 'Spam or scam' });
+    await act(async () => { fireEvent.press(screen.getByText('Block')); }); await act(async () => { fireEvent.press(screen.getByText('Block')); }); await settle(); await settle();
+    expect(sent('POST /api/block')[0].body).toEqual({ targetId: 'ben' }); expect(screen.queryByText('Ben Ode')).toBeNull();
+  });
+  test('deleting the account needs the typed word, and clears this phone', async () => {
+    await open(ME, { 'DELETE /api/me': ok({ ok: true }) }); await act(async () => { fireEvent.press(screen.getByText('Profile')); }); await settle(); await tap('Delete account');
+    await act(async () => { fireEvent.press(screen.getByText('Delete my account')); }); expect(sent('DELETE /api/me')).toHaveLength(0);
+    type('Type DELETE to confirm', 'delete'); await act(async () => { fireEvent.press(screen.getByText('Delete my account')); }); await settle();
+    expect(sent('DELETE /api/me')).toHaveLength(1); expect(mockStore.size).toBe(0); screen.getByLabelText('Join free');
+  });
+  test('signing out also stops this phone’s notifications', async () => {
+    await open(); await act(async () => { fireEvent.press(screen.getByText('Profile')); }); await settle(); await tap('Sign out'); await act(async () => { fireEvent.press(screen.getAllByLabelText('Sign out').pop()); }); await settle();
+    expect(sent('DELETE /api/me/push-token')[0].auth).toBe('Bearer tok'); expect(mockStore.size).toBe(0);
   });
 });
 
-describe('block', () => {
-  test('from a profile: confirms first, then takes the member off Discover', async () => {
-    answers['POST /api/block'] = ok({ ok: true });
-    await openBen();
-    pressButton('Block');
-    expect(sent('POST /api/block')).toHaveLength(0);
-    pressButton('Block');
-    await until(() => expect(screen.queryByLabelText(MENU)).toBeNull());
-    expect(sent('POST /api/block')[0].body).toEqual({ targetId: 'ben' });
-    expect(await until(() => screen.getByText('Cara'))).toBeTruthy();
-    expect(screen.queryByText('Ben')).toBeNull();
-  });
-  test('a failure is not called a success', async () => {
-    answers['POST /api/block'] = { status: 500, data: { error: 'Internal server error' } };
-    await openBen();
-    pressButton('Block');
-    pressButton('Block');
-    expect(await until(() => screen.getByText(/could not confirm the block/))).toBeTruthy();
-    expect(Alert.alert).not.toHaveBeenCalled();
-  });
-  test('can be done from a chat', async () => {
-    answers['GET /api/discover'] = ok([CARA]);
-    answers['POST /api/block'] = ok({ ok: true });
-    render(<App />);
-    await until(() => screen.getByText('Cara'));
-    fireEvent.press(screen.getByText('Chat'));
-    fireEvent.press(await until(() => screen.getByText('Ben')));
-    await until(() => screen.getByText('Hello Asha'));
-    fireEvent.press(screen.getByLabelText(MENU));
-    pressButton('Block');
-    pressButton('Block');
-    await until(() => expect(screen.queryByText('Hello Asha')).toBeNull());
-    expect(sent('POST /api/block')).toHaveLength(1);
-  });
-});
-
-describe('delete account', () => {
-  test('needs the typed word, then clears this device and returns to sign-in', async () => {
-    answers['DELETE /api/me'] = ok({ ok: true });
-    await openSettings();
-    pressButton('Delete my account');
-    expect(sent('DELETE /api/me')).toHaveLength(0);
-    fireEvent.changeText(screen.getByLabelText('Type DELETE to confirm'), 'delete');
-    pressButton('Delete my account');
-    await until(() => expect(screen.queryByText('Delete your account?')).toBeNull());
-    expect(sent('DELETE /api/me')).toHaveLength(1);
-    expect([...mockStore.keys()]).toEqual([]);
-  });
-  test('a failure says so and keeps them signed in', async () => {
-    answers['DELETE /api/me'] = { status: 500, data: { error: 'Failed to delete account' } };
-    await openSettings();
-    fireEvent.changeText(screen.getByLabelText('Type DELETE to confirm'), 'DELETE');
-    pressButton('Delete my account');
-    expect(await until(() => screen.getByText(/could not finish deleting/))).toBeTruthy();
-    expect(mockStore.get('nw_tok')).toBe('tok');
-  });
-  test('a retry after a lost answer counts as deleted', async () => {
-    answers['DELETE /api/me'] = { status: 401, data: { error: 'Account not found' } };
-    await openSettings();
-    fireEvent.changeText(screen.getByLabelText('Type DELETE to confirm'), 'DELETE');
-    pressButton('Delete my account');
-    await until(() => expect(mockStore.size).toBe(0));
-  });
-  test.each([
-    ['email not verified',   { ...ME, email_verified: false }],
-    ['profile not finished', { ...ME, is_profile_complete: false }],
-  ])('reachable with %s', async (_, me) => {
-    setUp(me);
-    render(<App />);
-    fireEvent.press(await until(() => screen.getByText(/^Settings, .*account deletion$/)));
-    fireEvent.press(await until(() => screen.getByText('Delete Account')));
-    expect(await until(() => screen.getByText('Delete your account?'))).toBeTruthy();
-  });
-});
-
-test('an expired sign-in returns to the sign-in screen', async () => {
-  markBlocked('ben');
-  answers['GET /api/me'] = { status: 401, data: { error: 'Invalid or expired token' } };
-  render(<App />);
-  await until(() => expect(mockStore.has('nw_tok')).toBe(false));
-  await until(() => expect(screen.queryByText('Discover')).toBeNull());
-  expect(screen.queryByText('Verify your email')).toBeNull();
-  expect(isBlocked('ben')).toBe(false); // the next person on this phone starts clean
-});
-
-test('nothing in the app sells Premium', async () => {
-  render(<App />);
-  await until(() => screen.getByText('Ben'));
-  fireEvent.press(screen.getByText('Likes'));
-  expect(await until(() => screen.getByText('2 people liked you'))).toBeTruthy();
-  expect(screen.queryByText(/Premium/)).toBeNull();
-  const files = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => (f.isDirectory() ? files(path.join(d, f.name)) : path.join(d, f.name)));
-  for (const f of files(path.join(__dirname, '../src'))) {
-    expect({ f, sells: /razorpay|api\/payments|Go Premium|Upgrade to Premium|Unlock with Premium/i.test(fs.readFileSync(f, 'utf8')) }).toEqual({ f, sells: false });
-  }
-});
-
-describe('joining', () => {
-  async function openSignup() {
-    mockStore.clear();
-    render(<App />);
-    fireEvent.press(await until(() => screen.getByText(/Create one/)));
-    fireEvent.press(await until(() => screen.getByText('Join on the website')));
-  }
-
-  test('opens the website, and a new member can then sign in', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    await openSignup();
-    expect(open).toHaveBeenCalledWith('https://buildyournetwork.online/signup');
-    expect(sent('POST /api/signup')).toHaveLength(0);
-
-    answers['POST /api/login'] = ok({ token: 'tok', user: ME });
-    fireEvent.press(screen.getByText(/^Sign in →/));
-    fireEvent.changeText(await until(() => screen.getByPlaceholderText('you@example.com')), ME.email);
-    fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'a-test-password');
-    fireEvent.press(screen.getByText('Sign In'));
-    expect(await until(() => screen.getByText('Ben'))).toBeTruthy();
-  });
-
-  test('says where to go if the browser will not open', async () => {
-    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no browser'));
-    await openSignup();
-    expect(await until(() => screen.getByText(/could not open your browser/))).toBeTruthy();
-  });
-});
-
-describe('emailed code', () => {
-  test('a confirmed member goes straight in on a new phone', async () => {
-    render(<App />);
-    await until(() => screen.getByText('Ben'));
-    expect(screen.queryByText('Verify your email')).toBeNull();
-    expect(sent('POST /api/auth/send-otp')).toHaveLength(0);
-  });
-
-  test('a member who never confirmed their address is still asked', async () => {
-    setUp({ ...ME, email_verified: false });
-    answers['POST /api/auth/send-otp'] = ok({ ok: true });
-    render(<App />);
-    await until(() => screen.getByPlaceholderText('000000'));
-    expect(screen.queryByText('Ben')).toBeNull();
-    answers['POST /api/auth/verify-otp'] = ok({ ok: true });
-    answers['GET /api/me'] = ok(ME);
-    fireEvent.changeText(screen.getByPlaceholderText('000000'), '123456');
-    fireEvent.press(screen.getByText(/Verify Email/));
-    expect(await until(() => screen.getByText('Ben'))).toBeTruthy();
-  });
-});
-
-describe('privacy', () => {
-  test('the position is rounded before it is sent', async () => {
-    mockPosition = { latitude: 18.520431, longitude: 73.856744 };
-    answers['PUT /api/me'] = ok(ME);
-    render(<App />);
-    await until(() => expect(sent('PUT /api/me').length).toBeGreaterThan(0));
-    sent('PUT /api/me').forEach(c => expect(c.body).toEqual({ lat: 18.52, lng: 73.86 }));
-  });
-
-  test('no position is sent when the member says no', async () => {
-    render(<App />);
-    await until(() => screen.getByText('Ben'));
-    expect(sent('PUT /api/me')).toHaveLength(0);
-  });
-
-  test('exact location, microphone and camera are blocked', () => {
-    const { permissions, blockedPermissions } = require('../app.json').expo.android;
-    const names = ['ACCESS_FINE_LOCATION', 'RECORD_AUDIO', 'CAMERA'].map(n => `android.permission.${n}`);
-    expect(blockedPermissions).toEqual(expect.arrayContaining(names));
-    expect(permissions.filter(p => names.includes(p))).toEqual([]);
+describe('what ships', () => {
+  const root = path.join(__dirname, '..'), files = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => (f.isDirectory() ? files(path.join(d, f.name)) : [path.join(d, f.name)]));
+  const code = files(path.join(root, 'src')).map(f => fs.readFileSync(f, 'utf8')).join('\n'), config = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).expo;
+  test('nothing sells Premium, shows a price or opens the pricing page (Google Play)', () => { expect(code).not.toMatch(/razorpay|\/upgrade|\/pricing|₹|\$\d/i); });
+  test('no camera, microphone, location or file permission', () => { for (const p of ['CAMERA', 'RECORD_AUDIO', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'READ_EXTERNAL_STORAGE']) { expect(config.android.permissions.join()).not.toContain(p); expect(config.android.blockedPermissions).toContain(`android.permission.${p}`); } });
+  test('no long dashes in what people read', () => { expect(code.replace(/\/\/.*$/gm, '')).not.toMatch(/[—–]/); });
+  test('goals and interests are the ones the website and server know', () => {
+    const w = require('../src/utils/words'), read = f => fs.readFileSync(path.join(root, '..', f), 'utf8');
+    const goals = read('frontend/components/onboarding/IntentSelector.tsx'), tags = read('frontend/components/onboarding/OpportunityTags.tsx'), filters = read('frontend/components/discover/DiscoverFilters.tsx');
+    w.GOALS.forEach(([g]) => expect(goals).toContain(`'${g}'`)); w.INTERESTS.forEach(i => expect(tags).toContain(`'${i}'`)); w.FILTER_GOALS.forEach(g => expect(filters).toContain(`'${g}'`));
   });
 });

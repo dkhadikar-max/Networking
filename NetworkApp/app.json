@@ -2,74 +2,71 @@
   "expo": {
     "name": "Build Your Network",
     "slug": "build-your-network",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "scheme": "byn",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFF4EC"
+      "backgroundColor": "#FFF6EE"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.buildyournetwork.app",
       "buildNumber": "2",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "We use your location to show you nearby professionals.",
-        "NSLocationAlwaysUsageDescription": "We use your location to show you nearby professionals.",
         "NSPhotoLibraryUsageDescription": "Allow Build Your Network to access your photo library to set your profile picture.",
         "NSPhotoLibraryAddUsageDescription": "Allow Build Your Network to save photos.",
-        "NSCameraUsageDescription": "Allow Build Your Network to use your camera to take a profile photo.",
-        "NSMicrophoneUsageDescription": "Microphone access is not used by this app.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.buildyournetwork.app",
-      "versionCode": 2,
+      "versionCode": 5,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0F766E"
+        "backgroundColor": "#157A6E"
       },
-      "edgeToEdgeEnabled": false,
+      "edgeToEdgeEnabled": true,
       "permissions": [
-        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.VIBRATE"
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA"
-      ]
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       [
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#0F766E",
+          "color": "#157A6E",
           "sounds": []
-        }
-      ],
-      [
-        "expo-location",
-        {
-          "locationAlwaysAndWhenInUsePermission": "Allow Build Your Network to use your location to show you nearby professionals."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Build Your Network to access your photo library to set your profile picture.",
-          "cameraPermission": "Allow Build Your Network to use your camera to take a profile photo."
+          "photosPermission": "Allow Build Your Network to open your photos, to add your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
-      ]
+      ],
+      "expo-font"
     ],
     "updates": {
       "url": "https://u.expo.dev/f01fcb05-0fe1-4d67-84f3-6e82bfd47200",
