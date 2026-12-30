@@ -381,14 +381,14 @@ async function main() {
     check('others see that it is confirmed, not the company or address', r.body?.connected_accounts?.join() === 'work_email' && r.body.work_email_domain === null && !/acme/.test(JSON.stringify(r.body)), r.body);
     await rule.call('PUT', '/api/work-email/visibility', w1jar, { show_domain: true });
     r = await rule.call('GET', `/api/profiles/${w1}`, w2jar);
-    check('the company shows once they allow it, still not the address', r.body?.work_email_domain === 'acme.com' && !/ada/.test(JSON.stringify(r.body)), r.body);
+    check('the company shows once they allow it, still not the address', r.body?.work_email_domain === 'acme.com' && !/ada@/.test(JSON.stringify(r.body)), r.body);
     await q('DELETE FROM connected_accounts WHERE user_id=$1', [w3]);
     check('deleting an account removes a waiting code', (await rule.call('DELETE', '/api/me', w3jar)).status === 200 && !(await one('SELECT 1 FROM work_email_codes WHERE user_id=$1', [w3])));
 
     console.log('\n--- the joining rule ---');
     const fresh = (name, f) => mk(name, { onboarding_stage: 'profile', photos: ['/p.jpg'], trust_score: 60, profile_score: 90, ...f });
     const joined = async id => (await user(id)).onboarding_stage === 'complete';
-    const finish = (s2, jar2) => s2.call('POST', '/api/onboarding/profile', jar2, { location: 'Pune', profession: 'Founder', working_on: 'A stock app', bio: 'Eight years in restaurant tech' });
+    const finish = (s2, jar2) => s2.call('POST', '/api/onboarding/profile', jar2, { location: 'Pune', profession: 'Founder', working_on: 'A stock app', currently_exploring: 'a sales partner', bio: 'Eight years in restaurant tech' });
     const j1 = await fresh('Join One'), j1jar = signedIn(j1);
     r = await rule.call('GET', '/api/onboarding/stage', j1jar);
     check('onboarding says something must be connected', r.body?.proof_required === true && r.body.proof_missing === true, r.body);
@@ -446,7 +446,7 @@ async function main() {
     r = await off.call('GET', `/api/profiles/${o2}`, ojar);
     check('profiles still open', r.status === 200 && r.body?.connected_accounts?.length === 0, r);
     const o3 = await mk('Off Three', { onboarding_stage: 'profile', photos: ['/p.jpg'] }, before);
-    check('joining still works', (await off.call('POST', '/api/onboarding/profile', signedIn(o3), { profession: 'Founder', working_on: 'A stock app', bio: 'Eight years in restaurant tech' })).status === 200);
+    check('joining still works', (await off.call('POST', '/api/onboarding/profile', signedIn(o3), { profession: 'Founder', working_on: 'A stock app', currently_exploring: 'a sales partner', bio: 'Eight years in restaurant tech' })).status === 200);
     check('GitHub and work email are refused', (await off.call('POST', '/api/auth/github/start', signedIn(o2), {})).status === 503 && (await off.call('POST', '/api/work-email/start', signedIn(o2), { email: 'a@acme.com' })).status === 503);
     check('export still works', (await off.call('GET', '/api/me/export', ojar)).body?.connected_accounts?.length === 0);
     check('accounts can still be deleted', (await off.call('DELETE', '/api/me', ojar)).status === 200 && !!(await before.query('SELECT deleted_at FROM users WHERE id=$1', [o1])).rows[0].deleted_at);

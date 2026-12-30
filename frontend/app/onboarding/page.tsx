@@ -79,8 +79,9 @@ export default function OnboardingPage() {
         if (r.stage === 'complete') { router.replace('/discover'); return; }
         setProof({ required: r.proof_required === true, missing: r.proof_missing === true });
         if (trip && !trip.ok) setError(trip.message);
-        // Goal saved but no birthday (refused as under 18, or joined before it was asked): ask again.
-        setStep(user.birth_date ? stepFor(r.stage, r.proof_missing === true) : 'intent');
+        // Goal saved but no birthday (refused as under 18, or joined before it was asked), or not who they'd like
+        // to meet: ask again. Joining needs both.
+        setStep(user.birth_date && user.currently_exploring?.trim() ? stepFor(r.stage, r.proof_missing === true) : 'intent');
       })
       .catch((e: unknown) => {
         const status = (e as { status?: number })?.status;
@@ -122,8 +123,9 @@ export default function OnboardingPage() {
       track('onboarding_complete');
       setStep('done');
     } catch (e) {
-      const err = e as { code?: string; body?: { photo_required?: boolean } };
+      const err = e as { code?: string; body?: { photo_required?: boolean; missing?: string[] } };
       if (err.code === 'JOIN_PROOF_REQUIRED') { setProof({ required: true, missing: true }); setStep('proof'); }
+      else if (err.body?.missing?.includes('currently_exploring')) { setStep('intent'); setError(e instanceof Error ? e.message : null); }
       else if (err.code === 'PROFILE_INCOMPLETE' && err.body?.photo_required) setError('Add a profile photo to continue.');
       else setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
     } finally { setLoading(false); }

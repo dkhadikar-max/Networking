@@ -238,7 +238,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
 
     console.log('\n--- onboarding completion: the last step needs a photo ---');
     const ob = await mkUser({ stage: 'profile', bio: '', location: '', interests: [] });   // verified, at the profile step, name + intent set
-    const body = { bio: 'Building a fintech startup, exploring new markets.', location: 'Mumbai', profession: 'Founder', working_on: 'A fintech app', interests: ['AI/ML', 'Startups', 'SaaS'] };
+    const body = { bio: 'Building a fintech startup, exploring new markets.', location: 'Mumbai', profession: 'Founder', working_on: 'A fintech app', currently_exploring: 'a sales partner', interests: ['AI/ML', 'Startups', 'SaaS'] };
     r = await call('POST', '/api/onboarding/profile', ob, body);                             // reaches score 70 with NO photo
     check('everything but a photo (score 70) -> 403 PROFILE_INCOMPLETE, onboarding does NOT complete (it used to)', r.status === 403 && r.body?.code === 'PROFILE_INCOMPLETE', JSON.stringify(r));
     check('...the 403 reports the score truthfully (70/70) and says a photo is required', r.body?.profile_score === 70 && r.body?.required_score === 70 && r.body?.photo_required === true, JSON.stringify([r.body?.profile_score, r.body?.required_score, r.body?.photo_required]));

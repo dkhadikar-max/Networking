@@ -44,8 +44,16 @@ export default function IntentSelector({ onNext, askAbout, loading, initial = []
   const [seeking, setSeeking] = useState(initialSeeking);
   const [about, setAbout] = useState<AboutAnswer>({ day: '', month: '', year: '', gender: null });
   const [aboutError, setAboutError] = useState('');
+  const [seekingError, setSeekingError] = useState(false);
 
   function submit() {
+    if (!seeking.trim()) {
+      setSeekingError(true);
+      const box = document.getElementById('ob-seeking');
+      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box?.focus({ preventScroll: true });
+      return;
+    }
     const answer: GoalAnswer = { intents: selected, seeking: seeking.trim() };
     if (askAbout) {
       const birth_date = birthDateOf(about);
@@ -102,10 +110,12 @@ export default function IntentSelector({ onNext, askAbout, loading, initial = []
 
       {/* Compared with what others work on and can help with, and shown as "Looking for" on the card. */}
       <div className="ob-section" style={{ marginTop: 24 }}>
-        <label className="ob-label" htmlFor="ob-seeking">Who would you like to meet? <small>optional</small></label>
+        <label className="ob-label" htmlFor="ob-seeking">Who would you like to meet?</label>
         <p className="ob-help">The more exact you are, the better we can say why someone is worth talking to.</p>
-        <input id="ob-seeking" className="ob-input" value={seeking} onChange={e => setSeeking(e.target.value)} maxLength={140}
+        <input id="ob-seeking" className="ob-input" value={seeking} onChange={e => { setSeeking(e.target.value); setSeekingError(false); }} maxLength={140}
+          aria-invalid={seekingError || undefined} aria-describedby={seekingError ? 'ob-seeking-error' : undefined}
           placeholder={SEEKING_EXAMPLE[selected[0]] ?? 'e.g. people who run small online shops'} />
+        {seekingError && <p id="ob-seeking-error" role="alert" className="ob-field-error">Say who you’d like to meet, in a few words.</p>}
       </div>
 
       {askAbout && <AboutYou value={about} onChange={v => { setAbout(v); setAboutError(''); }} error={aboutError} />}
