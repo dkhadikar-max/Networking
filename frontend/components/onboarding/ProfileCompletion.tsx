@@ -32,18 +32,19 @@ interface Props {
   initialRole?: string | null;
   initialCompany?: string | null;
   initialWorkingOn?: string | null;
+  initialBio?: string | null;
   initialHelp?: User['can_help'];
 }
 
-export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialRole, initialCompany, initialWorkingOn, initialHelp }: Props) {
+export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialRole, initialCompany, initialWorkingOn, initialBio, initialHelp }: Props) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(existingPhoto ?? null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [location, setLocation] = useState(initialLocation ?? '');
   const [interests, setInterests] = useState<string[]>(initialInterests);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [bio, setBio] = useState('');
+  const [bio, setBio] = useState(initialBio ?? '');
+  const [tried, setTried] = useState(false); // pressed the button with something missing
   const [workingOn, setWorkingOn] = useState(initialWorkingOn ?? '');
   const [helpTopic, setHelpTopic] = useState(initialHelp?.topic ?? '');
   const [role, setRole] = useState(initialRole ?? '');
@@ -74,7 +75,16 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
   const shownPhoto = previewUrl ?? photoUrl;
   const topic = helpTopic.trim();
   const bioTrim = bio.trim();
-  const bioTooShort = bioTrim.length > 0 && bioTrim.length < 10;
+  // Needed to join. The server checks the same four (POST /api/onboarding/profile).
+  const missing = [
+    !photoUrl && { id: 'ob-photo-input', name: 'photo' },
+    !role.trim() && { id: 'ob-role', name: 'role' },
+    !workingOn.trim() && { id: 'ob-working', name: 'what you’re working on' },
+    bioTrim.length < 10 && { id: 'ob-bio', name: 'bio' },
+  ].filter(m => m !== false);
+  const lacks = (id: string) => tried && missing.some(m => m.id === id);
+  const problem = (id: string, text: string) => lacks(id) && <p id={`${id}-error`} role="alert" className="ob-field-error">{text}</p>;
+  const invalid = (id: string) => (lacks(id) ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-error` } : {});
 
   // What the meter scores: exactly what will be saved, plus name/intent already on the account.
   const preview = {
@@ -88,8 +98,14 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!photoUrl) { setPhotoError('Add a photo to continue. It’s the one thing we need.'); return; }
-    if (bioTooShort) return;
+    if (missing.length) {
+      setTried(true);
+      if (!photoUrl) setPhotoError('Add a photo to continue.');
+      const first = document.getElementById(missing[0].id);
+      (missing[0].id === 'ob-photo-input' ? first?.closest('.ob-section') : first)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      first?.focus({ preventScroll: true });
+      return;
+    }
     onNext({
       location: location.trim() || undefined,
       interests,
@@ -105,7 +121,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
     <form onSubmit={submit} noValidate>
       <p className="ob-eyebrow">Your profile card</p>
       <h1 className="ob-title">Let people know who they’re meeting</h1>
-      <p className="ob-sub">A photo is all you need to start exploring. The rest takes a few taps and helps you connect.</p>
+      <p className="ob-sub">Four things to join: a photo, your role, what you’re working on and a short bio.</p>
 
       {/* Photo — the only requirement */}
       <div className="ob-section">
@@ -128,23 +144,38 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
         {photoError && <p role="alert" style={{ fontSize: 13, color: '#B45309', margin: '8px 2px 0' }}>{photoError}</p>}
       </div>
 
-      <div className="ob-section" role="group" aria-labelledby="ob-work">
-        <div className="ob-label" id="ob-work">What do you do? <small>optional</small></div>
-        <p className="ob-help">Shown under your name, so people know who they’re meeting.</p>
+      <div className="ob-section">
         <div className="ob-pair">
-          <input className="ob-input" aria-label="Your role" maxLength={100} value={role} onChange={e => setRole(e.target.value)}
-            placeholder="Role, e.g. Founder" autoComplete="organization-title" />
-          <input className="ob-input" aria-label="Your company" maxLength={80} value={company} onChange={e => setCompany(e.target.value)}
-            placeholder="Company" autoComplete="organization" />
+          <div>
+            <label className="ob-label" htmlFor="ob-role">Your role</label>
+            <input id="ob-role" className="ob-input" maxLength={100} value={role} onChange={e => setRole(e.target.value)}
+              placeholder="e.g. Founder" autoComplete="organization-title" {...invalid('ob-role')} />
+          </div>
+          <div>
+            <label className="ob-label" htmlFor="ob-company">Company <small>optional</small></label>
+            <input id="ob-company" className="ob-input" maxLength={80} value={company} onChange={e => setCompany(e.target.value)}
+              placeholder="e.g. Tallyroute" autoComplete="organization" />
+          </div>
         </div>
+        {problem('ob-role', 'Add your role. Student or Freelancer is fine too.')}
+        <p className="ob-help" style={{ margin: '6px 2px 0' }}>Shown under your name.</p>
       </div>
 
       {/* What a match insight is written from (server: why-now.js) */}
       <div className="ob-section">
-        <label className="ob-label" htmlFor="ob-working">What are you working on? <small>optional</small></label>
+        <label className="ob-label" htmlFor="ob-working">What are you working on?</label>
         <p className="ob-help">A business, a job, a project or your studies.</p>
         <input id="ob-working" className="ob-input" maxLength={140} value={workingOn} onChange={e => setWorkingOn(e.target.value)}
-          placeholder="e.g. a stock app for restaurants" />
+          placeholder="e.g. a stock app for restaurants" {...invalid('ob-working')} />
+        {problem('ob-working', 'Say what you’re working on.')}
+      </div>
+      <div className="ob-section">
+        <label className="ob-label" htmlFor="ob-bio">Short bio</label>
+        <p className="ob-help">One line about you: your background, or what you’re good at.</p>
+        <textarea id="ob-bio" className="ob-input" rows={2} maxLength={180} value={bio} onChange={e => setBio(e.target.value)}
+          placeholder="e.g. 8 years in restaurant tech, good at sales" {...invalid('ob-bio')} />
+        {problem('ob-bio', bioTrim ? 'A little longer, at least 10 characters.' : 'Write a short bio.')}
+        {!lacks('ob-bio') && bio.length > 0 && <p className="ob-count">{bio.length}/180</p>}
       </div>
       <div className="ob-section">
         <label className="ob-label" htmlFor="ob-help-topic">What could you give advice on? <small>optional</small></label>
@@ -155,7 +186,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
 
       {/* City */}
       <div className="ob-section">
-        <label className="ob-label" htmlFor="ob-city">Where are you based? <small>+10</small></label>
+        <label className="ob-label" htmlFor="ob-city">Where are you based? <small>{location.trim() ? '' : 'needed to connect'}</small></label>
         <p className="ob-help">Helps you find people nearby. City is enough.</p>
         <input id="ob-city" className="ob-input" value={location} onChange={e => setLocation(e.target.value)}
           placeholder="e.g. Bengaluru" autoComplete="address-level2" maxLength={100} />
@@ -163,7 +194,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
 
       {/* Interests */}
       <div className="ob-section">
-        <div className="ob-label">What are you into? <small>{interests.length >= 3 ? `${interests.length} picked` : `pick ${3 - interests.length} more · +20`}</small></div>
+        <div className="ob-label">What are you into? <small>{interests.length >= 3 ? `${interests.length} picked` : `pick ${3 - interests.length}${interests.length ? ' more' : ''} to connect`}</small></div>
         <p className="ob-help">Pick 3 or more. We match you with people who share them.</p>
         <OpportunityTags selected={interests} onChange={setInterests} />
       </div>
@@ -172,32 +203,12 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
         <StrengthMeter profile={preview} />
       </div>
 
-      {/* Optional detail */}
-      <div className="ob-section">
-        <button type="button" className="ob-disclosure" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
-          <span>Add more detail <small>· optional</small></span>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ transform: moreOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
-        {moreOpen && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 16 }}>
-            <div>
-              <label className="ob-label" htmlFor="ob-bio">One-line bio <small>+10</small></label>
-              <textarea id="ob-bio" className="ob-input" rows={2} maxLength={180} value={bio} onChange={e => setBio(e.target.value)}
-                placeholder="e.g. Product designer helping early-stage SaaS teams ship faster" />
-              {bioTooShort
-                ? <p style={{ fontSize: 12, color: '#B45309', margin: '4px 2px 0' }}>A little longer, at least 10 characters.</p>
-                : <p className="ob-count">{bio.length}/180</p>}
-            </div>
-          </div>
-        )}
-      </div>
-
       <div className="ob-actionbar">
         <div className="ob-actionbar-inner">
-          <button type="submit" className="ob-btn ob-btn-primary" disabled={loading || uploading || !photoUrl}>
+          <button type="submit" className="ob-btn ob-btn-primary" disabled={loading || uploading}>
             {loading ? 'Saving…' : uploading ? 'Adding your photo…' : 'See my matches'}
           </button>
-          <p className="ob-actionbar-note">{shownPhoto ? 'You can edit all of this later in your profile.' : 'Add a photo to continue'}</p>
+          <p className="ob-actionbar-note">{missing.length ? `Still needed: ${missing.map(m => m.name).join(', ')}` : 'You can edit all of this later in your profile.'}</p>
         </div>
       </div>
     </form>

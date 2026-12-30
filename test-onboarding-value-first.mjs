@@ -118,13 +118,27 @@ globalThis.fetch = async (u, o) => { const host = new URL(String(u && u.url || u
     r = await call('POST', '/api/onboarding/intent', a, { intents: ['Mentorship'] });
     check('Back + change at the profile step -> 200 and REPLACES the earlier intents', r.status === 200 && tables.user_intents.filter(x => x.user_id === a).map(x => x.intent).join(',') === 'Mentorship', JSON.stringify(tables.user_intents.filter(x => x.user_id === a)));
 
-    console.log('\n--- profile step: a photo is the only requirement ---');
+    console.log('\n--- profile step: photo, role, current work and a bio (2026-12-30) ---');
     r = await call('POST', '/api/onboarding/profile', a, { location: 'Pune' });
     check('no photo -> 403 PROFILE_INCOMPLETE photo_required, still on profile', r.status === 403 && r.body?.code === 'PROFILE_INCOMPLETE' && r.body?.photo_required === true && U(a).onboarding_stage === 'profile', JSON.stringify(r.body));
     check('...but what was entered is kept', U(a).location === 'Pune', U(a).location);
     U(a).photos = ['https://res.cloudinary.com/demo/a.jpg'];
+    const NEED = { profession: 'Founder', working_on: 'a stock app for restaurants', bio: 'Eight years in restaurant tech' };
     r = await call('POST', '/api/onboarding/profile', a, {});
-    check('photo + nothing else -> 200 stage complete (no score gate)', r.status === 200 && r.body?.stage === 'complete' && U(a).onboarding_stage === 'complete', JSON.stringify(r.body));
+    check('a photo alone is not enough: 403, names the three missing answers, no longer asks for a photo', r.status === 403 && r.body?.code === 'PROFILE_INCOMPLETE' && r.body.missing?.join() === 'profession,working_on,bio' && r.body.photo_required === false && /role/.test(r.body.error) && U(a).onboarding_stage === 'profile', JSON.stringify(r.body));
+    for (const [field, blank] of [['profession', '   '], ['working_on', ''], ['bio', '']]) {
+      const b = mk({ onboarding_stage: 'profile', photos: ['https://res.cloudinary.com/demo/b.jpg'] });
+      r = await call('POST', '/api/onboarding/profile', b, { ...NEED, [field]: blank });
+      check(`without ${field} -> 403, still on the profile step, the rest is kept`, r.status === 403 && r.body?.missing?.join() === field && U(b).onboarding_stage === 'profile' && Object.keys(NEED).filter(k => k !== field).every(k => U(b)[k] === NEED[k]), JSON.stringify(r.body));
+      r = await call('POST', '/api/onboarding/profile', b, { [field]: NEED[field] });
+      check(`...and sending just ${field} then finishes`, r.status === 200 && U(b).onboarding_stage === 'complete', JSON.stringify(r.body));
+    }
+    r = await call('POST', '/api/onboarding/profile', a, { ...NEED, profession: '\u200b' });
+    check('an invisible role does not count', r.status === 403 && r.body?.missing?.join() === 'profession', JSON.stringify(r.body));
+    r = await call('POST', '/api/onboarding/profile', a, { ...NEED, bio: 'Too short' });
+    check('a bio under 10 characters is refused', r.status === 400 && U(a).onboarding_stage === 'profile', JSON.stringify(r.body));
+    r = await call('POST', '/api/onboarding/profile', a, NEED);
+    check('all four, no interests -> 200 stage complete (no score gate)', r.status === 200 && r.body?.stage === 'complete' && U(a).onboarding_stage === 'complete', JSON.stringify(r.body));
     check('response says Connect is not unlocked yet, with the checklist', r.body?.is_profile_complete === false && Array.isArray(r.body?.checklist) && r.body?.required_score === 70, JSON.stringify(r.body));
     check('is_profile_complete stays false on the row (bar unchanged)', U(a).is_profile_complete === false, U(a).is_profile_complete);
     r = await call('POST', '/api/onboarding/intent', a, { intents: ['Hiring'] });
