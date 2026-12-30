@@ -7128,6 +7128,17 @@ function ageOn(birthDate, now) {
 }
 
 // ── UPDATE ME ──
+// Saves the rest when migration 031 or 032 isn't in the database (2026-12-29: joining and Edit Profile failed for
+// everyone). The age check has already run by then, and a company whose setting can't be kept stays hidden.
+async function saveWithoutMissing(updates, save) {
+  const r = await save(updates);
+  if (!isMissingSchema(r.error)) return r;
+  const { birth_date, gender, company_public, ...rest } = updates;
+  if (Object.keys(rest).length === Object.keys(updates).length) return r; // something else is missing
+  console.error('[profile] columns missing, apply migrations 031 and 032:', r.error.message);
+  return save(rest);
+}
+
 app.put('/api/me', auth, async (req, res) => {
   try {
     const { data: user } = await supabase.from('users')
@@ -7243,8 +7254,8 @@ app.put('/api/me', auth, async (req, res) => {
     updates.profile_score       = calcProfileScore(merged);
     updates.is_profile_complete = isProfileComplete(merged);
 
-    const { data: updated, error: updateErr } = await supabase.from('users')
-      .update(updates).eq('id', user.id).select().single();
+    const { data: updated, error: updateErr } = await saveWithoutMissing(updates, u =>
+      supabase.from('users').update(u).eq('id', user.id).select().single());
     // supabase-js returns {error} instead of throwing.
     if (updateErr) {
       console.error('Update me failed:', updateErr.message);
@@ -7626,35 +7637,45 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
       'trust_score','profile_score','is_profile_complete','premium',
       'banned','role','last_active','verification',
       'instagram','linkedin','website','created_at',
-      'headline','profession','company_name','company_public',
-    ].join(',');
+      'headline','profession',
+    ];
+    const candidatesWith = extra => supabase.from('users')
+      .select([...DISCOVER_FIELDS, ...extra].join(','))
+      .or('banned.is.null,banned.eq.false')
+      .is('deleted_at', null)
+      .eq('email_verified', true)
+      // Locked spec: "active" BYN user = email_verified AND onboarding
+      // complete. Without this, an abandoned/incomplete registration
+      // (no name, no profile, never finished onboarding) could surface
+      // in Discover as if it were a normal user.
+      .eq('onboarding_stage', 'complete')
+      .gte('trust_score', 10)
+      .neq('id', req.user.id)
+      .order('last_active', { ascending: false })
+      .limit(200);
+    // Companies are an extra: without migration 032 people are shown without them, not an empty Discover.
+    const loadCandidates = async () => {
+      const r = await candidatesWith(['company_name', 'company_public']);
+      if (!isMissingSchema(r.error)) return r;
+      console.error('[Discover] company columns missing, apply migration 032:', r.error.message);
+      return candidatesWith([]);
+    };
 
     // Exclusion sets (swipes/connections/blocks) and the candidate pool are
     // four independent queries — the candidate query doesn't depend on the
     // exclusion sets at all, only the in-memory .filter() below does — so
     // all four run concurrently instead of the candidate query waiting on
     // the exclusion queries to finish first.
-    const [{ data: swipedData }, { data: connData }, { data: blockData }, { data: allUsers }] = await Promise.all([
+    const [{ data: swipedData }, { data: connData }, { data: blockData }, { data: allUsers, error: usersErr }] = await Promise.all([
       supabase.from('swipes').select('to_user').eq('from_user', req.user.id),
       supabase.from('connections').select('user1, user2')
         .or(`user1.eq.${req.user.id},user2.eq.${req.user.id}`),
       supabase.from('blocks').select('from_user, to_user')
         .or(`from_user.eq.${req.user.id},to_user.eq.${req.user.id}`),
-      supabase.from('users')
-        .select(DISCOVER_FIELDS)
-        .or('banned.is.null,banned.eq.false')
-        .is('deleted_at', null)
-        .eq('email_verified', true)
-        // Locked spec: "active" BYN user = email_verified AND onboarding
-        // complete. Without this, an abandoned/incomplete registration
-        // (no name, no profile, never finished onboarding) could surface
-        // in Discover as if it were a normal user.
-        .eq('onboarding_stage', 'complete')
-        .gte('trust_score', 10)
-        .neq('id', req.user.id)
-        .order('last_active', { ascending: false })
-        .limit(200),
+      loadCandidates(),
     ]);
+    // A failed lookup is an outage, not "nobody here".
+    if (usersErr) throw new Error(usersErr.message);
     const swiped = new Set((swipedData || []).map(s => s.to_user));
     const connected = new Set((connData || [])
       .map(c => c.user1 === req.user.id ? c.user2 : c.user1));
@@ -10811,8 +10832,7 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
       if (JOIN_PROOF_ON) userUpdates.joined_with_proof = true; // from here on they must keep one
     }
 
-    const { error: updateErr } = await supabase.from('users')
-      .update(userUpdates).eq('id', user.id);
+    const { error: updateErr } = await saveWithoutMissing(userUpdates, u => supabase.from('users').update(u).eq('id', user.id));
     if (updateErr) throw new Error(updateErr.message);
     if (qualifies && JOIN_PROOF_ON) {
       // Disconnected between the check above and joining: they haven't joined after all.

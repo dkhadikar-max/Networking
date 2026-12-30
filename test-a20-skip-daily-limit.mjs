@@ -56,7 +56,7 @@ async function waitFor(fn, ms = 15000, step = 250) { const end = Date.now() + ms
 
 const DDL = `
 CREATE TABLE users (
-  id text PRIMARY KEY, email text, password text, name text NOT NULL DEFAULT '', bio text, headline text, photos jsonb DEFAULT '[]', instagram text DEFAULT '', linkedin text DEFAULT '',
+  id text PRIMARY KEY, email text, password text, name text NOT NULL DEFAULT '', bio text, headline text, profession text, photos jsonb DEFAULT '[]', instagram text DEFAULT '', linkedin text DEFAULT '',
   website text DEFAULT '', location text DEFAULT '', lat numeric, lng numeric, remote boolean DEFAULT false, skills jsonb DEFAULT '[]', interests jsonb DEFAULT '[]',
   currently_exploring text DEFAULT '', working_on text DEFAULT '', interested_in text DEFAULT '', intent text, role text DEFAULT 'user',
   premium boolean DEFAULT false, premium_expires_at timestamptz, premium_plan text, premium_since timestamptz, trust_score int DEFAULT 10, profile_score int DEFAULT 30,
