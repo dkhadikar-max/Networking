@@ -7583,6 +7583,19 @@ app.get('/api/users/:id/reviews', auth, profileViewLimiter, async (req, res) => 
 });
 
 // ── DISCOVER ──
+// A member who has gone through everyone is offered the people they skipped at least this long ago.
+const SKIP_AGAIN_DAYS = 14;
+
+// There is one swipes row per pair, so deciding again about someone skipped earlier changes that row.
+// Returns true when this request changed it, false when there was no skip left to change (a like, or another
+// request got there first).
+async function decideAgain(from, to, direction) {
+  const { data, error } = await supabase.from('swipes').update({ direction, created_at: new Date().toISOString() })
+    .eq('from_user', from).eq('to_user', to).eq('direction', 'left').select('id');
+  if (error) throw error;
+  return data.length > 0;
+}
+
 app.get('/api/discover', auth, discoverGuard, async (req, res) => {
   try {
     const me = req.userData;
@@ -7666,17 +7679,22 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
     // exclusion sets at all, only the in-memory .filter() below does — so
     // all four run concurrently instead of the candidate query waiting on
     // the exclusion queries to finish first.
-    const [{ data: swipedData }, { data: connData }, { data: blockData }, { data: allUsers, error: usersErr }] = await Promise.all([
-      supabase.from('swipes').select('to_user').eq('from_user', req.user.id),
+    const [{ data: swipedData, error: swipedErr }, { data: connData, error: connErr }, { data: blockData, error: blockErr }, { data: allUsers, error: usersErr }] = await Promise.all([
+      supabase.from('swipes').select('to_user, direction, created_at').eq('from_user', req.user.id),
       supabase.from('connections').select('user1, user2')
         .or(`user1.eq.${req.user.id},user2.eq.${req.user.id}`),
       supabase.from('blocks').select('from_user, to_user')
         .or(`from_user.eq.${req.user.id},to_user.eq.${req.user.id}`),
       loadCandidates(),
     ]);
-    // A failed lookup is an outage, not "nobody here".
-    if (usersErr) throw new Error(usersErr.message);
-    const swiped = new Set((swipedData || []).map(s => s.to_user));
+    // A failed lookup is an outage, not "nobody here" (or nobody skipped, connected or blocked).
+    const lookupErr = usersErr || swipedErr || connErr || blockErr;
+    if (lookupErr) throw new Error(lookupErr.message);
+    // Skipped long enough ago to be offered again, but only once nobody new is left (below).
+    const againBefore = Date.now() - SKIP_AGAIN_DAYS * 24 * 3600 * 1000;
+    const skippedBefore = new Set((swipedData || [])
+      .filter(s => s.direction === 'left' && Date.parse(s.created_at) < againBefore).map(s => s.to_user));
+    const swiped = new Set((swipedData || []).map(s => s.to_user).filter(id => !skippedBefore.has(id)));
     const connected = new Set((connData || [])
       .map(c => c.user1 === req.user.id ? c.user2 : c.user1));
     const blocked = new Set((blockData || [])
@@ -7717,6 +7735,10 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
     }
     // worldwide: no location filter
 
+    const unseen = candidates.filter(u => !skippedBefore.has(u.id));
+    const showingAgain = unseen.length === 0 && candidates.length > 0;
+    if (!showingAgain) candidates = unseen;
+
     // Batch-fetch works for all candidates
     const candidateIds = candidates.map(u => u.id);
     const worksMap = {};
@@ -7742,6 +7764,7 @@ app.get('/api/discover', auth, discoverGuard, async (req, res) => {
         rank:       match.matchScore + (isActive ? ACTIVE_BOOST : 0),
         works:      worksMap[u.id] || [],
         distance:   km === null ? null : Math.round(km),
+        ...(showingAgain && { skipped_before: true }),
       });
     });
     // No relevance cut-off (2026-12-02). This used to drop everyone scoring 10 or less. With
@@ -7898,11 +7921,13 @@ app.post('/api/swipe', auth, activeGuard, profileGuard, trustGuard, async (req, 
 
     // Check for existing swipe
     const { data: dupSwipe } = await supabase.from('swipes')
-      .select('id').eq('from_user', req.user.id).eq('to_user', targetId).maybeSingle();
-    if (dupSwipe) return res.json({ match: false, duplicate: true });
+      .select('id, direction').eq('from_user', req.user.id).eq('to_user', targetId).maybeSingle();
+    // Someone skipped earlier can still be liked; before, that was answered as a duplicate and lost.
+    const changed = dupSwipe?.direction === 'left' && await decideAgain(req.user.id, targetId, direction);
+    if (dupSwipe && !(changed && direction === 'right')) return res.json({ match: false, duplicate: true });
 
     // Insert swipe
-    const { error: insertErr } = await supabase.from('swipes').insert({
+    const { error: insertErr } = changed ? {} : await supabase.from('swipes').insert({
       from_user: req.user.id, to_user: targetId, direction, created_at: new Date().toISOString()
     });
     if (insertErr) {
@@ -7993,7 +8018,8 @@ app.post('/api/skip', auth, async (req, res) => {
     const { data: existing, error: existingErr } = await supabase.from('swipes')
       .select('id').eq('from_user', req.user.id).eq('to_user', targetId).maybeSingle();
     if (existingErr) throw existingErr;
-    if (existing) return res.json({ ok: true });
+    // Skipped again: the wait starts over. A like stays a like.
+    if (existing) { await decideAgain(req.user.id, targetId, 'left'); return res.json({ ok: true }); }
 
     const { error: insertErr } = await supabase.from('swipes').insert({
       from_user: req.user.id, to_user: targetId, direction: 'left',
@@ -8041,7 +8067,7 @@ app.post('/api/connect', auth, activeGuard, profileGuard, trustGuard, async (req
       supabase.from('connections').select('id')
         .or(`and(user1.eq.${req.user.id},user2.eq.${targetId}),and(user1.eq.${targetId},user2.eq.${req.user.id})`)
         .maybeSingle(),
-      supabase.from('swipes').select('id')
+      supabase.from('swipes').select('id, direction')
         .eq('from_user', req.user.id).eq('to_user', targetId).maybeSingle(),
       // The target must be a live account (see isLiveTarget). One more independent read in the
       // same batch. Judged FIRST below - before the limit and before the "already connected"
@@ -8058,7 +8084,9 @@ app.post('/api/connect', auth, activeGuard, profileGuard, trustGuard, async (req
     if ((todayCount || 0) >= SWIPE_LIMIT)
       return res.status(429).json({ error: 'Daily connection limit reached', limit: SWIPE_LIMIT, code: 'SWIPE_LIMIT' });
     if (existingConn) return res.json({ ok: true, match: true, connectionId: existingConn.id, duplicate: true });
-    if (dupSwipe) return res.json({ ok: true, match: false, duplicate: true });
+    // Someone skipped earlier can still be liked, see POST /api/swipe.
+    const changed = dupSwipe?.direction === 'left' && await decideAgain(req.user.id, targetId, 'right');
+    if (dupSwipe && !changed) return res.json({ ok: true, match: false, duplicate: true });
 
     // A21: these two used to be batched via Promise.all, on the reasoning that they touch different
     // rows so there is "no ordering requirement between them" - true for THIS request's own data
@@ -8068,7 +8096,7 @@ app.post('/api/connect', auth, activeGuard, profileGuard, trustGuard, async (req
     // BEFORE either side's own insert has committed, so BOTH requests conclude match:false and a real
     // mutual right-swipe is silently never turned into a connection. POST /api/swipe never had this
     // bug (it already inserts, then checks, in sequence) - matching that ordering here closes it.
-    const { error: insertErr } = await supabase.from('swipes').insert({
+    const { error: insertErr } = changed ? {} : await supabase.from('swipes').insert({
       from_user: req.user.id, to_user: targetId, direction: 'right',
       created_at: new Date().toISOString(),
     });

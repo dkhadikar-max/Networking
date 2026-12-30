@@ -212,12 +212,13 @@ export default function SwipeCard({ profile, onConnect, onSkip, onInspect, befor
             photos={photos}
             name={name}
             /* Premium perk ("Priority badge" on /upgrade): premium members only. */
-            badge={user?.premium && (
-              <span className="inline-flex items-center text-xs font-bold text-[#E65100] bg-[#FFF0EB]/95 border border-[#FFCCBC] px-2.5 py-1 rounded-lg shadow-xs">
+            badge={(user?.premium || profile.skipped_before) && (<span className="flex gap-1.5">
+              {user?.premium && <span className="inline-flex items-center text-xs font-bold text-[#E65100] bg-[#FFF0EB]/95 border border-[#FFCCBC] px-2.5 py-1 rounded-lg shadow-xs">
                 <IconPriority size={12} className="mr-1" />
                 Priority
-              </span>
-            )}
+              </span>}
+              {profile.skipped_before && <span className="inline-flex items-center text-xs font-bold text-slate-700 bg-white/95 px-2.5 py-1 rounded-lg shadow-xs">Skipped before</span>}
+            </span>)}
           >
             {/* Identity: tap opens Quick Peek, not the full profile */}
             <button

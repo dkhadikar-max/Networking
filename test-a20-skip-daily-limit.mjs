@@ -278,6 +278,40 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     r = await call('POST', '/api/skip', null, { targetId: dedupTarget });
     check('no token -> 401', r.status === 401, JSON.stringify(r));
 
+    console.log('\n--- people skipped at least 14 days ago come back, but only once nobody new is left (2026-12-30) ---');
+    await q('UPDATE users SET banned=true'); // only the people made below can appear
+    const me = await mkViewer('Seen Everyone');
+    const mk = async name => { const id = await mkTarget(name); await q(`UPDATE users SET photos='["p"]'::jsonb, trust_score=20, last_active=now() WHERE id=$1`, [id]); return id; };
+    const [longAgo, recent, liked, met, blockedOne, fresh, theyLike] = await Promise.all(['Long Ago', 'Recent', 'Liked', 'Met', 'Blocked', 'Fresh', 'They Like'].map(mk));
+    const decided = (to, direction, days, from = me) => q(`INSERT INTO swipes (from_user,to_user,direction,created_at) VALUES ($1,$2,$3, now() - $4::int * interval '1 day')`, [from, to, direction, days]);
+    await decided(longAgo, 'left', 15); await decided(recent, 'left', 13); await decided(liked, 'right', 60); await decided(met, 'left', 60); await decided(blockedOne, 'left', 60);
+    await decided(theyLike, 'left', 30); await decided(me, 'right', 5, theyLike);
+    await q(`INSERT INTO connections (id,user1,user2,created_at,expires_at) VALUES ($1,$2,$3,now(),now() + interval '7 days')`, [uuid(), met, me]);
+    await q(`INSERT INTO blocks (from_user,to_user) VALUES ($1,$2)`, [blockedOne, me]);
+    const shown = async () => ((await discover(me)).body?.profiles || []);
+    const names = async () => (await shown()).map(p => p.name).sort().join();
+    const row = async to => (await q('SELECT direction, created_at > now() - interval \'1 minute\' AS just_now, (SELECT count(*)::int FROM swipes WHERE from_user=$1 AND to_user=$2) AS n FROM swipes WHERE from_user=$1 AND to_user=$2', [me, to])).rows[0];
+    check('while someone new is there: only they are shown, unmarked', await names() === 'Fresh' && !('skipped_before' in (await shown())[0]), await names());
+    await skip(me, fresh);
+    check('nobody new left: only those skipped 14+ days ago; not the recent skip, like, match or block', await names() === 'Long Ago,They Like', await names());
+    check('...and each says so', (await shown()).every(p => p.skipped_before === true));
+    r = await skip(me, longAgo);
+    check('skipping again hides them for another 14 days, still one row', r.status === 200 && await names() === 'They Like' && (await row(longAgo)).just_now && (await row(longAgo)).n === 1, await names());
+    r = await connect(me, theyLike);
+    check('connecting with someone skipped before is saved, and matches if they liked you', r.status === 200 && r.body?.match === true && !!r.body.connectionId && !r.body.duplicate && (await row(theyLike)).direction === 'right' && (await row(theyLike)).n === 1, r);
+    check('they leave Discover', await names() === '', await names());
+    r = await connect(me, recent);
+    check('connecting from a profile after a recent skip is saved too (was: lost, while the app said "Interest sent")', r.status === 200 && !r.body?.duplicate && (await row(recent)).direction === 'right', r);
+    check('those connects count towards today', (await discover(me)).body?.remaining === 28, (await discover(me)).body);
+    r = await skip(me, recent);
+    check('a like is not undone by a skip', r.status === 200 && (await row(recent)).direction === 'right');
+    r = await connect(me, recent);
+    check('liking twice is still a duplicate', r.body?.duplicate === true, r);
+    r = await swipe(me, longAgo, 'right');
+    check('the same through /api/swipe', r.status === 200 && !r.body?.duplicate && (await row(longAgo)).direction === 'right', r);
+    const twice = await Promise.all([connect(me, fresh), connect(me, fresh)]);
+    check('two connects at once: one counts, one is a duplicate', twice.filter(x => x.body?.duplicate).length === 1 && (await row(fresh)).n === 1, twice.map(x => x.body));
+
   } finally {
     const gone = new Promise(res => { if (exited !== null) res(); else child.once('exit', res); }); child.kill(); await Promise.race([gone, sleep(5000)]);
     try { await pool.end(); } catch {}
