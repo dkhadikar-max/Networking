@@ -304,6 +304,16 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     r = await call('GET', '/api/discover', null);
     check('no token -> 401', r.status === 401, JSON.stringify(r).slice(0, 100));
 
+    console.log('\n--- a database without the company columns (2026-12-29: Discover was empty for everyone) ---');
+    const usual = ids((await discover(viewer)).body);
+    await q('ALTER TABLE users DROP COLUMN company_name, DROP COLUMN company_public'); 
+    r = await discover(viewer);
+    check('everybody is still shown', r.status === 200 && usual.length >= 15 && JSON.stringify(ids(r.body)) === JSON.stringify(usual), [r.status, ids(r.body).length, usual.length]);
+    check('...and the log says what is missing', /apply migration 032/.test(out), out.slice(-300));
+    await q('ALTER TABLE users DROP COLUMN headline'); 
+    r = await discover(viewer);
+    check('any other failed lookup is an error, not an empty list', r.status === 500, r);
+
   } finally {
     const gone = new Promise(res => { if (exited !== null) res(); else child.once('exit', res); }); child.kill(); await Promise.race([gone, sleep(5000)]);
     try { await pool.end(); } catch {}

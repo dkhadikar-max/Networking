@@ -207,7 +207,7 @@ async function main() {
   const q = (sql, args) => pool.query(sql, args); const one = async (sql, args) => (await q(sql, args)).rows[0];
   const translators = [];
   try {
-    await q(DDL); await before.query(DDL);
+    await q(DDL); await before.query(DDL); await before.query('ALTER TABLE users ADD COLUMN company_name text');
     const migration = fs.readFileSync(path.join(here, 'migrations', '029_why_now.sql'), 'utf8');
     await q(migration); await q(migration); // and it is safe to re-run
     const birthday = fs.readFileSync(path.join(here, 'migrations', '031_birthday_gender.sql'), 'utf8');
@@ -421,6 +421,21 @@ async function main() {
     r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'Join Ltd' });
     check('role and company given while joining are shown', r.status === 200 && (await seen()).company_name === 'Join Ltd' && (await seen()).profession === 'Designer', r);
     await q('UPDATE users SET deleted_at=now() WHERE id=$1', [worker]);
+
+    console.log('\n--- a database without migrations 031 and 032 (2026-12-29) ---');
+    const early = await mk('Early', { onboarding_stage: 'profile' }, before);
+    const earlyRow = async () => (await before.query('SELECT * FROM users WHERE id=$1', [early])).rows[0];
+    r = await off.call('PUT', '/api/me', early, { birth_date: iso(after(born(18))), bio: 'must not be saved at all' });
+    check('under 18 is still refused', r.status === 400 && r.body?.code === 'UNDER_18' && (await earlyRow()).bio !== 'must not be saved at all', r);
+    r = await off.call('PUT', '/api/me', early, { birth_date: '1990-05-17', gender: 'woman', bio: 'Saved without the birthday' });
+    check('joining: the rest is saved', r.status === 200 && (await earlyRow()).bio === 'Saved without the birthday', r);
+    r = await off.call('PUT', '/api/me', early, { profession: 'Founder', company_name: 'Early Ltd', company_public: true });
+    check('Edit Profile saves', r.status === 200 && (await earlyRow()).company_name === 'Early Ltd', r);
+    r = await off.call('POST', '/api/onboarding/profile', early, { profession: 'Designer', company_name: 'Join Early Ltd' });
+    check('joining finishes', r.status === 200 && (await earlyRow()).onboarding_stage === 'complete', r);
+    r = await off.call('GET', `/api/profiles/${early}`, await mk('Looker', {}, before));
+    check('the company is not shown when the choice could not be kept', r.status === 200 && !JSON.stringify(r.body).includes('Early Ltd'), r.body);
+    check('the log says what to do', /apply migrations 031 and 032/.test(off.out), off.out.slice(-300));
 
     console.log('\n--- export and deletion ---');
     r = await on.call('GET', '/api/me/export', arjun);
