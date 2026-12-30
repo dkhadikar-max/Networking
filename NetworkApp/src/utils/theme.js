@@ -4,6 +4,7 @@ export const C = {
   primary: '#157A6E', primaryDark: '#0D5F58', primaryLight: '#E3F4F1',
   apricot: '#F4A259', apricotLight: '#FFE9D6',
   text: '#0F172A', sub: '#556275', dim: '#7C8899', border: '#E2E8F0', border2: '#CBD5E1',
+  like: '#D1432F',
   danger: '#B42318', warn: '#A64B00',
 };
 // Figtree, loaded in App.js. Android picks a weight by family name, not by fontWeight.

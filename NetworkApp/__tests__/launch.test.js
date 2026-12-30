@@ -9,6 +9,11 @@ jest.mock('expo-secure-store', () => ({ getItemAsync: async k => mockStore.get(k
 jest.mock('expo-notifications', () => ({ setNotificationHandler: () => {}, getPermissionsAsync: async () => ({ status: 'denied' }), requestPermissionsAsync: jest.fn(async () => ({ status: 'denied' })), addNotificationResponseReceivedListener: () => ({ remove() {} }) }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, loadAsync: async () => {} }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: require('react-native').View }));
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('expo-crypto', () => ({ getRandomBytesAsync: async n => new Uint8Array(n).fill(7), digestStringAsync: async () => 'aa+b/c=', CryptoDigestAlgorithm: {}, CryptoEncoding: {} }));
+jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
+const mockGoogle = { answer: null };
+jest.mock('../src/utils/google', () => ({ GoogleSignin: { configure: jest.fn(), hasPlayServices: async () => true, signOut: async () => {}, signIn: async () => mockGoogle.answer }, isErrorWithCode: () => false, isSuccessResponse: a => !!a, statusCodes: {} }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -56,7 +61,7 @@ afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 describe('signing in and joining', () => {
   test('a new member needs a name, an email, 18+ and the terms before anything is sent', async () => {
     await open(null, { 'POST /api/auth/magic-link/request': ok({ ok: true }) });
-    await tap('Join free'); await tap('Email me a code');
+    await tap('Join free'); await tap('Use email instead'); await tap('Email me a code');
     expect(sent('POST /api/auth/magic-link/request')).toHaveLength(0);
     screen.getByText('Tick both boxes to join.');
     type('Your name', 'Asha Rao'); type('Email', 'asha@example.com');
@@ -66,12 +71,41 @@ describe('signing in and joining', () => {
   });
   test('the code signs them in, a wrong one says so, and the sign-in is kept in secure storage', async () => {
     await open(null, { 'POST /api/auth/passwordless/otp/request': ok({ ok: true }), 'POST /api/auth/passwordless/otp/verify': no(400, { error: 'That code is wrong or has expired.' }), 'GET /api/me': ok(ME) });
-    await tap('I already have an account'); type('Email', 'asha@example.com'); await tap('Email me a code');
+    await tap('I already have an account'); type('Email', 'asha@example.com'); await tap('Email me a code instead');
     await act(async () => { type('Code', '111111'); }); await settle();
     screen.getByText('That code is wrong or has expired.'); expect(mockStore.has('nw_tok')).toBe(false);
     answers['POST /api/auth/passwordless/otp/verify'] = ok({ token: 'fresh', user: ME });
     await act(async () => { type('Code', '123456'); }); await settle(); await settle();
     expect(mockStore.get('nw_tok')).toBe('fresh'); screen.getByText('Ben Ode');
+  });
+  test('signing in shows Google, LinkedIn and a password, and never sends a code by itself', async () => {
+    await open(null, { 'POST /api/login': no(401, { error: 'Invalid email or password' }) });
+    await tap('I already have an account'); screen.getByLabelText('Continue with Google'); screen.getByLabelText('Continue with LinkedIn');
+    type('Email', 'asha@example.com'); type('Password', 'wrong-one'); await tap('Sign in'); screen.getByText(/Wrong email or password/); expect(sent('POST /api/auth/passwordless/otp/request')).toHaveLength(0);
+    answers['POST /api/login'] = ok({ token: 'fresh', user: ME }); type('Password', 'right-one'); await tap('Sign in'); await settle();
+    expect(sent('POST /api/login').pop().body).toEqual({ email: 'asha@example.com', password: 'right-one' }); screen.getByText('Ben Ode');
+  });
+  test('Google signs them in; someone without an account is taken to Join and told why', async () => {
+    mockGoogle.answer = { data: { idToken: 'google-token' } };
+    await open(null, { 'GET /api/auth/google/config': ok({ clientId: 'web-id' }), 'POST /api/auth/google': no(400, { error: 'x', code: 'AGE_REQUIRED' }) });
+    await tap('I already have an account'); await tap('Continue with Google'); await settle(); screen.getByText(/no account for that Google address yet/); screen.getByLabelText('I am 18 or older');
+    answers['POST /api/auth/google'] = ok({ token: 'fresh', user: ME });
+    await tap('Continue with Google'); expect(sent('POST /api/auth/google')).toHaveLength(1); screen.getByText('Tick both boxes to join.'); // not before the boxes
+    await tap('I am 18 or older'); await tap('I agree to the Terms and Privacy Policy'); await tap('Continue with Google'); await settle();
+    expect(sent('POST /api/auth/google').map(c => c.body)).toEqual([{ credential: 'google-token', age_confirmed: false }, { credential: 'google-token', age_confirmed: true }]); expect(mockStore.get('nw_tok')).toBe('fresh');
+  });
+  test('LinkedIn: the browser comes back with a code, and only this phone’s secret can use it', async () => {
+    const { openAuthSessionAsync } = require('expo-web-browser'); openAuthSessionAsync.mockResolvedValueOnce({ type: 'cancel' }).mockResolvedValueOnce({ type: 'success', url: 'byn://signed-in?code=one-time' });
+    await open(null, { 'GET /api/auth/linkedin/config': ok({ enabled: true }), 'POST /api/auth/linkedin/start': ok({ url: 'https://x.test/open' }), 'POST /api/auth/linkedin/finish': ok({ token: 'fresh', user: ME }) });
+    await tap('I already have an account'); await tap('Continue with LinkedIn'); expect(sent('POST /api/auth/linkedin/finish')).toHaveLength(0); // closed it: nothing happens
+    await tap('Continue with LinkedIn'); await settle();
+    expect(sent('POST /api/auth/linkedin/start')[1].body).toEqual({ mode: 'login', challenge: 'aa-b_c' }); expect(sent('POST /api/auth/linkedin/finish')[0].body).toEqual({ code: 'one-time', secret: '07'.repeat(32) }); expect(mockStore.get('nw_tok')).toBe('fresh');
+  });
+  test('a forgotten password: a code, a new password, signed in', async () => {
+    await open(null, { 'POST /api/auth/forgot-password': ok({ ok: true }), 'POST /api/auth/reset-password': ok({ ok: true }), 'POST /api/login': ok({ token: 'fresh', user: ME }) });
+    await tap('I already have an account'); type('Email', 'Asha@example.com'); await tap('Forgot password?'); await tap('Email me a code');
+    type('Code', '123456'); type('New password', 'long enough'); await tap('Save and sign in'); await settle();
+    expect(sent('POST /api/auth/reset-password')[0].body).toEqual({ email: 'asha@example.com', code: '123456', newPassword: 'long enough' }); expect(mockStore.get('nw_tok')).toBe('fresh');
   });
   test('every call says it is the app, and a renewed sign-in replaces the old one', async () => {
     await open(ME, { 'GET /api/me': ok(ME, { 'x-session-token': 'renewed' }) });
@@ -110,6 +144,13 @@ describe('Discover', () => {
     await open(); expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
     await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1));
   });
+  test('Android’s notification question waits until the match screen is closed', async () => {
+    await open(ME, { 'POST /api/connect': ok({ match: true, connectionId: 'c1' }) });
+    await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => screen.getByText('You and Ben are connected')); await settle();
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    await tap('Keep looking'); await waitFor(() => expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1));
+  });
+  test('a screen reader only reads the card on top', async () => { await open(); screen.getByLabelText(/More about Ben/); expect(screen.queryByLabelText(/More about Cara/)).toBeNull(); expect(screen.queryByLabelText(/More about Cara/, { includeHiddenElements: true })).not.toBeNull(); });
   test('a match opens the chat', async () => {
     await open(ME, { 'POST /api/connect': ok({ match: true, connectionId: 'c1' }) });
     await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => screen.getByText('You and Ben are connected'));
@@ -168,5 +209,65 @@ describe('what ships', () => {
     const w = require('../src/utils/words'), read = f => fs.readFileSync(path.join(root, '..', f), 'utf8');
     const goals = read('frontend/components/onboarding/IntentSelector.tsx'), tags = read('frontend/components/onboarding/OpportunityTags.tsx'), filters = read('frontend/components/discover/DiscoverFilters.tsx');
     w.GOALS.forEach(([g]) => expect(goals).toContain(`'${g}'`)); w.INTERESTS.forEach(i => expect(tags).toContain(`'${i}'`)); w.FILTER_GOALS.forEach(g => expect(filters).toContain(`'${g}'`));
+  });
+});
+
+describe('circles, likes, notifications and the profile', () => {
+  const post = (id, x) => ({ id, user_id: 'ben', text: 'Looking for a designer', tags: ['Hiring'], links: [], structured_meta: {}, like_count: 2, liked_by_me: false, interest_sent: false, created_at: new Date().toISOString(), author: BEN, interested: [], ...x });
+  const feed = posts => ok({ posts, hasMore: false, next_offset: posts.length }), go = async label => { await act(async () => { fireEvent.press(screen.getByLabelText(label)); }); await settle(); };
+  const CIRCLES = { 'GET /api/circle-groups': ok({ groups: [], invites: [] }), 'GET /api/notifications/unread-count': ok({ count: 1 }), 'GET /api/priority-messages': ok({ received: [], sent: [], remaining: 3, limit: 3 }) };
+  const tab = async name => { await act(async () => { fireEvent.press(screen.getAllByText(name).pop()); }); await settle(); };
+
+  test('five tabs: Discover, Circles, Chats, Connect, Profile', async () => { await open(); ['Discover', 'Circles', 'Chats', 'Connect', 'Profile'].forEach(t => screen.getAllByText(t)); });
+  test('Circles: read, like, say you are interested, and write a post', async () => {
+    await open(ME, { ...CIRCLES, 'GET /api/circles/feed': feed([post('p1')]), 'POST /api/circles/posts/p1/like': ok({ liked: true, likeCount: 3 }), 'POST /api/circles/posts/p1/collaborate': ok({ ok: true }), 'POST /api/circles/posts': ok({ id: 'new' }) });
+    await tab('Circles'); screen.getByText('Looking for a designer'); await go('Like, 2'); screen.getByLabelText('Like, 3');
+    await go('I’m interested'); await go('Send interest'); expect(sent('POST /api/circles/posts/p1/collaborate')).toHaveLength(1); expect(sent('POST /api/priority-message')).toHaveLength(0); screen.getByLabelText('Interest sent');
+    await go('Post'); type('Your post', 'I need feedback on my app'); await go('Building'); await act(async () => { fireEvent.press(screen.getAllByLabelText('Post').pop()); }); await settle();
+    expect(sent('POST /api/circles/posts')[0].body).toEqual({ text: 'I need feedback on my app', tags: ['Building'], structured_meta: {}, links: [] });
+  });
+  test('Circles: join a circle, and someone reported or blocked leaves the feed', async () => {
+    const g = { id: 'g1', name: 'Pune founders', privacy: 'public', member_count: 4, my_role: null };
+    await open(ME, { ...CIRCLES, 'GET /api/circle-groups': ok({ groups: [g], invites: [] }), 'GET /api/circle-groups/g1': ok(g), 'POST /api/circle-groups/g1/join': ok({ ok: true }), 'GET /api/circles/feed': feed([post('p1')]), 'POST /api/circles/posts/p1/report': ok({ ok: true }) });
+    await tab('Circles'); await go('Options for Ben Ode’s post'); await go('Report'); await go('Spam or selling'); expect(screen.queryByText('Looking for a designer')).toBeNull();
+    await go('Find circles'); await go('Join'); expect(sent('POST /api/circle-groups/g1/join')).toHaveLength(1); screen.getByText('4 members');
+  });
+  test('Connect: who liked you, and connecting back opens a match', async () => {
+    await open(ME, { 'GET /api/liked-me': ok({ profiles: [CARA], count: 1 }), 'POST /api/connect': ok({ match: true, connectionId: 'c7' }) });
+    await tab('Connect'); screen.getByText('Cara Lim'); await go('Connect'); expect(sent('POST /api/connect')[0].body).toEqual({ userId: 'cara' }); screen.getByLabelText('Message Cara'); expect(screen.queryByLabelText('Cara Lim, see profile')).toBeNull();
+  });
+  test('Connect: Premium members open the complete profile of anyone who liked them, and can connect from it', async () => {
+    const full = { ...CARA, bio: 'Built two clinics', working_on: 'a booking app', location: 'Kochi', skills: ['Nursing'], interests: ['HealthTech'], trust_score: 80 };
+    await open(ME, { 'GET /api/liked-me': ok({ profiles: [CARA], count: 1, premium_required: false }), 'GET /api/profiles/cara': ok(full) });
+    await tab('Connect'); await go('Cara Lim, see profile'); ['Built two clinics', 'Nursing', 'HealthTech'].forEach(t => screen.getByText(t)); await act(async () => { fireEvent.press(screen.getAllByLabelText('Connect').pop()); }); await settle(); expect(sent('POST /api/connect')[0].body).toEqual({ userId: 'cara' });
+  });
+  test('Connect: free members see a hidden row and a reason for each person, with no price', async () => { await open(ME, { 'GET /api/liked-me': ok({ profiles: [], premium_required: true, count: 3, previews: [{ photo: null, hint: 'Both into HealthTech' }, { photo: null, hint: 'They’re looking to hire' }] }) }); await tab('Connect'); screen.getByText(/3 people have chosen you/); screen.getByText('Both into HealthTech'); screen.getByText('They’re looking to hire'); screen.getByText('And 1 more'); expect(screen.queryByLabelText('Connect')).toBeNull(); expect(screen.queryByLabelText(/see profile/)).toBeNull(); });
+  test('notifications open the right place and are marked read', async () => {
+    await open(ME, { ...CIRCLES, 'GET /api/circles/feed': feed([]), 'GET /api/notifications': ok({ notifications: [{ id: 'n', type: 'circle_collaborate', actor_id: 'ben', actor_name: 'Ben Ode', read: false, created_at: new Date().toISOString() }] }), 'PATCH /api/notifications/read': ok({ ok: true }), 'POST /api/connect': ok({ match: false }) });
+    await tab('Circles'); await go('Notifications, 1 new'); expect(sent('PATCH /api/notifications/read')).toHaveLength(1);
+    await act(async () => { fireEvent.press(screen.getByText(/is interested in your post/)); }); await settle(); await act(async () => { fireEvent.press(screen.getAllByLabelText('Connect').pop()); }); await settle(); expect(sent('POST /api/connect')[0].body).toEqual({ userId: 'ben' }); screen.getByLabelText('Connect sent');
+  });
+  test('edit profile saves every field, and leaving with changes asks first', async () => {
+    await open(ME, { 'PUT /api/me': ok({ ...ME, headline: 'Sells well' }) });
+    await tab('Profile'); await go('Edit'); type('Headline', 'Sells well'); type('Website', 'asha.test'); await go('Hiring'); await go('Back'); screen.getByText('Leave without saving?'); await go('Keep editing');
+    await go('Save'); expect(sent('PUT /api/me')[0].body).toMatchObject({ name: 'Asha Rao', headline: 'Sells well', website: 'https://asha.test', intent: 'Hiring', bio: 'Ten years in sales', location: 'Pune', interests: ['a', 'b', 'c'] }); screen.getByLabelText('Edit');
+  });
+  test('contact sharing: the sign-in email is never saved unless they touch it', async () => {
+    await open(ME, { 'GET /api/contact-sharing/settings': ok({ mode: 'ask', phone: null, contact_email: null, auto_share_phone: false, auto_share_email: false, login_email: ME.email }), 'PUT /api/contact-sharing/settings': ok({ mode: 'ask', phone: '+919999999999', contact_email: null, auto_share_phone: false, auto_share_email: false }) });
+    await tab('Profile'); await go('Contact sharing'); type('Phone number', '+919999999999'); await go('Save');
+    expect(sent('PUT /api/contact-sharing/settings')[0].body).toEqual({ mode: 'ask', phone: '+919999999999', auto_share_phone: false, auto_share_email: false });
+  });
+  test('in a chat, a request for contact details is answered from the card', async () => {
+    let state = { id: 'r1', direction: 'incoming', status: 'pending', want_phone: true, want_email: true, created_at: new Date().toISOString() };
+    await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'GET /api/contact-requests/c1': () => ok([state]), 'POST /api/contact-requests/r1/respond': () => { state = { ...state, status: 'approved', granted_email: true }; return ok({ ok: true }); } });
+    await tab('Chats'); await act(async () => { fireEvent.press(screen.getByText('Ben Ode')); }); await settle(); screen.getByText('Ben asked for your phone number and email address');
+    await go('Share my phone number'); await go('Share'); expect(sent('POST /api/contact-requests/r1/respond')[0].body).toEqual({ action: 'approve', fields: ['email'] }); screen.getByText('You shared your email address');
+  });
+  test('connecting an account: work email with a code; the last one can’t be removed', async () => {
+    const none = { enabled: true, connected: false }; let acc = { linkedin: none, github: none, work_email: none }, one = false;
+    await open(ME, { 'GET /api/connected-accounts': () => ok({ enabled: true, accounts: acc, keep_one: one }), 'POST /api/work-email/start': ok({ ok: true }), 'POST /api/work-email/confirm': () => { acc = { ...acc, work_email: { enabled: true, connected: true, email: 'asha@firm.test', show_domain: false } }; one = true; return ok({ ok: true }); } });
+    await tab('Profile'); expect(screen.queryByText('GitHub')).toBeNull(); await act(async () => { fireEvent.press(screen.getAllByLabelText('Connect').pop()); }); await settle();
+    type('Company or university email', 'asha@firm.test'); await go('Continue'); type('6-digit code', '123456'); await go('Confirm');
+    expect(sent('POST /api/work-email/confirm')[0].body).toEqual({ code: '123456' }); screen.getByText('asha@firm.test'); expect(screen.getByLabelText('Disconnect').props.accessibilityState.disabled).toBe(true);
   });
 });

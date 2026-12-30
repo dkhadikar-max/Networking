@@ -5406,7 +5406,7 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
       isNew = true;
     }
 
-    const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+    const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: sessionLife(req, user) });
     res.cookie('byn_token', jwtToken, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
     const { data: fullUser } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle();
     res.json({ token: jwtToken, user: clean(fullUser || user), email_verified: true, is_new: isNew });
@@ -5486,6 +5486,24 @@ for (const [provider, t] of Object.entries(TRIPS)) {
   app.get(`/api/auth/${provider}/config`, (_req, res) => res.json({ enabled: t.on }));
 }
 
+// ── The phone app's trip to LinkedIn ──
+// The app opens LinkedIn in the phone's browser and gets a one-time code back. Nothing is signed in, created or
+// connected until the app that started the trip sends that code with the secret only it has (`challenge` is the
+// SHA-256 of it). So a trip link passed to somebody else, or a code another app got hold of, is worth nothing.
+// Kept in memory: one server instance (see AUTH USER CACHE). A restart in these two minutes means trying again.
+const APP_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
+const APP_CODE_TTL_MS = 2 * 60 * 1000;
+const appTrips = new Map(); // code -> { provider, flow, identity, expiresAt }
+function keepAppTrip(trip) {
+  const now = Date.now();
+  for (const [code, t] of appTrips) if (t.expiresAt <= now) appTrips.delete(code);
+  const code = crypto.randomBytes(32).toString('base64url');
+  appTrips.set(code, { ...trip, expiresAt: now + APP_CODE_TTL_MS });
+  return code;
+}
+// Names the app's package, so the browser hands it to our app and no other.
+const appAddress = params => `intent://signed-in?${new URLSearchParams(params)}#Intent;scheme=byn;package=com.buildyournetwork.app;end`;
+
 // Connecting needs a signed-in member; signing in does not. No mode means connect, as older pages send for GitHub.
 const authIfConnecting = (req, res, next) => ((req.body?.mode ?? 'connect') === 'connect' ? auth(req, res, next) : next());
 
@@ -5495,6 +5513,8 @@ const startTrip = provider => (req, res) => {
   const { mode = 'connect', next, ref_code, age_confirmed, from } = req.body || {};
   if (!['login', 'signup', 'connect'].includes(mode)) return res.status(400).json({ error: 'Invalid mode' });
   if (mode === 'signup' && age_confirmed !== true) return res.status(400).json({ error: 'You must confirm you are 18 or older', code: 'AGE_REQUIRED' });
+  const inApp = isPhoneApp(req);
+  if (inApp && (provider !== 'linkedin' || !APP_CHALLENGE.test(String(req.body?.challenge)))) return res.status(400).json({ error: 'This version of the app is out of date. Please use the latest one', code: 'APP_TRIP' });
   const verifier = provider === 'github' ? crypto.randomBytes(32).toString('base64url') : undefined;
   const { state, cookie } = createFlow(JWT_SECRET, {
     mode, verifier,
@@ -5503,7 +5523,10 @@ const startTrip = provider => (req, res) => {
     age: mode === 'signup' ? true : undefined,
     next: safeNextPath(next) || undefined,
     ref: mode === 'signup' && typeof ref_code === 'string' ? ref_code.slice(0, 40) : undefined,
+    app: inApp ? req.body.challenge : undefined,
   }, provider);
+  // The app's own cookies never reach the phone's browser, so the browser picks its cookie up at /open.
+  if (inApp) return res.json({ url: `${LINKEDIN_SITE}/api/auth/${provider}/open?trip=${encodeURIComponent(cookie)}` });
   res.cookie(t.cookie, cookie, { ...t.cookieOpts, maxAge: FLOW_TTL_S * 1000 });
   res.json({ url: t.url({ state, mode, verifier }) });
 };
@@ -5644,6 +5667,7 @@ const finishTrip = provider => async (req, res) => {
     res.redirect(303, `${LINKEDIN_SITE}${page}${q.size ? `?${q}` : ''}`);
   };
   const back = code => {
+    if (flow?.app) return res.redirect(303, appAddress({ problem: code }));
     if (flow?.mode === 'connect') return go(flow.page, { [provider]: code });
     // An expired trip says nothing about where it began; someone signed in was connecting from their profile.
     if (!flow && req.cookies?.byn_token) return go('/profile', { [provider]: code });
@@ -5666,6 +5690,7 @@ const finishTrip = provider => async (req, res) => {
       return back('unavailable');
     }
     if (!identity) return back('failed');
+    if (flow.app) return res.redirect(303, appAddress({ code: keepAppTrip({ provider, flow, identity }) }));
 
     if (flow.mode === 'connect') {
       if (!sameMember(flow, req.cookies?.byn_token)) return back('session');
@@ -5686,6 +5711,41 @@ const finishTrip = provider => async (req, res) => {
 };
 app.get('/api/auth/linkedin/callback', linkedinLimiter, finishTrip('linkedin'));
 app.get('/api/auth/github/callback', linkedinLimiter, finishTrip('github'));
+
+app.get('/api/auth/linkedin/open', linkedinLimiter, (req, res) => {
+  const t = TRIPS.linkedin;
+  res.set('Cache-Control', 'no-store');
+  const trip = String(req.query.trip || '');
+  const flow = readFlow(JWT_SECRET, trip, jwt.decode(trip)?.state, 'linkedin');
+  if (!t.on || !flow?.app) return res.redirect(303, appAddress({ problem: t.on ? 'expired' : 'unavailable' }));
+  res.cookie(t.cookie, trip, { ...t.cookieOpts, maxAge: FLOW_TTL_S * 1000 });
+  res.redirect(303, t.url({ state: flow.state }));
+});
+
+// The app comes back with its code and its secret. `problem` is one of the codes the website shows after a trip.
+app.post('/api/auth/linkedin/finish', linkedinLimiter, async (req, res) => {
+  try {
+    const { code, secret } = req.body || {};
+    const trip = typeof code === 'string' ? appTrips.get(code) : null;
+    if (trip) appTrips.delete(code); // one use, right or wrong
+    const proof = crypto.createHash('sha256').update(typeof secret === 'string' ? secret : '').digest('base64url');
+    if (!trip || trip.expiresAt <= Date.now() || proof !== trip.flow.app) return res.status(400).json({ problem: 'expired' });
+    const { provider, flow, identity } = trip;
+    if (flow.mode === 'connect') {
+      if (!sameMember(flow, (req.headers.authorization || '').replace(/^Bearer\s+/i, ''))) return res.status(400).json({ problem: 'session' });
+      const problem = await connectAccount(flow.uid, provider, identity);
+      return problem ? res.status(400).json({ problem }) : res.json({ connected: true });
+    }
+    const { user, code: problem, isNew } = await outsideSignIn(provider, flow, identity);
+    if (!user) return res.status(400).json({ problem });
+    const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: sessionLife(req, user) });
+    const { data: fullUser } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle();
+    res.json({ token, user: clean(fullUser || user), is_new: isNew });
+  } catch (e) {
+    console.error('[linkedin] app sign-in error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // ── Work email: a code sent to the address and typed in here ──
 const WORK_CODE_TRIES = 5;
@@ -8831,16 +8891,21 @@ app.get('/api/liked-me', auth, async (req, res) => {
 
     // 4. Check premium status — already on req.userData from auth middleware
     if (!req.userData?.premium) {
-      // Free users: return count + a blurred thumbnail only — NO id, photo URL or identifying info.
+      // Free users: return count + a blurred thumbnail and one hint only — NO id, photo URL or identifying info.
       // Returning the id would let free users call GET /api/profiles/:id to bypass premium.
-      const previewData = filteredIds.length > 0
-        ? await supabase.from('users').select('photos').in('id', filteredIds.slice(0, 6))
-        : { data: [] };
+      // The hint is only ever something the two have in common, or the kind of goal: never the liker's own words.
+      const [previewData, { data: me }] = filteredIds.length > 0
+        ? await Promise.all([
+            supabase.from('users').select(`photos,${MATCH_FIELDS}`).in('id', filteredIds.slice(0, 6)),
+            supabase.from('users').select(MATCH_FIELDS).eq('id', req.user.id).maybeSingle(),
+          ])
+        : [{ data: [] }, { data: null }];
       return res.json({
         premium_required: true,
         count,
         previews: await Promise.all((previewData.data || []).map(async u => ({
           photo: await blurredPreview((u.photos || [])[0]),
+          hint: matchFields(me || {}, u).insight,
         }))),
       });
     }

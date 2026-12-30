@@ -40,7 +40,7 @@ const PersonCard = forwardRef(function PersonCard({ person, onOpen, onDecide, ma
   const reason = person.matchReasons?.[0];
 
   return (
-    <Animated.View {...(top ? pan.panHandlers : {})} style={[s.card, Platform.OS === 'web' && { touchAction: 'pan-y' }, top && { transform: [{ translateX: xy.x }, { translateY: xy.y }, { rotate: turn }] }]}
+    <Animated.View {...(top ? pan.panHandlers : {})} importantForAccessibility={top ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!top} style={[s.card, Platform.OS === 'web' && { touchAction: 'pan-y' }, top && { transform: [{ translateX: xy.x }, { translateY: xy.y }, { rotate: turn }] }]}
       accessibilityElementsHidden={!top} importantForAccessibility={top ? 'auto' : 'no-hide-descendants'}>
       <PersonPhoto photos={person.photos} name={person.name} style={{ flex: 1 }} onTap={onOpen}>
         <T kind="title" color="#fff" numberOfLines={2} style={{ fontSize: 28, lineHeight: 32 }}>{person.name}</T>

@@ -115,13 +115,22 @@ export default function LikesPage() {
               They already want to connect. See who they are, and connecting back is an instant match.
             </p>
             {(data.previews?.length ?? 0) > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginBottom: 24 }}>
-                {data.previews!.slice(0, 3).map((p, i) => (
-                  <div key={i} style={{ width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', filter: 'blur(8px)' }}>
-                    <Avatar src={p.photo ?? undefined} name="?" size={56} />
-                  </div>
+              <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 24px', width: '100%', maxWidth: 360, textAlign: 'left' }}>
+                {data.previews!.map((p, i) => (
+                  <li key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 0' }}>
+                    <div style={{ width: 56, height: 56, flexShrink: 0, borderRadius: '50%', overflow: 'hidden', background: 'var(--accent-lt)' }}>
+                      {p.photo && <div style={{ filter: 'blur(5px)' }}><Avatar src={p.photo} name="?" size={56} /></div>}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div aria-hidden="true" style={{ width: 90 + (i * 37) % 60, height: 12, borderRadius: 6, background: 'var(--light)', marginBottom: 7 }} />
+                      <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--primary)', lineHeight: 1.4 }}>{p.hint ?? 'Wants to connect with you'}</p>
+                    </div>
+                  </li>
                 ))}
-              </div>
+                {(data.count ?? 0) > data.previews!.length && (
+                  <li style={{ fontSize: 14, color: 'var(--sub)', paddingTop: 8 }}>And {(data.count ?? 0) - data.previews!.length} more</li>
+                )}
+              </ul>
             )}
             <button
               onClick={() => goToUpgrade(router, 'likes')}

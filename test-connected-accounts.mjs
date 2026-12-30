@@ -115,8 +115,8 @@ globalThis.fetch = (u, o) => { const s = String(u && u.url || u); if (to[s]) ret
   await waitFor(() => /Server on port/.test(s.out) || s.exited !== null, 300000); // generous: a cold start on a busy disk is slow
   let ipN = 0;
   // `cookies` is a browser's cookie jar; Set-Cookie answers update it.
-  s.call = async (method, p, cookies = {}, body) => {
-    const r = await fetch(`http://127.0.0.1:${port}${p}`, { method, redirect: 'manual', headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+  s.call = async (method, p, cookies = {}, body, more = {}) => {
+    const r = await fetch(`http://127.0.0.1:${port}${p}`, { method, redirect: 'manual', headers: { ...more, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       Cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; '), 'X-Forwarded-For': `10.5.${Math.floor(++ipN / 250)}.${ipN % 250 + 1}` }, body: body !== undefined ? JSON.stringify(body) : undefined });
     const set = r.headers.getSetCookie();
     for (const c of set) { const [, k, v] = /^([^=]+)=([^;]*)/.exec(c); if (v && !/Expires=Thu, 01 Jan 1970/.test(c)) cookies[k] = v; else delete cookies[k]; }
@@ -200,6 +200,57 @@ async function main() {
     await on.trip({}, { mode: 'signup', age_confirmed: true, ref_code: 'abcdef12' }, person('Friend'));
     check('a referral is credited', (await byEmail('friend@example.test'))?.referred_by === ref);
 
+  {
+    console.log('\n--- the phone app ---');
+    // `phone` is the app (no cookies, a header, maybe a session); `browser` is the cookie jar of the phone's browser.
+    const secret = 'a-secret-only-the-app-has', challenge = crypto.createHash('sha256').update(secret).digest('base64url');
+    const phone = (p, body, session) => on.call('POST', p, {}, body, { 'X-BYN-App': '1', ...(session ? { Authorization: `Bearer ${session}` } : {}) });
+    const appPart = to => (/^intent:\/\/signed-in\?([^#]*)#Intent;scheme=byn;package=com\.buildyournetwork\.app;end$/.exec(to || '') || [])[1];
+    const inBrowser = async (url, who, browser = {}) => {
+      const opened = await on.call('GET', url.replace(SITE, ''), browser), state = opened.to?.startsWith('https://www.linkedin.com/') && new URL(opened.to).searchParams.get('state');
+      if (!state) return { opened, params: new URLSearchParams(appPart(opened.to)) };
+      const r = await on.back(browser, state, who.error ? who : { code: codeFor(who) });
+      return { r, browser, params: new URLSearchParams(appPart(r.to)) };
+    };
+    const appTrip = async (body, who, { session, tell = secret } = {}) => {
+      const st = await phone('/api/auth/linkedin/start', { challenge, ...body }, session);
+      if (!st.body?.url) return { st };
+      const b = await inBrowser(st.body.url, who);
+      return { st, ...b, end: b.params.get('code') ? await phone('/api/auth/linkedin/finish', { code: b.params.get('code'), secret: tell }, session) : null };
+    };
+    check('the app must send its proof when it starts', (await phone('/api/auth/linkedin/start', { mode: 'login' })).status === 400 && (await phone('/api/auth/linkedin/start', { mode: 'login', challenge: 'short' })).status === 400);
+    check('18+ is needed here too', (await phone('/api/auth/linkedin/start', { mode: 'signup', challenge })).body?.code === 'AGE_REQUIRED');
+    let before1 = await count(), a = await appTrip({ mode: 'login' }, person('Nadia'));
+    check('no account yet: the app is told, and nothing is created', a.end?.status === 400 && a.end.body.problem === 'no_account' && (await count()) === before1, a.end);
+    a = await appTrip({ mode: 'signup', age_confirmed: true }, person('Nadia'), { tell: 'somebody-elses-secret' });
+    check('a code without the right secret gets nothing, and creates nothing', a.end?.body?.problem === 'expired' && !a.end.body.token && (await count()) === before1, a.end);
+    check('and it is spent, even with the right secret afterwards', (await phone('/api/auth/linkedin/finish', { code: a.params.get('code'), secret })).body?.problem === 'expired');
+    a = await appTrip({ mode: 'signup', age_confirmed: true }, person('Nadia'));
+    const nadia = await byEmail('nadia@example.test'), life = t => { const d = jwt.decode(t); return (d.exp - d.iat) / 86400; };
+    check('joining from the app works, with a 30-day sign-in', a.end?.body?.user?.id === nadia?.id && a.end.body.is_new === true && life(a.end.body.token) === 30 && nadia.email_verified, a.end);
+    check('the browser is never signed in, and sees no session', !a.browser.byn_token && !/token|eyJ/.test(a.r.to), a.r);
+    check('a code works once', (await phone('/api/auth/linkedin/finish', { code: a.params.get('code'), secret })).body?.problem === 'expired');
+    a = await appTrip({ mode: 'login' }, person('Nadia')); const session = a.end.body.token;
+    check('signing in again finds the same account', a.end.body.user?.id === nadia.id && a.end.body.is_new === false && (await on.call('GET', '/api/me', {}, undefined, { Authorization: `Bearer ${session}` })).body?.id === nadia.id, a.end);
+    check('nothing private is sent along', !('password' in a.end.body.user) && !('otp_code' in a.end.body.user));
+    a = await appTrip({ mode: 'login' }, { error: 'user_cancelled_login' });
+    check('cancelling comes back to the app', a.params.get('problem') === 'cancelled', a.r);
+    const plain = await on.start({}, { mode: 'login' });
+    check('a made-up or website trip can\'t be opened as an app trip', new URLSearchParams(appPart((await on.call('GET', '/api/auth/linkedin/open?trip=made-up')).to)).get('problem') === 'expired' && !!plain.state);
+    const omar = await mk('Omar'), omarSession = jwt.sign({ id: omar }, JWT_SECRET);
+    check('connecting needs a signed-in member', (await phone('/api/auth/linkedin/start', { mode: 'connect', challenge })).status === 401);
+    // Omar starts, then sends the link to Vera, who approves it with her own LinkedIn.
+    const lure = await phone('/api/auth/linkedin/start', { mode: 'connect', challenge }, omarSession), caught = await inBrowser(lure.body.url, person('Vera'));
+    check('a trip link sent to somebody else connects nothing by itself', !!caught.params.get('code') && !(await linkOf(omar)));
+    check('and Vera\'s phone can\'t finish it', (await phone('/api/auth/linkedin/finish', { code: caught.params.get('code'), secret: 'vera' }, session)).body?.problem === 'expired' && !(await linkOf(omar)));
+    const st3 = await phone('/api/auth/linkedin/start', { mode: 'connect', challenge }, omarSession), own = await inBrowser(st3.body.url, person('Omar'));
+    check('only the member who started can finish', (await phone('/api/auth/linkedin/finish', { code: own.params.get('code'), secret }, session)).body?.problem === 'session' && !(await linkOf(omar)));
+    a = await appTrip({ mode: 'connect' }, person('Omar'), { session: omarSession });
+    check('connecting from the app works', a.end?.body?.connected === true && (await linkOf(omar))?.provider_user_id === 'li-Omar', a.end);
+    check('a LinkedIn that belongs to somebody else is refused', (await appTrip({ mode: 'connect' }, person('Nadia'), { session: jwt.sign({ id: await mk('Petra') }, JWT_SECRET) })).end?.body?.problem === 'in_use');
+    check('switched off says so', (await off.call('POST', '/api/auth/linkedin/start', {}, { mode: 'login', challenge }, { 'X-BYN-App': '1' })).status === 503);
+
+  }
     console.log('\n--- an existing member, matched by email ---');
     const arjun = await mk('Arjun');
     r = await on.trip(jar = {}, { mode: 'login' }, person('Arjun'));

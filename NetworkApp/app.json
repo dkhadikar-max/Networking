@@ -25,7 +25,7 @@
     },
     "android": {
       "package": "com.buildyournetwork.app",
-      "versionCode": 5,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#157A6E"
@@ -40,7 +40,8 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "softwareKeyboardLayoutMode": "resize"
     },
@@ -66,7 +67,9 @@
           "microphonePermission": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      "./plugins/crop-screen",
+      "expo-web-browser"
     ],
     "updates": {
       "url": "https://u.expo.dev/f01fcb05-0fe1-4d67-84f3-6e82bfd47200",

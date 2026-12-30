@@ -12,23 +12,24 @@ import { isBlocked } from '../../utils/blocked';
 import { onDecision } from '../../utils/decisions';
 import PersonCard from './PersonCard';
 import MatchScreen from './MatchScreen';
+import { WelcomeSheet } from '../me/smallSheets';
 import { filterCount, FilterSheet, FinishSheet, NO_FILTERS } from './sheets';
 
 const PAGE = 10;
 
-function address(f, goal) {
+function query(f, goal) {
   const q = [`limit=${PAGE}`];
   if (goal) q.push(`intent=${encodeURIComponent(goal)}`);
   if (f.sort === 'recent') q.push('sort=recent');
   if (f.where === 'remote') q.push('remote=true');
   if (f.where === 'worldwide') q.push('worldwide=true');
   if (f.where === 'nearby' && f.radius) q.push(`radius=${f.radius}`);
-  return `/api/discover?${q.join('&')}`;
+  return q.join('&');
 }
 
 // Always from the start: the server leaves out everyone already decided on.
 async function fetchPeople(f) {
-  const answers = await Promise.all((f.goals.length ? f.goals : [null]).map(g => api.get(address(f, g)).then(r => r.data)));
+  const answers = await Promise.all((f.goals.length ? f.goals : [null]).map(g => api.get(`/api/discover?${query(f, g)}`).then(r => r.data)));
   const seen = new Set(), all = answers.flatMap(a => a.profiles ?? []).filter(p => !seen.has(p.id) && seen.add(p.id));
   const unseen = all.filter(p => !p.skipped_before), people = unseen.length ? unseen : all; // one goal can run out of new people first
   if (answers.length > 1) people.sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
@@ -39,7 +40,8 @@ export default function DiscoverScreen({ navigation }) {
   const { user, askToNotify } = useAuth();
   const [people, setPeople] = useState([]), [state, setState] = useState('loading'); // loading | ready | error | limit
   const [problem, setProblem] = useState(''), [filters, setFilters] = useState(NO_FILTERS), [showFilters, setShowFilters] = useState(false);
-  const [finishFor, setFinishFor] = useState(null), [match, setMatch] = useState(null);
+  const [finishFor, setFinishFor] = useState(null), [match, setMatch] = useState(null), [today, setToday] = useState(null);
+  useEffect(() => { api.get('/api/discover/daily-signal').then(r => { if (r.data.count > 0) setToday(r.data); }, () => {}); }, []);
   const card = useRef(null), decided = useRef(new Set()), saving = useRef(new Set()), last = useRef(false), again = useRef(false), told = useRef({}), busy = useRef(false), applied = useRef(filters);
 
   const load = useCallback(async fresh => {
@@ -81,14 +83,15 @@ export default function DiscoverScreen({ navigation }) {
   }, [load]);
 
   const skip = useCallback(person => { whileSaving(api.post('/api/skip', { targetId: person.id })).catch(() => {}); drop(person); }, [drop]);
+  const offerNotify = useCallback(() => { if (!told.current.notify) { told.current.notify = true; askToNotify(); } }, [askToNotify]);
   const connect = useCallback(async person => {
     const request = whileSaving(api.post('/api/connect', { userId: person.id }));
     drop(person);
     try {
       const { data } = await request;
-      if (data.match) setMatch({ ...person, connectionId: data.connectionId });
-      else if (!told.current.sent) { told.current.sent = true; say('Sent. You’ll hear if they connect back.'); }
-      if (!told.current.notify) { told.current.notify = true; askToNotify(); } // now there's something to hear about
+      if (data.match) { setMatch({ ...person, connectionId: data.connectionId }); return; } // Android's question would cover it
+      if (!told.current.sent) { told.current.sent = true; say('Sent. You’ll hear if they connect back.'); }
+      offerNotify(); // now there's something to hear about
     } catch (e) {
       const code = e.response?.data?.code;
       decided.current.delete(person.id);
@@ -96,7 +99,7 @@ export default function DiscoverScreen({ navigation }) {
       setPeople(old => [person, ...old.filter(p => p.id !== person.id)]);
       if (code === 'PROFILE_INCOMPLETE' || code === 'TRUST_TOO_LOW') setFinishFor(person); else say(messageOf(e));
     }
-  }, [drop, askToNotify]);
+  }, [drop, offerNotify]);
   useEffect(() => onDecision((person, yes) => (yes ? connect(person) : skip(person))), [connect, skip]);
 
   const current = people[0], count = filterCount(filters);
@@ -107,6 +110,7 @@ export default function DiscoverScreen({ navigation }) {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={s.top}>
         <T kind="title" style={{ fontSize: 26, lineHeight: 32 }}>Discover</T>
+        {today && <T kind="small" numberOfLines={1} style={{ flex: 1, textAlign: 'right', marginHorizontal: 8 }}>{`${today.count} active${today.city ? ` near ${today.city.split(',')[0]}` : ''} today`}</T>}
         <IconButton label={count ? `Filters, ${count} on` : 'Filters'} onPress={() => setShowFilters(true)}><IconFilters size={24} />{count > 0 && <View style={s.count}><T kind="small" color="#fff" style={s.countText}>{count}</T></View>}</IconButton>
       </View>
       {state === 'loading' && !current ? <Loading />
@@ -129,7 +133,8 @@ export default function DiscoverScreen({ navigation }) {
         )}
       <FilterSheet open={showFilters} value={filters} premium={user?.premium} onClose={() => setShowFilters(false)} onApply={apply} />
       <FinishSheet person={finishFor} onClose={() => setFinishFor(null)} onReady={person => { setFinishFor(null); connect(person); }} />
-      <MatchScreen match={match} me={user} onClose={() => setMatch(null)} onChat={() => { const m = match; setMatch(null); navigation.navigate('Chat', { id: m.connectionId, person: m }); }} />
+      <MatchScreen match={match} me={user} onClose={() => { setMatch(null); offerNotify(); }} onChat={draft => { const m = match; setMatch(null); navigation.navigate('Chat', { id: m.connectionId, person: m, draft }); }} />
+      <WelcomeSheet />
     </SafeAreaView>
   );
 }

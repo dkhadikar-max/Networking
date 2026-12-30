@@ -49,3 +49,27 @@ export function when(iso, now = new Date()) {
   return days < 7 ? d.toLocaleDateString([], { weekday: 'short' }) : `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
 export function clock(iso) { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+
+export const CIRCLE_TOPICS = ['Building', 'Learning', 'Solving', 'Seeking', 'Progress', 'Launching', 'Hiring', 'Fundraising', 'Collab', 'Open Source'];
+export const SOURCES = ['LinkedIn', 'Instagram', 'Twitter/X', 'WhatsApp', 'Friend/Referral', 'Google Search', 'Community/Event', 'YouTube', 'Other'];
+export const HELP_MODES = [['decide', 'I decide on it'], ['introduce', 'I can introduce people'], ['advise', 'I can advise']];
+export const words = text => (text || '').trim().split(/\s+/).filter(Boolean).length;
+
+export function ago(iso, now = Date.now()) {
+  const m = Math.floor((now - new Date(iso).getTime()) / 6e4);
+  if (Number.isNaN(m)) return '';
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h`;
+  return m < 10080 ? `${Math.floor(m / 1440)}d` : `${new Date(iso).getDate()} ${MONTHS[new Date(iso).getMonth()].slice(0, 3)}`;
+}
+export const timeLeft = h => (h == null ? '' : h < 1 ? 'Ends within the hour' : h < 48 ? `${Math.round(h)} hours left to say hello` : `${Math.round(h / 24)} days left to say hello`);
+
+// What a member hasn't told us yet (frontend/lib/profileTodo.ts).
+export function missingAnswers(u = {}) {
+  const blank = v => !v?.trim();
+  return [blank(u.profession) && blank(u.headline) && 'work', blank(u.currently_exploring) && 'seeking', blank(u.working_on) && 'working', u.why_now_enabled && !u.can_help && 'help',
+    (u.interests?.length ?? 0) < 3 && 'interests', blank(u.location) && 'city', (u.bio?.trim().length ?? 0) < 10 && 'bio'].filter(Boolean);
+}
+export const connectStep = u => u?.trust_steps?.find(s => s.key === 'connected' && !s.done) ?? null;
+export const thingsLeft = u => (u ? missingAnswers(u).length + (connectStep(u) ? 1 : 0) : 0);
