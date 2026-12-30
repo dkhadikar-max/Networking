@@ -4150,6 +4150,11 @@ function authCacheInvalidate(userId) {
   authCache.delete(userId);
 }
 
+// How long a sign-in lasts: 24 hours, or 30 days in the phone app, which renews it on GET /api/me and keeps it in the
+// phone's secure storage. An admin's never lasts longer than 24 hours.
+const isPhoneApp = req => req.get('x-byn-app') === '1';
+const sessionLife = (req, user) => (isPhoneApp(req) && user.role !== 'admin' && !ADMIN_EMAILS.includes(String(user.email).toLowerCase()) ? '30d' : '24h');
+
 // ── FIXED: AUTH MIDDLEWARE ──
 // Verifies token, checks user exists in DB, checks banned status,
 // and attaches full user data to avoid duplicate DB queries in guards.
@@ -5979,7 +5984,7 @@ app.post('/api/auth/passwordless/otp/verify', verifyLimiter, async (req, res) =>
     const normalizedEmail = String(email).trim().toLowerCase();
 
     const { data: user } = await supabase.from('users')
-      .select('id, email, name, otp_code, otp_expires_at, onboarding_stage, magic_link_used_at, magic_link_token_hash, email_verified, referred_by')
+      .select('id, email, name, role, otp_code, otp_expires_at, onboarding_stage, magic_link_used_at, magic_link_token_hash, email_verified, referred_by')
       .eq('email', normalizedEmail).maybeSingle();
     // One answer for "no such account", "wrong code", "expired" and "out of
     // tries" — an unauthenticated endpoint that distinguished them would let
@@ -6003,7 +6008,7 @@ app.post('/api/auth/passwordless/otp/verify', verifyLimiter, async (req, res) =>
       maybeGrantReferralReward(user.referred_by).catch(e => console.error('[ReferralReward] passwordless-otp hook failed:', e.message));
     }
 
-    const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+    const jwtToken = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: sessionLife(req, user) });
     res.cookie('byn_token', jwtToken, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
 
     const { data: fullUser } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle();
@@ -6118,7 +6123,7 @@ app.post('/api/login', authLimiter, async (req, res) => {
     Object.assign(user, updates);
 
     // Step 6: sign JWT and respond
-    const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '24h' });
+    const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: sessionLife(req, user) });
     console.log(`${tag} step6 OK — login successful for ${maskEmail(email)}`);
     res.cookie('byn_token', token, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
     // NOTE: OTP is NOT auto-sent on login. The client calls /api/auth/send-otp
@@ -6349,9 +6354,12 @@ app.get('/api/me', auth, async (req, res) => {
     const freshToken = jwt.sign(
       { id: user.id, email: user.email, name: user.name },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: sessionLife(req, user) }
     );
     res.cookie('byn_token', freshToken, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, path: '/' });
+    // The phone app has no use for the cookie, so it gets the token itself. Only a caller that already sent a token:
+    // a script on the website must not be able to read the one in its httpOnly cookie this way.
+    if (isPhoneApp(req) && /^Bearer\s+\S/i.test(req.headers.authorization || '')) res.setHeader('X-Session-Token', freshToken);
     res.json(u);
   } catch(e) {
     console.error('Get me error:', e);

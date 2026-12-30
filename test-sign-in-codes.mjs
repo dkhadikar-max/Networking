@@ -147,6 +147,26 @@ globalThis.fetch = (u, o) => { if (new URL(String(u && u.url || u)).hostname !==
   r = await reset(await send(ida, '/api/auth/forgot-password'));
   check('a new code resets it', r.status === 200 && (await row(ida.id)).password !== 'old-hash' && (await row(ida.id)).otp_code === null, r);
 
+  console.log('\n--- how long a sign-in lasts (the phone app, 2026-12-30) ---');
+  const call = async (p, { body, headers = {} }) => { const res = await fetch(`http://127.0.0.1:${port}${p}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.7.0.${++ip % 250 + 1}`, ...headers } }); return { status: res.status, body: await res.json().catch(() => null), renewed: res.headers.get('x-session-token') }; };
+  const days = t => { const c = jwt.verify(t, JWT_SECRET); return (c.exp - c.iat) / 86400; }, app = { 'X-BYN-App': '1' };
+  const signIn = async (u, headers) => (await call(VERIFY, { body: { email: u.email, code: await send(u) }, headers })).body?.token;
+  const jo = await mk('jo'), boss = await mk('boss'), kim = await mk('kim'); await pool.query("UPDATE users SET role='admin' WHERE id=$1", [kim.id]);
+  const web = await signIn(jo, {}), phone = await signIn(jo, app);
+  check('website 24 hours, app 30 days', days(web) === 1 && days(phone) === 30, [days(web), days(phone)]);
+  check('an admin gets 24 hours in the app too, by role or by address', days(await signIn(kim, app)) === 1 && days(await signIn(boss, app)) === 1);
+  r = await call('/api/me', { headers: { ...app, Authorization: `Bearer ${phone}` } });
+  check('opening the app renews it', r.status === 200 && !!r.renewed && days(r.renewed) === 30 && !JSON.stringify(r.body).includes(r.renewed), r);
+  r = await call('/api/me', { headers: { ...app, Cookie: `byn_token=${web}` } });
+  check('a script on the website can\'t read its cookie\'s session by posing as the app', r.status === 200 && r.renewed === null, r);
+  r = await call('/api/me', { headers: { ...app, Cookie: `byn_token=${web}`, Authorization: 'Bearer ' } });
+  check('...nor with an empty token', r.renewed === null, r);
+  check('the website is told nothing new', (await call('/api/me', { headers: { Authorization: `Bearer ${web}` } })).renewed === null);
+  const lia = await mk('lia'), old = await signIn(lia, app); await pool.query('UPDATE users SET deleted_at=now() WHERE id=$1', [lia.id]);
+  check('a deleted account\'s app sign-in stops working', (await call('/api/me', { headers: { ...app, Authorization: `Bearer ${old}` } })).status === 401);
+  const max = await mk('max'), long = await signIn(max, app); await pool.query('UPDATE users SET password_changed_at=now() + interval \'2 seconds\' WHERE id=$1', [max.id]);
+  check('changing the password ends it', (await call('/api/me', { headers: { ...app, Authorization: `Bearer ${long}` } })).status === 401);
+
   T.server.close();
 }
 
