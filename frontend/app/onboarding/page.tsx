@@ -17,12 +17,12 @@ import ProfileCompletion, { type HelpAnswer, type ProfileSubmit } from '@/compon
 import SuggestedConnections from '@/components/onboarding/SuggestedConnections';
 
 // Value-first onboarding (2026-11-30 redesign):
-//   1. Goal  ->  (Confirm who you are, while the server's joining rule is on)  ->  2. Profile card (photo required, the rest optional)  ->  You're in: first matches
+//   1. Goal  ->  (Confirm who you are, while the server's joining rule is on)  ->  2. Profile card (photo, role, current work and bio required)  ->  You're in: first matches
 // "How did you hear about us?" is now an optional one-tap question on the last
 // screen instead of the first. The server stages are unchanged
 // (acquisition -> intent -> profile -> complete); intent is accepted while
 // the stage is still 'acquisition'. Connecting asks for the remaining profile
-// details inline in Discover, so finishing here only needs a photo.
+// details inline in Discover, so finishing here needs a photo, role, current work and a bio.
 
 type ServerStage = 'acquisition' | 'intent' | 'profile' | 'complete';
 type Step = 'intent' | 'proof' | 'profile' | 'done';
@@ -195,6 +195,7 @@ export default function OnboardingPage() {
                     initialRole={user.profession}
                     initialCompany={user.company_name}
                     initialWorkingOn={user.working_on}
+                    initialBio={user.bio}
                     initialHelp={user.can_help}
                   />
                 )}

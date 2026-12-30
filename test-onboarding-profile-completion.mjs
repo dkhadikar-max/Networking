@@ -375,7 +375,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     console.log('\n=== 4. Enough data to reach >=70 (bio + location + 3 interests) but NO PHOTO — MUST NOT complete (audit A13: a photo is part of "complete") ===');
     const profileBody = {
       bio: 'Building a fintech startup, exploring new markets across India.',
-      location: 'Mumbai',
+      location: 'Mumbai', profession: 'Founder', working_on: 'A fintech app',
       interests: ['AI/ML', 'Startups', 'SaaS'],
     };
     const noPhotoRes = await post('/api/onboarding/profile', profileBody, sessionToken);

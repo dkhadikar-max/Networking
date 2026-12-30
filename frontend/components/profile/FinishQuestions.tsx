@@ -75,7 +75,7 @@ export default function FinishQuestions({ user, onClose }: { user: User; onClose
 
         {ask.includes('work') && (
           <div className="ob-section" style={{ marginBottom: 18 }} role="group" aria-labelledby="fq-work">
-            <div className="ob-label" id="fq-work">What do you do?</div>
+            <div className="ob-label" id="fq-work">{askCompany ? 'Your role and company' : 'Your role'}</div>
             <p className="ob-help">Shown under your name.</p>
             <div className={askCompany ? 'ob-pair' : undefined}>
               <input className="ob-input" aria-label="Your role" maxLength={100} value={text.role} placeholder="Role, e.g. Founder"

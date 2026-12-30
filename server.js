@@ -10853,7 +10853,16 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     // enforced by profileGuard on Connect / Swipe / Circles, where the web
     // app asks for the missing pieces inline. A photo stays required here
     // because Discover can neither show nor serve anyone without one.
-    const qualifies = (merged.photos || []).length >= 1;
+    // 2026-12-30 (user's decision): role, what they're working on and a bio are
+    // required too, so nobody joins as a face with nothing to go on. What they
+    // did send is still saved, and members who had already joined aren't affected.
+    const missing = [
+      !(merged.photos || []).length && { field: 'photo', error: 'Add a profile photo to continue' },
+      !hasDisplayableChar(merged.profession) && { field: 'profession', error: 'Add your role to continue' },
+      !hasDisplayableChar(merged.working_on) && { field: 'working_on', error: 'Say what you are working on to continue' },
+      !(hasDisplayableChar(merged.bio) && merged.bio.trim().length >= 10) && { field: 'bio', error: 'Write a short bio, at least 10 characters, to continue' },
+    ].filter(Boolean);
+    const qualifies = missing.length === 0;
     if (qualifies) {
       userUpdates.onboarding_stage = 'complete';
       userUpdates.onboarding_completed_at = new Date().toISOString();
@@ -10921,14 +10930,14 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     console.log(`[Onboarding] userId=${user.id} stage=${qualifies ? 'complete' : 'profile(retry)'} elapsed=${elapsedPro}s score=${userUpdates.profile_score} gate=${qualifies ? 'pass' : 'fail'}`);
 
     if (!qualifies) {
-      // Same code/shape as before, so existing clients keep working; the only
-      // thing missing now is the photo.
+      // Same code/shape as before, so existing clients keep working.
       return res.status(403).json({
-        error: 'Add a profile photo to continue',
+        error: missing[0].error,
+        missing: missing.map(m => m.field),
         code: 'PROFILE_INCOMPLETE',
         profile_score: userUpdates.profile_score,
         required_score: PROFILE_COMPLETION_THRESHOLD,
-        photo_required: true,
+        photo_required: !(merged.photos || []).length,
         checklist: profileScoreChecklist(merged),
       });
     }

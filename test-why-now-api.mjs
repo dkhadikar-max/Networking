@@ -418,7 +418,7 @@ async function main() {
     await q(`UPDATE users SET onboarding_stage='profile', company_name=NULL, company_public=false, profession=NULL WHERE id=$1`, [worker]);
     r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'x'.repeat(81) });
     check('joining with a company over 80 characters -> 400', r.status === 400 && (await stored()).profession === null, r);
-    r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'Join Ltd' });
+    r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'Join Ltd', working_on: 'A stock app' });
     check('role and company given while joining are shown', r.status === 200 && (await seen()).company_name === 'Join Ltd' && (await seen()).profession === 'Designer', r);
     await q('UPDATE users SET deleted_at=now() WHERE id=$1', [worker]);
 
@@ -431,7 +431,7 @@ async function main() {
     check('joining: the rest is saved', r.status === 200 && (await earlyRow()).bio === 'Saved without the birthday', r);
     r = await off.call('PUT', '/api/me', early, { profession: 'Founder', company_name: 'Early Ltd', company_public: true });
     check('Edit Profile saves', r.status === 200 && (await earlyRow()).company_name === 'Early Ltd', r);
-    r = await off.call('POST', '/api/onboarding/profile', early, { profession: 'Designer', company_name: 'Join Early Ltd' });
+    r = await off.call('POST', '/api/onboarding/profile', early, { profession: 'Designer', company_name: 'Join Early Ltd', working_on: 'A stock app' });
     check('joining finishes', r.status === 200 && (await earlyRow()).onboarding_stage === 'complete', r);
     r = await off.call('GET', `/api/profiles/${early}`, await mk('Looker', {}, before));
     check('the company is not shown when the choice could not be kept', r.status === 200 && !JSON.stringify(r.body).includes('Early Ltd'), r.body);

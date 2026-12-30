@@ -419,7 +419,7 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     await q(`UPDATE users SET photos = $1::jsonb WHERE id = $2`, [JSON.stringify(['http://127.0.0.1/registration-flow-test-photo.jpg']), created.id]);
     const profileRes = await post('/api/onboarding/profile', {
       bio: 'Building a fintech startup in Mumbai, always exploring new ideas.',
-      location: 'Mumbai',
+      location: 'Mumbai', profession: 'Founder', working_on: 'A fintech app',
       interests: ['AI/ML', 'Startups', 'SaaS'],
     }, sessionToken);
     check('profile step succeeds once the submission reaches the completion threshold',

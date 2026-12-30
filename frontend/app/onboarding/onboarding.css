@@ -62,9 +62,14 @@ textarea.ob-input { resize: none; line-height: 1.5; }
 .ob-birthday { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
 .ob-birthday select { padding: 12px 8px; min-width: 0; }
 
+/* What's missing, under its box */
+.ob-field-error { font-size: 13px; color: #B45309; margin: 6px 2px 0; }
+.ob-input[aria-invalid="true"] { border-color: #B45309; }
+
 /* Role and company side by side */
 .ob-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ob-pair .ob-input { min-width: 0; }
+.ob-pair > div { min-width: 0; }
+.ob-pair .ob-input { min-width: 0; width: 100%; }
 
 /* Chips */
 .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -92,7 +97,7 @@ textarea.ob-input { resize: none; line-height: 1.5; }
 .ob-link { background: none; border: 0; padding: 8px; color: #64748B; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .ob-link:hover { color: #0F172A; }
 
-.ob-btn:focus-visible, .ob-chip:focus-visible, .ob-intent:focus-visible, .ob-back:focus-visible, .ob-link:focus-visible, .ob-photo-ring:focus-visible, .ob-disclosure:focus-visible {
+.ob-btn:focus-visible, .ob-chip:focus-visible, .ob-intent:focus-visible, .ob-back:focus-visible, .ob-link:focus-visible, .ob-photo-ring:focus-visible {
   outline: 3px solid rgba(21,122,110,.45); outline-offset: 2px;
 }
 
@@ -113,10 +118,6 @@ textarea.ob-input { resize: none; line-height: 1.5; }
 .ob-meter-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #0F172A; opacity: .25; }
 .ob-meter-note { font-size: 12.5px; color: #64748B; margin: 8px 0 0; line-height: 1.45; }
 
-/* Optional disclosure */
-.ob-disclosure { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 14px; border: 1.5px solid #E2E8F0; background: #fff; font-family: inherit; font-size: 14px; font-weight: 700; color: #0F172A; cursor: pointer; }
-.ob-disclosure:hover { border-color: #CBD5E1; }
-.ob-disclosure small { font-weight: 600; color: #94A3B8; }
 
 /* Match preview cards */
 .ob-match { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; background: #fff; border: 1.5px solid #E2E8F0; box-shadow: 0 2px 10px rgba(15,23,42,.04); }
