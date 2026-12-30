@@ -12453,7 +12453,9 @@ app.post('/api/circles/posts/:id/like', circleGroupActionLimiter, auth, async (r
             read: false,
             created_at: new Date().toISOString(),
           });
-          const pushTitle = `❤️ ${actorName} liked your post`;
+          // Same rule as GET /api/notifications. A failed lookup hides the name.
+          const { data: author } = await supabase.from('users').select('premium, premium_expires_at').eq('id', post.user_id).maybeSingle();
+          const pushTitle = `❤️ ${isPremiumActive(author) ? actorName : 'Someone'} liked your post`;
           const pushBody  = post.text.slice(0, 80);
           sendPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
           sendWebPush([post.user_id], pushTitle, pushBody, { screen: 'Circles', postId: req.params.id }).catch(() => {});
@@ -12520,7 +12522,10 @@ app.get('/api/notifications', auth, async (req, res) => {
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) throw error;
-    res.json({ notifications: data || [] });
+    // Who liked a post follows the same rule as who chose Connect on you: Premium members see the name, others
+    // see that somebody did. Interest and invitations keep the name: that person wrote to them on purpose.
+    const hide = !req.userData?.premium;
+    res.json({ notifications: (data || []).map(n => (hide && n.type === 'circle_like' ? { ...n, actor_id: null, actor_name: null, actor_photo: null } : n)) });
   } catch (e) {
     console.error('[notifications GET]', e.message);
     res.status(500).json({ error: 'Failed to fetch notifications' });

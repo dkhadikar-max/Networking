@@ -32,7 +32,7 @@ export default function NotificationsScreen({ navigation }) {
       <Bar title="Notifications" onBack={navigation.goBack} />
       {!list ? (problem ? <Empty title="We couldn’t load these" text={problem} action="Try again" onPress={load} /> : <Loading />)
         : <FlatList data={list} keyExtractor={n => n.id} contentContainerStyle={{ flexGrow: 1 }}
-            ListEmptyComponent={<Empty title="Nothing new" text="When someone likes your post, is interested in it or invites you to a circle, you’ll see it here." action="Go to Circles" onPress={() => navigation.navigate('Tabs', { screen: 'Circles' })} />}
+            ListEmptyComponent={<Empty title="You’re all caught up" text="When someone likes your post, is interested in it or invites you to a circle, you’ll see it here." action="Go to Circles" onPress={() => navigation.navigate('Tabs', { screen: 'Circles' })} />}
             renderItem={({ item: n }) => (
               <Pressable onPress={() => open(n)} accessibilityRole="button" style={({ pressed }) => [s.row, !n.read && { backgroundColor: C.wash }, pressed && { opacity: 0.7 }]}>
                 <Avatar uri={n.actor_photo} name={n.actor_name} size={48} />

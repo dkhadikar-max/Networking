@@ -9,6 +9,7 @@ import { IconFilters } from '../../ui/icons';
 import { C, F } from '../../utils/theme';
 import { canConnect } from '../../utils/words';
 import { isBlocked } from '../../utils/blocked';
+import { countBadges } from '../../utils/badges';
 import { onDecision } from '../../utils/decisions';
 import PersonCard from './PersonCard';
 import MatchScreen from './MatchScreen';
@@ -37,7 +38,7 @@ async function fetchPeople(f) {
 }
 
 export default function DiscoverScreen({ navigation }) {
-  const { user, askToNotify } = useAuth();
+  const { user, askToNotify, refreshUser } = useAuth();
   const [people, setPeople] = useState([]), [state, setState] = useState('loading'); // loading | ready | error | limit
   const [problem, setProblem] = useState(''), [filters, setFilters] = useState(NO_FILTERS), [showFilters, setShowFilters] = useState(false);
   const [finishFor, setFinishFor] = useState(null), [match, setMatch] = useState(null), [today, setToday] = useState(null);
@@ -89,7 +90,7 @@ export default function DiscoverScreen({ navigation }) {
     drop(person);
     try {
       const { data } = await request;
-      if (data.match) { setMatch({ ...person, connectionId: data.connectionId }); return; } // Android's question would cover it
+      if (data.match) { setMatch({ ...person, connectionId: data.connectionId }); countBadges(); return; } // Android's question would cover it
       if (!told.current.sent) { told.current.sent = true; say('Sent. You’ll hear if they connect back.'); }
       offerNotify(); // now there's something to hear about
     } catch (e) {
@@ -97,9 +98,9 @@ export default function DiscoverScreen({ navigation }) {
       decided.current.delete(person.id);
       if (code === 'SWIPE_LIMIT') { setPeople([]); setState('limit'); return; }
       setPeople(old => [person, ...old.filter(p => p.id !== person.id)]);
-      if (code === 'PROFILE_INCOMPLETE' || code === 'TRUST_TOO_LOW') setFinishFor(person); else say(messageOf(e));
+      if (code === 'PROFILE_INCOMPLETE') { await refreshUser().catch(() => {}); setFinishFor(person); } else say(messageOf(e));
     }
-  }, [drop, offerNotify]);
+  }, [drop, offerNotify, refreshUser]);
   useEffect(() => onDecision((person, yes) => (yes ? connect(person) : skip(person))), [connect, skip]);
 
   const current = people[0], count = filterCount(filters);

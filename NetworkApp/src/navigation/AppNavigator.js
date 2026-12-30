@@ -5,7 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator, TransitionPresets } from '@react-navigation/stack';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../context/AuthContext';
-import api from '../utils/api';
+import { countBadges, onBadges } from '../utils/badges';
 import { thingsLeft } from '../utils/words';
 import WelcomeScreen from '../screens/WelcomeScreen';
 import { CodeScreen, ForgotScreen, JoinScreen, SignInScreen } from '../screens/EmailScreens';
@@ -34,14 +34,14 @@ const Dotted = props => <View><IconProfile {...props} /><View style={{ position:
 const tab = Icon => ({ tabBarIcon: ({ focused, color }) => <Icon size={25} color={color} active={focused} /> });
 
 function Tabs() {
-  const { bottom } = useSafeAreaInsets(), { user } = useAuth(), [waiting, setWaiting] = useState(0), unfinished = thingsLeft(user) > 0;
-  useEffect(() => { api.get('/api/liked-me').then(r => setWaiting(r.data.count ?? 0), () => {}); }, []);
+  const { bottom } = useSafeAreaInsets(), { user } = useAuth(), [badges, setBadges] = useState({ chats: 0, likes: 0 }), unfinished = thingsLeft(user) > 0;
+  useEffect(() => { const off = onBadges(setBadges); countBadges(); return off; }, []);
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.primary, tabBarInactiveTintColor: C.dim, tabBarLabelStyle: { fontFamily: F.semi, fontSize: 12, lineHeight: 16 }, tabBarIconStyle: { height: 28 }, tabBarStyle: { borderTopColor: C.border, elevation: 0, height: 70 + bottom, paddingTop: 7, paddingBottom: 9 + bottom }, tabBarHideOnKeyboard: true, tabBarBadgeStyle: { backgroundColor: C.primary, fontFamily: F.bold, fontSize: 11 } }}>
       <Tab.Screen name="Discover" component={DiscoverScreen} options={tab(IconDiscover)} />
       <Tab.Screen name="Circles" component={CirclesScreen} options={tab(IconCircles)} />
-      <Tab.Screen name="Chats" component={ChatsScreen} options={tab(IconChat)} />
-      <Tab.Screen name="Likes" component={LikesScreen} options={{ ...tab(IconHeart), title: 'Connect', tabBarBadge: waiting || undefined }} />
+      <Tab.Screen name="Chats" component={ChatsScreen} options={{ ...tab(IconChat), tabBarBadge: badges.chats || undefined }} />
+      <Tab.Screen name="Likes" component={LikesScreen} options={{ ...tab(IconHeart), title: 'Connect', tabBarBadge: badges.likes || undefined }} />
       <Tab.Screen name="Profile" component={MeScreen} options={{ ...tab(unfinished ? Dotted : IconProfile), tabBarAccessibilityLabel: unfinished ? 'Profile, not finished' : 'Profile' }} />
     </Tab.Navigator>
   );

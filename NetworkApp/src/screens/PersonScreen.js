@@ -33,7 +33,7 @@ export default function PersonScreen({ route, navigation }) {
     catch (e) { say(messageOf(e)); }
   }
   const choose = yes => { navigation.goBack(); decide(person, yes); };
-  if (!person) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><IconButton label="Back" onPress={navigation.goBack}><IconBack /></IconButton>{problem ? <Empty title="Nothing to show" text={problem} action="Go back" onPress={navigation.goBack} /> : <Loading />}</SafeAreaView>;
+  if (!person) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><IconButton label="Back" onPress={navigation.goBack}><IconBack /></IconButton>{problem ? <Empty title="We couldn’t open this profile" text={problem} action="Go back" onPress={navigation.goBack} /> : <Loading />}</SafeAreaView>;
 
   const seeking = person.currently_exploring?.trim() || intentWords(person.intent), accounts = person.connected_accounts ?? [];
   const shown = [accounts.includes('linkedin') && 'LinkedIn connected', accounts.includes('github') && 'GitHub connected', accounts.includes('work_email') && `Work email confirmed${person.work_email_domain ? `: ${person.work_email_domain}` : ''}`].filter(Boolean);
