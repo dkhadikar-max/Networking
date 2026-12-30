@@ -15,18 +15,10 @@ export default function DeleteAccountPage() {
       <h1 className="text-3xl font-bold text-[var(--text)] mb-2">Delete your account</h1>
       <p className="text-[var(--muted)] text-sm mb-8">For the Build Your Network app and website. It is one account, so deleting it in either place deletes it everywhere.</p>
 
-      <Section title="On the website">
+      <Section title="In the app or on the website">
         <ol className="list-decimal pl-5 space-y-2">
           <li><a href="/login" className="text-[var(--primary)]">Log in</a> and open <em>Profile</em>.</li>
           <li>Under <em>Account</em>, choose <em>Delete account</em>.</li>
-          <li>Type DELETE to confirm.</li>
-        </ol>
-      </Section>
-
-      <Section title="In the app">
-        <ol className="list-decimal pl-5 space-y-2">
-          <li>Open <em>Profile</em>, then <em>Settings</em>.</li>
-          <li>Choose <em>Delete Account</em>.</li>
           <li>Type DELETE to confirm.</li>
         </ol>
       </Section>
