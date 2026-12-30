@@ -267,31 +267,32 @@ export default function DiscoverFeed() {
   return (
     <div className="discover-wrap" style={{ flex: 1, minHeight: 0 }}>
 
-      {/* Left column: header + card stack */}
-      <div className="discover-left" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-
-        {/* Header — canonical inline BYN logo + .disc-header workspace dimensions.
-            Restored verbatim from 47fa91b^ (identical to circles/page.tsx and
-            DesktopNav.tsx use of `byn-logo-box-sm`). Do not replace with a
-            PNG or a different SVG — this IS the canonical BYN logo asset. */}
-        <div className="disc-header">
-          <div className="disc-logo" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img src="/assets/logo.png" alt="Build Your Network" width={32} height={32} style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0 }} />
-            <span>Build Your Network</span>
-          </div>
-
-          <button className="filter-btn" onClick={() => setShowFilters(true)}>
-            <span className="inline-flex items-center gap-1">
-              <IconFilters size={14} />
-              <span>Filters</span>
-            </span>
-            {filterCount > 0 && (
-              <span style={{ background: 'var(--primary)', color: 'white', borderRadius: 8, padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>
-                {filterCount}<span className="sr-only"> on</span>
-              </span>
-            )}
-          </button>
+      {/* Header — canonical inline BYN logo + .disc-header workspace dimensions.
+          Restored verbatim from 47fa91b^ (identical to circles/page.tsx and
+          DesktopNav.tsx use of `byn-logo-box-sm`). Do not replace with a
+          PNG or a different SVG — this IS the canonical BYN logo asset. */}
+      <div className="disc-header">
+        <div className="disc-logo" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <img src="/assets/logo.png" alt="Build Your Network" width={32} height={32} style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0 }} />
+          <span>Build Your Network</span>
         </div>
+
+        <button className="filter-btn" onClick={() => setShowFilters(true)}>
+          <span className="inline-flex items-center gap-1">
+            <IconFilters size={14} />
+            <span>Filters</span>
+          </span>
+          {filterCount > 0 && (
+            <span style={{ background: 'var(--primary)', color: 'white', borderRadius: 8, padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>
+              {filterCount}<span className="sr-only"> on</span>
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Under the header: the card, and on desktop the details beside it */}
+      <div className="discover-body">
+      <div className="discover-left" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
 
         <DiscoverReminder afterConnect={askedSomeone} />
 
@@ -420,6 +421,7 @@ export default function DiscoverFeed() {
           itself. Only the mobile card's identity tap (no persistent
           sidebar) opens the Peek modal. */}
       {current && <ContextPanel profile={current} onInspect={() => router.push(`/profile/${getUid(current)}`)} />}
+      </div>
 
       <ProfileInspectOverlay
         profile={peeking}

@@ -99,7 +99,7 @@ export default function DiscoverFilters({ open, current, onApply, onClose, isPre
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={t({ type: 'spring', damping: 32, stiffness: 300 })}
-        style={{ width: '100%', maxWidth: 480, background: 'var(--bg)', borderRadius: '24px 24px 0 0', padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}
+        style={{ width: '100%', maxWidth: 480, maxHeight: '92dvh', overflowY: 'auto', background: 'var(--bg)', borderRadius: '24px 24px 0 0', padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}
         onClick={e => e.stopPropagation()}
       >
         {/* Handle */}

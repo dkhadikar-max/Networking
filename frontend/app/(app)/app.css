@@ -184,6 +184,7 @@
 
 /* ── DISCOVER LAYOUT ──────────────────────────────────────── */
 .discover-wrap { display: flex; flex-direction: column; min-height: 0; }
+.discover-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .discover-context-panel { display: none; } /* shown only ≥1024px, see below */
 
 /* ── CARD STACK ───────────────────────────────────────────── */
@@ -1102,14 +1103,14 @@ textarea.pe-input { resize: none; }
   /* Discover context panel — same data already in the card, given room to
      breathe instead of competing for scroll height. Card stays dominant:
      the panel only takes the width left over after the card's own column. */
-  .discover-wrap { flex-direction: row; min-height: 0; }
+  .discover-body { flex-direction: row; }
   .discover-context-panel {
     display: flex;
     flex-direction: column;
     gap: 20px;
     flex: 0 1 380px; /* preferred 380px, can shrink — never grows to compete with the card column */
     min-width: 260px;
-    padding: 24px 24px 24px 8px;
+    padding: 8px 24px 24px 8px; /* starts level with the card, below the header */
     overflow-y: auto;
   }
   /* "Why this person" — the panel's one centerpiece, answering "why should
