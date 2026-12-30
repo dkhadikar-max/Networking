@@ -160,6 +160,16 @@ describe('Discover', () => {
     await open({ ...ME, location: '', interests: [] }); await tap('Connect'); await settle();
     screen.getByText('Before you connect with Ben'); expect(sent('POST /api/connect')).toHaveLength(0);
   });
+  test('the details before connecting: what is missing is said, a photo is added right there, then the Connect goes out', async () => {
+    const full = { ...ME, location: 'Pune', is_profile_complete: true, photos: ['https://img.test/new.jpg'] };
+    require('expo-image-picker').launchImageLibraryAsync.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///me.jpg', mimeType: 'image/jpeg' }] });
+    await open({ ...ME, location: '', photos: [], bio: '' }, { 'POST /api/me/photos': ok({ url: full.photos[0], photos: full.photos }), 'PUT /api/me': ok(full) });
+    await tap('Connect'); await settle(); await tap('Save and connect');
+    screen.getByText('Please add a photo, your city and a short bio.'); expect(sent('PUT /api/me')).toHaveLength(0);
+    await act(async () => { fireEvent.press(screen.getByLabelText('Add a photo')); }); await settle(); screen.getByLabelText('Change your photo');
+    type('Your city', 'Pune'); type('Short bio', 'Runs a small clinic'); await tap('Save and connect'); await settle();
+    expect(sent('PUT /api/me')[0].body).toEqual({ location: 'Pune', bio: 'Runs a small clinic' }); expect(sent('POST /api/connect')[0].body).toEqual({ userId: 'ben' });
+  });
   test('a failed Connect puts the person back and says why', async () => {
     await open(ME, { 'POST /api/connect': no(500, { error: 'Internal server error' }) });
     await act(async () => { fireEvent.press(screen.getByLabelText('Connect')); }); await waitFor(() => screen.getByText('Something went wrong. Please try again.')); screen.getByText('Ben Ode'); expect(screen.queryByText(/Internal server/)).toBeNull();
@@ -231,6 +241,10 @@ describe('circles, likes, notifications and the profile', () => {
     await open(ME, { ...CIRCLES, 'GET /api/circle-groups': ok({ groups: [g], invites: [] }), 'GET /api/circle-groups/g1': ok(g), 'POST /api/circle-groups/g1/join': ok({ ok: true }), 'GET /api/circles/feed': feed([post('p1')]), 'POST /api/circles/posts/p1/report': ok({ ok: true }) });
     await tab('Circles'); await go('Options for Ben Ode’s post'); await go('Report'); await go('Spam or selling'); expect(screen.queryByText('Looking for a designer')).toBeNull();
     await go('Find circles'); await go('Join'); expect(sent('POST /api/circle-groups/g1/join')).toHaveLength(1); screen.getByText('4 members');
+  });
+  test('a new connection waits in Chats, counted on the tab, until somebody says hello', async () => {
+    await open(ME, { 'GET /api/connections': ok([{ user: CARA, connection: { id: 'c2', created_at: new Date().toISOString() }, lastMessage: null, hoursLeft: 100, unread_count: 0 }]) });
+    await tab('Chats'); screen.getByText('New connections'); screen.getByText('Say hello'); screen.getByLabelText('Say hello to Cara Lim. 4 days left to say hello'); screen.getAllByText('1');
   });
   test('Connect: who liked you, and connecting back opens a match', async () => {
     await open(ME, { 'GET /api/liked-me': ok({ profiles: [CARA], count: 1 }), 'POST /api/connect': ok({ match: true, connectionId: 'c7' }) });

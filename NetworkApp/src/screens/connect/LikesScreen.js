@@ -8,12 +8,13 @@ import { Avatar, Button, Empty, Loading, T } from '../../ui';
 import { IconSpark } from '../../ui/icons';
 import { C, F } from '../../utils/theme';
 import { workLine } from '../../utils/words';
+import { setBadge } from '../../utils/badges';
 import { isBlocked } from '../../utils/blocked';
 
 // Everyone who chose Connect on this member and is still waiting for an answer.
 export default function LikesScreen({ navigation }) {
   const [data, setData] = useState(null), [problem, setProblem] = useState(''), [pulling, setPulling] = useState(false);
-  const show = useCallback(next => { setData(next); navigation.setOptions({ tabBarBadge: next.count > 0 ? next.count : undefined }); }, [navigation]);
+  const show = useCallback(next => { setData(next); setBadge({ likes: next.count }); }, []);
   const load = useCallback(async () => {
     try { const r = await api.get('/api/liked-me'), profiles = (r.data.profiles ?? []).filter(p => !isBlocked(p.id)); show({ ...r.data, profiles, count: r.data.premium_required ? r.data.count ?? 0 : profiles.length }); setProblem(''); }
     catch (e) { setProblem(messageOf(e)); }
@@ -25,7 +26,7 @@ export default function LikesScreen({ navigation }) {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <T kind="title" style={{ fontSize: 26, lineHeight: 32, paddingHorizontal: 20, paddingVertical: 11 }}>Want to connect</T>
+      <T kind="title" style={{ fontSize: 26, lineHeight: 32, paddingHorizontal: 20, paddingVertical: 11 }}>New likes</T>
       {!data ? (problem ? <Empty title="We couldn’t load this" text={problem} action="Try again" onPress={load} /> : <Loading />)
         : hidden ? (
           <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={<RefreshControl refreshing={pulling} colors={[C.primary]} tintColor={C.primary} onRefresh={pull} />}>
@@ -43,7 +44,7 @@ export default function LikesScreen({ navigation }) {
           </ScrollView>)
         : <FlatList data={data.profiles} keyExtractor={p => p.id} contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
             refreshControl={<RefreshControl refreshing={pulling} colors={[C.primary]} tintColor={C.primary} onRefresh={pull} />}
-            ListEmptyComponent={<Empty title="Nobody is waiting" text="When someone chooses Connect on your profile, they show up here. A clear photo and a few words about your work help." action="Improve your profile" onPress={() => navigation.navigate('EditProfile')} />}
+            ListEmptyComponent={<Empty title="You’re all caught up" text="When someone would like to connect with you, you’ll see them here. A clear photo and a few words about your work help the right people find you." action="Improve your profile" onPress={() => navigation.navigate('EditProfile')} />}
             renderItem={({ item: p }) => (
               <View style={s.row}>
                 <Pressable onPress={() => navigation.navigate('Person', { id: p.id, person: p })} accessibilityRole="button" accessibilityLabel={`${p.name}, see profile`} style={s.person}>

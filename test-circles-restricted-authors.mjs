@@ -275,6 +275,15 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     r = await call('POST', `/api/circles/posts/${pOk}/collaborate`, viewer);
     check('collaborate -> 200 ok', r.status === 200 && r.body?.ok === true, JSON.stringify(r));
     check('...and the author got exactly one circle_collaborate notification', (await notifCount(ok, 'circle_collaborate')) === 1, `notifs=${await notifCount(ok, 'circle_collaborate')}`);
+    r = await call('GET', '/api/notifications', ok);
+    const liked = r.body?.notifications?.find(n => n.type === 'circle_like'), keen = r.body?.notifications?.find(n => n.type === 'circle_collaborate');
+    check('a free member is told a post was liked, not by whom', !!liked && liked.actor_id === null && liked.actor_name === null && liked.actor_photo === null && !!liked.ref_text, JSON.stringify(liked));
+    check('...but sees who asked to collaborate', keen?.actor_id === viewer && !!keen?.actor_name, JSON.stringify(keen));
+    const premium = await mkUser('Premium Pia'), pPremium = await mkPost(premium, 'Post by a premium member');
+    await q(`UPDATE users SET premium=true WHERE id=$1`, [premium]);
+    await call('POST', `/api/circles/posts/${pPremium}/like`, viewer);
+    r = await call('GET', '/api/notifications', premium);
+    check('a Premium member sees who liked their post', r.body?.notifications?.[0]?.actor_id === viewer && !!r.body?.notifications?.[0]?.actor_name, JSON.stringify(r.body));
     r = await call('POST', `/api/circles/posts/${own}/like`, viewer);
     check('liking your OWN post still works and notifies nobody (unchanged)', r.status === 200 && r.body?.liked === true && (await notifCount(viewer, 'circle_like')) === 0, JSON.stringify(r));
     r = await call('POST', `/api/circles/posts/${uuid()}/like`, viewer);

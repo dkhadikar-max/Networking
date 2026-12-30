@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api, { messageOf } from '../../utils/api';
@@ -7,8 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Avatar, Empty, Field, IconButton, Loading, T } from '../../ui';
 import { IconBolt } from '../../ui/icons';
 import { C, F } from '../../utils/theme';
-import { firstName, timeLeft, when } from '../../utils/words';
-import { isBlocked } from '../../utils/blocked';
+import { timeLeft, when } from '../../utils/words';
+import { chatsToOpen, reachable, setBadge } from '../../utils/badges';
 
 const REFRESH = 15000;
 const timeOf = c => c.lastMessage?.created_at ?? c.connection.created_at ?? '';
@@ -20,7 +20,8 @@ export default function ChatsScreen({ navigation }) {
   const load = useCallback(async () => {
     try {
       const { data } = await api.get('/api/connections');
-      setChats(data.filter(c => c.user && !isBlocked(c.user.id)).sort((a, b) => timeOf(b).localeCompare(timeOf(a))));
+      const list = reachable(data).sort((a, b) => timeOf(b).localeCompare(timeOf(a)));
+      setChats(list); setBadge({ chats: chatsToOpen(list) });
       setProblem('');
     } catch (e) { setProblem(messageOf(e)); }
   }, []);
@@ -39,12 +40,16 @@ export default function ChatsScreen({ navigation }) {
             refreshControl={<RefreshControl refreshing={pulling} onRefresh={async () => { setPulling(true); await load(); setPulling(false); }} colors={[C.primary]} tintColor={C.primary} />}
             keyboardShouldPersistTaps="handled" ListHeaderComponent={<>
               {chats.length > 5 && <Field label="Search chats" value={find} onChangeText={setFind} autoCorrect={false} style={{ marginHorizontal: 20, marginBottom: 12 }} />}
-              {fresh.length > 0 && <View style={{ marginBottom: 8 }}>
-                <T kind="label" style={{ paddingHorizontal: 20 }}>Say hello</T>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.fresh}>
-                  {fresh.map(c => <Pressable key={c.connection.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={`Say hello to ${c.user.name}. ${timeLeft(c.hoursLeft)}`} style={s.freshOne}><View style={s.ring}><Avatar uri={c.user.photos?.[0]} name={c.user.name} size={66} /></View><T kind="small" color={C.text} numberOfLines={1} style={{ fontFamily: F.medium }}>{firstName(c.user.name)}</T>{c.hoursLeft != null && c.hoursLeft <= 24 && <T kind="small" color={C.warn}>{`${Math.max(1, Math.round(c.hoursLeft))}h left`}</T>}</Pressable>)}
-                </ScrollView>
-              </View>}</>}
+              {fresh.length > 0 && <View style={{ marginBottom: 10 }}>
+                <T kind="label" style={s.head}>New connections</T>
+                {fresh.map(c => (
+                  <Pressable key={c.connection.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={`Say hello to ${c.user.name}. ${timeLeft(c.hoursLeft)}`} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.sunk }]}>
+                    <View style={s.ring}><Avatar uri={c.user.photos?.[0]} name={c.user.name} size={50} /></View>
+                    <View style={{ flex: 1, minWidth: 0 }}><T kind="strong" numberOfLines={1} style={{ fontSize: 16.5 }}>{c.user.name}</T><T numberOfLines={1} color={c.hoursLeft != null && c.hoursLeft <= 24 ? C.warn : C.sub} style={{ fontSize: 15 }}>{timeLeft(c.hoursLeft) || 'You’re connected'}</T></View>
+                    <View style={s.hello}><T kind="small" color={C.primary} style={{ fontFamily: F.bold }}>Say hello</T></View>
+                  </Pressable>))}
+              </View>}
+              {fresh.length > 0 && talking.length > 0 && <T kind="label" style={s.head}>Conversations</T>}</>}
             renderItem={({ item: c }) => {
               const unread = c.unread_count > 0, mine = c.lastMessage.from === user?.id;
               return (
@@ -56,13 +61,13 @@ export default function ChatsScreen({ navigation }) {
                   </View>
                 </Pressable>);
             }}
-            ListEmptyComponent={<T color={C.sub} style={{ paddingHorizontal: 20, paddingTop: 12 }}>{q ? 'No chat matches your search.' : 'Your conversations will appear here once someone says hello.'}</T>} />}
+            ListEmptyComponent={q && !fresh.length ? <T color={C.sub} style={{ paddingHorizontal: 20, paddingTop: 12 }}>No chat matches your search.</T> : null} />}
     </SafeAreaView>
   );
 }
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', height: 54, paddingLeft: 20, paddingRight: 12 },
-  fresh: { paddingHorizontal: 16, gap: 8, paddingVertical: 4 }, freshOne: { width: 82, alignItems: 'center', gap: 6 }, ring: { padding: 3, borderRadius: 40, borderWidth: 2.5, borderColor: C.apricot },
+  head: { paddingHorizontal: 20, paddingTop: 4 }, ring: { padding: 2, borderRadius: 30, borderWidth: 2.5, borderColor: C.apricot, margin: -1.5 }, hello: { backgroundColor: C.primaryLight, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   row: { flexDirection: 'row', gap: 14, alignItems: 'center', paddingHorizontal: 20, paddingVertical: 11 }, rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   unread: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }, unreadText: { fontFamily: F.bold, fontSize: 12, lineHeight: 16 },
 });
