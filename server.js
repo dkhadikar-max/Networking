@@ -8437,14 +8437,16 @@ app.post('/api/why-now/count', whyNowLimiter, auth, (req, res) => {
 // migration 029 is applied, and an unknown column there would make every account deletion fail.
 // Returns false (after logging) if anything may be left behind; the caller must then stop.
 async function clearWhyNowData(id) {
-  const [{ error: userErr }, { error: privateErr }, { error: reportErr }] = await Promise.all([
+  const [{ error: userErr }, { error: privateErr }, { error: reportErr }, { error: workErr }] = await Promise.all([
     supabase.from('users').update({ right_now: null, can_help: null, company_name: null, company_website: null,
       careers_url: null, company_update: null }).eq('id', id),
     // On its own: before migration 031 this fails as a missing column, which must not stop the line above.
     supabase.from('users').update({ birth_date: null, gender: null }).eq('id', id),
     supabase.from('insight_reports').delete().or(`reporter_id.eq.${id},about_id.eq.${id}`),
+    // Not in anonymizeUser() either, and so they used to stay after an account was deleted (found 2026-12-30).
+    supabase.from('users').update({ profession: null, industry: null, experience_level: null, twitter: null, github: null, portfolio: null }).eq('id', id),
   ]);
-  const failed = [userErr, privateErr, reportErr].filter(e => e && !isMissingSchema(e));
+  const failed = [userErr, privateErr, reportErr, workErr].filter(e => e && !isMissingSchema(e));
   failed.forEach(e => console.error(`[account deletion] Why Now cleanup FAILED for ${id}:`, e.message));
   return failed.length === 0;
 }
@@ -10779,7 +10781,7 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
       if (!proof.yes) return res.status(403).json({ error: 'To join BYN, connect LinkedIn, GitHub or a work email at buildyournetwork.online first.', code: 'JOIN_PROOF_REQUIRED' });
     }
 
-    const { headline, bio, profession, company_name, industry, experience_level, location, interests, working_on, skills, education, work, social_links } = req.body;
+    const { headline, bio, profession, company_name, industry, experience_level, location, interests, working_on, currently_exploring, skills, education, work, social_links } = req.body;
 
     // Validate
     const errors = [];
@@ -10817,6 +10819,7 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     if (cleanExp)   userUpdates.experience_level = cleanExp;
     if (location)   userUpdates.location    = sanitize(String(location).trim().slice(0, 100));
     if (working_on) userUpdates.working_on  = sanitize(String(working_on).trim().slice(0, 200));
+    if (currently_exploring) userUpdates.currently_exploring = sanitize(String(currently_exploring).trim().slice(0, 200));
 
     // Skills — merge into existing skills[] array
     if (Array.isArray(skills) && skills.length) {
@@ -10856,7 +10859,9 @@ app.post('/api/onboarding/profile', onboardingLimiter, auth, async (req, res) =>
     // 2026-12-30 (user's decision): role, what they're working on and a bio are
     // required too, so nobody joins as a face with nothing to go on. What they
     // did send is still saved, and members who had already joined aren't affected.
+    // Who they'd like to meet is asked on the goal screen, so it goes first.
     const missing = [
+      !hasDisplayableChar(merged.currently_exploring) && { field: 'currently_exploring', error: 'Say who you would like to meet to continue' },
       !(merged.photos || []).length && { field: 'photo', error: 'Add a profile photo to continue' },
       !hasDisplayableChar(merged.profession) && { field: 'profession', error: 'Add your role to continue' },
       !hasDisplayableChar(merged.working_on) && { field: 'working_on', error: 'Say what you are working on to continue' },

@@ -43,7 +43,7 @@ async function waitFor(fn, ms = 8000, step = 100) { const end = Date.now() + ms;
 
 const DDL = `
 CREATE TABLE users (
-  id text PRIMARY KEY, email text, password text, name text NOT NULL DEFAULT '', bio text DEFAULT '', headline text DEFAULT '', profession text, photos text[] DEFAULT '{}', instagram text DEFAULT '', linkedin text DEFAULT '',
+  id text PRIMARY KEY, email text, password text, name text NOT NULL DEFAULT '', bio text DEFAULT '', headline text DEFAULT '', profession text, industry text, experience_level text, twitter text, github text, portfolio text, photos text[] DEFAULT '{}', instagram text DEFAULT '', linkedin text DEFAULT '',
   website text DEFAULT '', location text DEFAULT '', lat numeric, lng numeric, remote boolean DEFAULT false, skills text[] DEFAULT '{}', interests text[] DEFAULT '{}',
   currently_exploring text DEFAULT '', working_on text DEFAULT '', interested_in text DEFAULT '', intent text, role text DEFAULT 'user',
   premium boolean DEFAULT false, premium_expires_at timestamptz, trust_score int DEFAULT 10, profile_score int DEFAULT 30,
@@ -418,7 +418,7 @@ async function main() {
     await q(`UPDATE users SET onboarding_stage='profile', company_name=NULL, company_public=false, profession=NULL WHERE id=$1`, [worker]);
     r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'x'.repeat(81) });
     check('joining with a company over 80 characters -> 400', r.status === 400 && (await stored()).profession === null, r);
-    r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'Join Ltd', working_on: 'A stock app' });
+    r = await on.call('POST', '/api/onboarding/profile', worker, { profession: 'Designer', company_name: 'Join Ltd', working_on: 'A stock app', currently_exploring: 'a sales partner' });
     check('role and company given while joining are shown', r.status === 200 && (await seen()).company_name === 'Join Ltd' && (await seen()).profession === 'Designer', r);
     await q('UPDATE users SET deleted_at=now() WHERE id=$1', [worker]);
 
@@ -431,7 +431,7 @@ async function main() {
     check('joining: the rest is saved', r.status === 200 && (await earlyRow()).bio === 'Saved without the birthday', r);
     r = await off.call('PUT', '/api/me', early, { profession: 'Founder', company_name: 'Early Ltd', company_public: true });
     check('Edit Profile saves', r.status === 200 && (await earlyRow()).company_name === 'Early Ltd', r);
-    r = await off.call('POST', '/api/onboarding/profile', early, { profession: 'Designer', company_name: 'Join Early Ltd', working_on: 'A stock app' });
+    r = await off.call('POST', '/api/onboarding/profile', early, { profession: 'Designer', company_name: 'Join Early Ltd', working_on: 'A stock app', currently_exploring: 'a sales partner' });
     check('joining finishes', r.status === 200 && (await earlyRow()).onboarding_stage === 'complete', r);
     r = await off.call('GET', `/api/profiles/${early}`, await mk('Looker', {}, before));
     check('the company is not shown when the choice could not be kept', r.status === 200 && !JSON.stringify(r.body).includes('Early Ltd'), r.body);
@@ -442,7 +442,7 @@ async function main() {
     check('export has the new fields', r.body?.profile?.company_name === 'Tallyroute' && r.body.profile.company_update?.text === NEWS.text && r.body.profile.can_help?.topic === 'customer onboarding', r.body?.profile);
     check('...but not who reported him', Array.isArray(r.body?.insight_reports) && r.body.insight_reports.length === 0, r.body?.insight_reports);
     check('the reporter\'s export has the report', (await on.call('GET', '/api/me/export', maya)).body?.insight_reports?.length === 1);
-    const gone = async id => { const u = await one('SELECT * FROM users WHERE id=$1', [id]); return !!u.deleted_at && ['right_now', 'can_help', 'company_name', 'company_website', 'careers_url', 'company_update', 'birth_date', 'gender'].every(k => u[k] === null)
+    const gone = async id => { const u = await one('SELECT * FROM users WHERE id=$1', [id]); return !!u.deleted_at && ['right_now', 'can_help', 'company_name', 'company_website', 'careers_url', 'company_update', 'birth_date', 'gender', 'profession', 'industry', 'experience_level', 'twitter', 'github', 'portfolio'].every(k => u[k] === null)
       && (await q('SELECT 1 FROM insight_reports WHERE reporter_id=$1 OR about_id=$1', [id])).rows.length === 0; };
     if (!KEEP) {
       T.failNext.add('DELETE insight_reports');
@@ -451,11 +451,11 @@ async function main() {
       T.failNext.clear();
       r = await on.call('DELETE', '/api/me', arjun);
       check('deleting your account clears it all', r.status === 200 && await gone(arjun), r);
-      const admin = await mk('Admin', { role: 'admin' }), victim = await mk('Removed', { company_name: 'X', right_now: 'y' });
+      const admin = await mk('Admin', { role: 'admin' }), victim = await mk('Removed', { company_name: 'X', right_now: 'y', profession: 'Founder', industry: 'Fintech', experience_level: 'senior', twitter: 't', github: 'g', portfolio: 'p' });
       r = await on.call('DELETE', `/api/admin/users/${victim}`, admin);
       check('so does deletion by an admin', r.status === 200 && await gone(victim), r);
       // Third path: the inactivity cycle, which runs at server start.
-      const idle = await mk('Idle', { company_name: 'X', right_now: 'y', deletion_scheduled_at: new Date(Date.now() - 1000).toISOString() });
+      const idle = await mk('Idle', { company_name: 'X', right_now: 'y', profession: 'Founder', deletion_scheduled_at: new Date(Date.now() - 1000).toISOString() });
       const third = await startServer(T.server.address().port, { WHY_NOW_JOINED_SINCE: 'all' });
       check('and so does the inactivity clean-up', await waitFor(() => gone(idle), 90000), third.out.slice(-500));
     }
