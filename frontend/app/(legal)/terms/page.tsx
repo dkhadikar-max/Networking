@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: 'Terms and conditions for using Build Your Network.',
 };
 
-const LAST_UPDATED = 'December 29, 2026';
+const LAST_UPDATED = 'December 30, 2026';
 const CONTACT_EMAIL = 'support@buildyournetwork.online';
 
 export default function TermsPage() {
@@ -51,7 +51,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="7. Premium subscriptions">
-        <p>Premium plans are billed in advance on a monthly or quarterly basis. Payments are processed by Razorpay. Prices are listed on the upgrade page and may change with 30 days&apos; notice. Subscriptions automatically expire at the end of the billing period. There is no auto-renewal without your action. We do not offer refunds for partial billing periods except where required by law.</p>
+        <p>Premium plans are billed in advance on a monthly or quarterly basis. Payments are processed by Razorpay. Prices are listed on the <a href="/pricing" className="text-[var(--primary)]">pricing page</a> and may change with 30 days&apos; notice. Subscriptions automatically expire at the end of the billing period. There is no auto-renewal without your action. We do not offer refunds for partial billing periods except where required by law. Our <a href="/refund-policy" className="text-[var(--primary)]">Refund and Cancellation Policy</a> explains when we do refund and how to ask.</p>
       </Section>
 
       <Section title="8. Intellectual property">
