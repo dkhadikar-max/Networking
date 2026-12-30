@@ -3150,21 +3150,9 @@ if (INDEXNOW_KEY) {
 // sitemap.xml and robots.txt are registered before express.static (above)
 
 
-// APK download — serves BuildYourNetwork.apk directly from public/apk/.
-// If APK_DOWNLOAD_URL env var is set it takes priority (for future EAS-hosted builds).
-const APK_FILE = path.join(__dirname, 'public', 'apk', 'BuildYourNetwork.apk');
-app.get('/download/android', (req, res) => {
-  if (process.env.APK_DOWNLOAD_URL) {
-    return res.redirect(302, process.env.APK_DOWNLOAD_URL);
-  }
-  if (fs.existsSync(APK_FILE)) {
-    res.setHeader('Content-Disposition', 'attachment; filename="BuildYourNetwork.apk"');
-    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-    return res.sendFile(APK_FILE);
-  }
-  res.status(404).json({ error: 'APK not available yet. Check back shortly.' });
-});
-app.get('/apk/:filename', (req, res) => res.redirect(302, '/download/android'));
+// Old app download links. They served the retired May 2026 app, which no longer gets security fixes, so they
+// open the website until the new app is on Google Play.
+app.get(['/download/android', '/apk/:filename'], (req, res) => res.redirect(302, 'https://buildyournetwork.online/'));
 
 // ── MULTER / STORAGE ──
 const ALLOWED_MIMETYPES = ['image/jpeg','image/png','image/webp'];

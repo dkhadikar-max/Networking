@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { track } from '@/lib/analytics';
 import { isAndroidApp } from '@/lib/androidApp';
+import NotInApp from '@/components/public/NotInApp';
 import { parseUpgradeSource, type UpgradeSource } from '@/lib/upgrade';
 import type { User } from '@/lib/types';
 import {
@@ -281,6 +282,7 @@ function UpgradeInner() {
               ))}
             </div>
 
+            <NotInApp>
             {/* Currency toggle */}
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
               <div style={{ display: 'flex', background: 'var(--sur2)', borderRadius: 10, padding: 3, gap: 2, border: '1px solid var(--border)' }}>
@@ -344,6 +346,8 @@ function UpgradeInner() {
                 );
               })}
             </div>
+
+            </NotInApp>
 
             {/* CTA */}
             {!onSale && interested ? (

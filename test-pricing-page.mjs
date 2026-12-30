@@ -24,6 +24,10 @@ for (const path of ['/pricing', '/refund-policy']) {
   check(`${path} is linked in the footer`, footer.includes(`href="${path}"`));
   check(`${path} is in the sitemap`, server.includes(`BASE + '${path}'`));
 }
+// Google Play: no prices or way to buy inside the Android app.
+const hidden = [...page.matchAll(/<NotInApp[^]*?<\/NotInApp>/g)].map(m => m[0]).join('');
+check('prices and the way to buy are left out inside the app', ['p.inr', 'p.usd', 'href="/upgrade"', 'Razorpay'].every(x => hidden.includes(x) && page.split(x).length === hidden.split(x).length));
+check('old app downloads open the website', /app\.get\(\['\/download\/android', '\/apk\/:filename'\][^;]*redirect\(302, 'https:\/\/buildyournetwork\.online\/'\)/.test(server) && !/package-archive/.test(server));
 check('the Terms link to the refund policy', read('./frontend/app/(legal)/terms/page.tsx').includes('href="/refund-policy"'));
 
 console.log(`\n${pass} passed, ${fail} failed`);

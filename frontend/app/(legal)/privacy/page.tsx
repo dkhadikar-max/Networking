@@ -6,7 +6,7 @@ export const metadata: Metadata = {
 };
 
 // Set to the date a change goes live (section 10 promises 14 days' notice of material changes).
-const LAST_UPDATED = 'December 29, 2026';
+const LAST_UPDATED = 'December 30, 2026';
 const CONTACT_EMAIL = 'privacy@buildyournetwork.online';
 
 export default function PrivacyPage() {
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       <Section title="2. What data we collect">
         <ul>
           <li><strong>Account data:</strong> name, email address, hashed password, and the date you created your account.</li>
-          <li><strong>Profile data:</strong> bio, headline, your role and company, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, and what you are working on.</li>
+          <li><strong>Profile data:</strong> bio, headline, your role and company, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, what you are working on and who you would like to meet.</li>
           <li><strong>Birthday and gender:</strong> your date of birth, to check that you are 18 or older, and your gender if you choose to give it. Other members never see either.</li>
           <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these when you join or in <em>Edit Profile</em>. Your company{'’'}s name is on your profile and Discover card only if you add it where we say it is shown, or tick <em>Show my company on my profile</em>. You can turn that off at any time.</li>
           <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your matches asked for and what you chose to share.</li>
@@ -90,6 +90,7 @@ export default function PrivacyPage() {
           <li><strong>LinkedIn</strong> (optional): if you choose &ldquo;Continue with LinkedIn&rdquo; or &ldquo;Connect with LinkedIn&rdquo;, LinkedIn shares your LinkedIn account ID, name, email address, whether that email is confirmed, and photo. We do not receive your LinkedIn password, read your connections or post for you.</li>
           <li><strong>GitHub</strong> (optional): if you choose &ldquo;Continue with GitHub&rdquo;, GitHub shares your public profile, your email addresses and whether they are confirmed; we use only the main one. If you only connect GitHub from your profile, it shares just your public profile. We do not ask for your code or private repositories.</li>
           <li><strong>Railway</strong> (hosting): runs the application server.</li>
+          <li><strong>Slack</strong> (our internal alerts): can tell our team when someone joins or sends feedback, with their name, email address and the feedback.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>
         <p><strong>Why Now.</strong> For seven days after you match with someone, each of you sees a short insight about the other. It can use the goal you chose, what you wrote about yourself, interests you share, and your company{'’'}s name and update. Only the two of you can open it. It is put together when one of you opens the match and is not stored on our servers. A copy is kept on the viewer{'’'}s device until it expires or they sign out. We count how often insights are used as daily totals, without recording who used them.</p>
@@ -123,7 +124,7 @@ export default function PrivacyPage() {
         <p>When you delete your account, we immediately erase your name, email address, photos, bio, location, skills, work and education history, contact details, connected accounts, the messages you sent and your Circle posts. We keep:</p>
         <ul>
           <li>reports made by you or about you, as evidence for safety decisions. A report about a Circle post can quote part of that post;</li>
-          <li>a record that the account existed and was deleted, which can still include your current role, industry, goal and account dates;</li>
+          <li>a record that the account existed and was deleted, which can still include your goal and account dates;</li>
           <li>your past connections, and reviews you gave or received, without your name;</li>
           <li>Circles you created, and feedback you sent us;</li>
           <li>notifications other members already received about you, which can still show your name;</li>

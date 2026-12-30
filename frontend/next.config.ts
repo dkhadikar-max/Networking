@@ -56,6 +56,7 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   output: "standalone",
   async redirects() {
     return [

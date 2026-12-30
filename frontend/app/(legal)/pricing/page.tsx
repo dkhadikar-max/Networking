@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import NotInApp from '@/components/public/NotInApp';
 
 export const metadata: Metadata = {
   title: 'Pricing | Build Your Network',
@@ -29,6 +30,7 @@ export default function PricingPage() {
       <h1 className="text-3xl font-bold text-[var(--text)] mb-2">Pricing</h1>
       <p className="text-[var(--muted)] text-sm mb-8">Build Your Network is free to join and use. Premium is an optional upgrade.</p>
 
+      <NotInApp instead={<p>Premium can’t be bought in the app.</p>}>
       <Section title="Premium prices">
         <table className="w-full border-collapse">
           <thead>
@@ -53,6 +55,8 @@ export default function PricingPage() {
         <p>You pay once for the period you choose. It does not renew by itself, so you are never charged again unless you buy another period.</p>
       </Section>
 
+      </NotInApp>
+
       <Section title="What you get">
         <table className="w-full border-collapse">
           <thead>
@@ -74,10 +78,13 @@ export default function PricingPage() {
         </table>
       </Section>
 
+      <NotInApp>
       <Section title="How to buy">
         <p>Sign in and open the <a href="/upgrade" className="text-[var(--primary)]">upgrade page</a>. If checkout is not open yet, you can ask us to tell you when it is. Payments are handled by Razorpay, and we never see or store your card number.</p>
         <p>Premium is a digital service. It turns on in your account once the payment is confirmed, and nothing is shipped.</p>
       </Section>
+
+      </NotInApp>
 
       <Section title="Refunds and help">
         <p>Read our <a href="/refund-policy" className="text-[var(--primary)]">Refund and Cancellation Policy</a>, or email <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--primary)]">{SUPPORT_EMAIL}</a>.</p>
