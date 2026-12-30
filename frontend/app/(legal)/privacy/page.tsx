@@ -33,7 +33,7 @@ export default function PrivacyPage() {
           <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
           <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral), collected once during onboarding.</li>
           <li><strong>Payment data:</strong> plan type, currency, and Razorpay order/payment IDs. We do not store card numbers. Razorpay handles card processing.</li>
-          <li><strong>Device data:</strong> push notification tokens (if you enable notifications). We do not collect device fingerprints or advertising IDs.</li>
+          <li><strong>Device data:</strong> push notification tokens (if you enable notifications). Our phone app also sends a random ID for that installation when it checks for updates. It does not say who you are. We do not collect device fingerprints or advertising IDs.</li>
         </ul>
       </Section>
 
@@ -83,7 +83,7 @@ export default function PrivacyPage() {
           <li><strong>Cloudinary</strong> (media storage): stores profile photos.</li>
           <li><strong>Brevo</strong> (transactional email): sends OTP, receipts, and system emails.</li>
           <li><strong>Razorpay</strong> (payments, India): processes premium subscriptions.</li>
-          <li><strong>Expo</strong> (push notifications): delivers in-app notifications.</li>
+          <li><strong>Expo</strong> (push notifications and app updates): delivers notifications and updates to our phone app.</li>
           <li><strong>Google Analytics</strong> (analytics, consent-gated): aggregated usage stats.</li>
           <li><strong>Cloudflare</strong> (network delivery and Cloudflare Web Analytics): cookieless, aggregated page-view and performance statistics.</li>
           <li><strong>Google Sign-In</strong> (optional): if you choose &ldquo;Sign in with Google&rdquo;, Google confirms your identity and shares your name, email address and whether that email is verified. We do not receive your Google password or access your Google account.</li>
