@@ -90,6 +90,8 @@ export type DiscoverProfile = {
   insight?: string;
   matchReasons?: string[];
   distance?: number | null;
+  // Skipped at least two weeks ago, shown again because nobody new is left.
+  skipped_before?: boolean;
   connection?: { id: string };
 };
 

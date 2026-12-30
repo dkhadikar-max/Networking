@@ -38,10 +38,10 @@ function getUid(p: DiscoverProfile): string {
   return (p.user as { id?: string } | undefined)?.id ?? (p as { id?: string }).id ?? '';
 }
 
-function buildUrl(filters: FilterState, offset: number, intent?: string): string {
+// Always from the start: the server leaves out everyone already decided on, so an offset would jump over people.
+function buildUrl(filters: FilterState, intent?: string): string {
   const p = new URLSearchParams();
   p.set('limit', '10');
-  p.set('offset', String(offset));
   if (filters.sort === 'recent') p.set('sort', 'recent');
   if (intent) p.set('intent', intent);
   if (filters.location === 'remote') p.set('remote', 'true');
@@ -51,15 +51,15 @@ function buildUrl(filters: FilterState, offset: number, intent?: string): string
 }
 
 // Fetch with multi-intent support: parallel calls per intent, then merge+deduplicate by id
-async function fetchProfiles(filters: FilterState, offset: number): Promise<FetchResult> {
+async function fetchProfiles(filters: FilterState): Promise<FetchResult> {
   const intents = filters.intents;
   if (intents.length <= 1) {
-    const data = await apiGet<ApiResponse>(buildUrl(filters, offset, intents[0]));
+    const data = await apiGet<ApiResponse>(buildUrl(filters, intents[0]));
     const profiles = data.profiles ?? [];
     return { profiles, exhausted: profiles.length < 10, remaining: data.remaining ?? null };
   }
   // 2-3 intents: parallel fetch, merge, deduplicate, put back in the server's order
-  const results = await Promise.all(intents.map(intent => apiGet<ApiResponse>(buildUrl(filters, offset, intent)).catch((): ApiResponse => ({ profiles: [] }))));
+  const results = await Promise.all(intents.map(intent => apiGet<ApiResponse>(buildUrl(filters, intent)).catch((): ApiResponse => ({ profiles: [] }))));
   const seen = new Set<string>();
   const merged: DiscoverProfile[] = [];
   for (const batch of results) {
@@ -68,6 +68,9 @@ async function fetchProfiles(filters: FilterState, offset: number): Promise<Fetc
       if (uid && !seen.has(uid)) { seen.add(uid); merged.push(p); }
     }
   }
+  // One goal can run out of new people before another does.
+  const unseen = merged.filter(p => !p.skipped_before);
+  if (unseen.length) merged.splice(0, merged.length, ...unseen);
   merged.sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
   const remaining = results.find(r => r.remaining != null)?.remaining ?? null;
   return { profiles: merged.slice(0, 20), exhausted: merged.length < 20, remaining };
@@ -83,7 +86,6 @@ export default function DiscoverFeed() {
   const [askedSomeone, setAskedSomeone] = useState(false); // this visit
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(0);
   const [exhausted, setExhausted] = useState(false);
   const [blockReason, setBlockReason] = useState<'NO_PHOTO' | 'TRUST_TOO_LOW' | null>(null);
   // Technically distinct from `blockReason` and from exhaustion: this is a
@@ -97,6 +99,9 @@ export default function DiscoverFeed() {
   // Everyone already decided on. Cards leave before the server has recorded
   // the decision, so a page fetched in between can still include them.
   const decided = useRef(new Set<string>());
+  const saving = useRef(new Set<Promise<unknown>>());
+  const saidSeenEveryone = useRef(false);
+  const lookAgain = useRef(false); // someone was decided on since the last full look
   const topX = useMotionValue(0);
   const [showFilters, setShowFilters] = useState(false);
   // Discover -> Quick Peek — never a route change, so closing it returns
@@ -124,20 +129,24 @@ export default function DiscoverFeed() {
   const load = useCallback(async (reset = false) => {
     try {
       setLoading(true);
-      const offset = reset ? 0 : page * 10;
-      const { profiles: incoming, exhausted: done, remaining } = await fetchProfiles(filtersRef.current, offset);
+      // The server only offers skipped people again once it knows about every decision made here.
+      if (reset) await Promise.allSettled([...saving.current]);
+      const { profiles: incoming, exhausted: done, remaining } = await fetchProfiles(filtersRef.current);
       connectsLeft.current = remaining;
       setLimitReached(remaining === 0);
       setBlockReason(null);
       setFetchError(false);
       if (done) setExhausted(true);
+      if (!saidSeenEveryone.current && incoming[0]?.skipped_before) {
+        saidSeenEveryone.current = true;
+        toast('You’ve seen everyone new. Here are people you skipped a while ago.', 'info');
+      }
       setProfiles(prev => {
         const fresh = incoming.filter(p => !decided.current.has(getUid(p)));
         if (reset) return fresh;
         const existingIds = new Set(prev.map(getUid));
         return [...prev, ...fresh.filter(p => !existingIds.has(getUid(p)))];
       });
-      if (!reset) setPage(p => p + 1);
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === 'NO_PHOTO') {
@@ -159,7 +168,7 @@ export default function DiscoverFeed() {
       setLoading(false);
     }
 
-  }, [page, toast]);
+  }, [toast]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { load(true); }, []);
@@ -167,7 +176,6 @@ export default function DiscoverFeed() {
   function applyFilters(f: FilterState) {
     filtersRef.current = f;
     setFilters(f);
-    setPage(0);
     setExhausted(false);
     setProfiles([]);
     load(true);
@@ -183,9 +191,10 @@ export default function DiscoverFeed() {
     if (!uid) return;
     if (!skipCheck && user && !canConnect(user)) { openFinish(profile); return; }
     // Move on to the next person right away; the card comes back if this fails.
+    const sent = whileSaving(apiPost<{ match?: boolean; connectionId?: string | null }>('/api/connect', { userId: uid }));
     removeCard(profile);
     try {
-      const res = await apiPost<{ match?: boolean; connectionId?: string | null }>('/api/connect', { userId: uid });
+      const res = await sent;
       track('connect_request', { source: 'discover' });
       setAskedSomeone(true);
       if (res.match) track('match', { source: 'discover' });
@@ -208,19 +217,34 @@ export default function DiscoverFeed() {
     }
   }
 
+  function whileSaving<T>(request: Promise<T>): Promise<T> {
+    saving.current.add(request);
+    const done = () => { saving.current.delete(request); };
+    request.then(done, done);
+    return request;
+  }
+
   function handleSkip(profile: DiscoverProfile) {
     const uid = getUid(profile);
-    if (uid) apiPost('/api/skip', { targetId: uid }).catch(() => {});
+    if (uid) whileSaving(apiPost('/api/skip', { targetId: uid })).catch(() => {});
     removeCard(profile);
   }
 
   function removeCard(profile: DiscoverProfile) {
     const uid = getUid(profile);
     if (uid) decided.current.add(uid);
+    lookAgain.current = true;
     setProfiles(prev => prev.filter(p => getUid(p) !== uid));
     const left = profiles.filter(p => getUid(p) !== uid).length;
     if (left <= 3 && !exhausted && !loading) load(false);
   }
+
+  // Out of cards: look once more before saying so. Anyone missed comes first, then people skipped long ago.
+  useEffect(() => {
+    if (profiles.length || loading || !lookAgain.current || limitReached || fetchError || blockReason) return;
+    lookAgain.current = false;
+    load(true);
+  }, [profiles.length, loading, limitReached, fetchError, blockReason, load]);
 
   // The next card is already rendered under the current one; warm the cache
   // for the two after it, so fast swiping never reaches a blank photo.
