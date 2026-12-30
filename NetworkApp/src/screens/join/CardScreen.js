@@ -7,6 +7,7 @@ import { Button, Chip, Chips, ErrorText, Field, FormScreen, T, say } from '../..
 import { IconCamera } from '../../ui/icons';
 import { C } from '../../utils/theme';
 import { INTERESTS } from '../../utils/words';
+import { markJoined } from '../me/smallSheets';
 
 export default function CardScreen({ onBack, onMissingGoal }) {
   const { user, setUser, refreshUser } = useAuth();
@@ -45,6 +46,7 @@ export default function CardScreen({ onBack, onMissingGoal }) {
         ...(company.trim() && { company_name: company.trim() }), ...(city.trim() && { location: city.trim() }),
       });
       if (advice.trim()) await api.put('/api/me', { can_help: { modes: user?.can_help?.modes?.length ? user.can_help.modes : ['advise'], topic: advice.trim() } }).catch(() => say('We couldn’t save what you can give advice on. You can add it later.'));
+      markJoined();
       await refreshUser().catch(() => setUser({ ...user, onboarding_stage: data.stage })); // now they're in
     } catch (e) {
       if (e.response?.data?.missing?.includes('currently_exploring')) { say(messageOf(e)); onMissingGoal(); return; }

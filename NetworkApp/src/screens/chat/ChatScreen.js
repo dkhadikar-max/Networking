@@ -1,34 +1,56 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api, { messageOf } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import MemberSafetyMenu from '../../components/MemberSafetyMenu';
-import { Avatar, Empty, IconButton, Loading, T } from '../../ui';
-import { IconBack, IconSend } from '../../ui/icons';
+import { Avatar, Button, Chip, Empty, IconButton, Loading, Sheet, T } from '../../ui';
+import { IconBack, IconPlus, IconSend } from '../../ui/icons';
 import { C, F } from '../../utils/theme';
-import { clock, firstName, workLine } from '../../utils/words';
+import { clock, firstName, timeLeft, workLine } from '../../utils/words';
+import { getReplySuggestions } from '../../utils/replies';
+import useWhyNow, { countWhyNow } from '../../whynow/useWhyNow';
+import { OutcomePrompt, WhyNowBar, WhyNowPrompt } from '../../whynow/WhyNow';
+import { ContactCard, ContactSheet } from './ContactCards';
+import PrioritySheet from './PrioritySheet';
 
 const REFRESH = 4000, MAX = 2000;
 const dayOf = iso => new Date(iso).toDateString();
 const dayWords = iso => { const d = new Date(iso), now = new Date(); if (dayOf(iso) === now.toDateString()) return 'Today'; if (dayOf(iso) === new Date(now - 864e5).toDateString()) return 'Yesterday'; return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }); };
 
+const ASKS = [['A quick call', 'Would you be open to a quick 15-minute call sometime this week?'], ['Work together', 'I think we could help each other. Would you like to explore working together?'], ['Something to see', 'Do you have a link, prototype or deck you can share?']].map(([label, text]) => ({ label, text }));
+const Words = ({ text, own }) => <T color={own ? '#fff' : C.text} selectable>{text.split(/(https?:\/\/[^\s]+)/g).map((part, i) => (i % 2 ? <T key={i} color={own ? '#fff' : C.primary} accessibilityRole="link" onPress={() => Linking.openURL(part)} style={{ textDecorationLine: 'underline' }}>{part}</T> : part))}</T>;
+
+// Opened from a list with the person, or from a notification with only the chat's id.
 export default function ChatScreen({ route, navigation }) {
-  const { id, person } = route.params;
+  const { id, person: known, draft } = route.params;
+  const [detail, setDetail] = useState(null), [missing, setMissing] = useState(''), person = detail?.user ?? known;
+  const loadDetail = useCallback(() => { setMissing(''); api.get(`/api/connections/${id}`).then(r => { setDetail(r.data); if (!r.data?.user) setMissing('This chat is no longer available.'); }, e => setMissing([403, 404].includes(e.response?.status) ? 'This chat is no longer available.' : messageOf(e))); }, [id]);
+  useEffect(() => { loadDetail(); }, [loadDetail]);
+  if (!person) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><IconButton label="Back" onPress={navigation.goBack}><IconBack /></IconButton>{missing ? <Empty title="We couldn’t open this chat" text={missing} action="Try again" onPress={loadDetail} /> : <Loading />}</SafeAreaView>;
+  return <Chat key={id} id={id} person={person} detail={detail} draft={draft} navigation={navigation} />;
+}
+
+function Chat({ id, person, detail, draft, navigation }) {
   const { user, askToNotify } = useAuth();
   const [saved, setSaved] = useState(null), [mine, setMine] = useState([]); // mine: sent from here, not in the server's list yet
-  const [text, setText] = useState(''), [starters, setStarters] = useState([]), [problem, setProblem] = useState('');
+  const [requests, setRequests] = useState([]), [sheet, setSheet] = useState(null), [whyOpen, setWhyOpen] = useState(draft ? false : null); // null: open until they start talking
+  const box = useRef(null), why = useWhyNow({ connectionId: id, userId: user?.id, enabled: !!user?.why_now_enabled && !!detail, matchedAt: detail?.connection?.created_at });
+  const [text, setText] = useState(draft ?? ''), [starters, setStarters] = useState([]), [problem, setProblem] = useState('');
   const count = useRef(0);
 
+  // Never affects the conversation itself: an old match answers with an error here.
+  const loadRequests = useCallback(() => api.get(`/api/contact-requests/${id}`).then(r => setRequests(Array.isArray(r.data) ? r.data : []), () => {}), [id]);
   const load = useCallback(async () => {
+    loadRequests();
     try {
       const { data } = await api.get(`/api/messages/${id}`);
       setSaved(data);
       setProblem('');
       setMine(list => list.filter(m => !m.serverId || !data.some(d => d.id === m.serverId)));
     } catch (e) { setProblem(e.response?.status === 403 ? 'This chat is no longer available.' : messageOf(e)); }
-  }, [id]);
+  }, [id, loadRequests]);
   useFocusEffect(useCallback(() => { load(); const t = setInterval(load, REFRESH); return () => clearInterval(t); }, [load]));
   useFocusEffect(useCallback(() => { api.get(`/api/conversation-starters/${id}`).then(r => setStarters(r.data.prompts ?? []), () => {}); }, [id]));
 
@@ -47,8 +69,14 @@ export default function ChatScreen({ route, navigation }) {
   }
 
   // Newest first, for a list that starts at the bottom.
-  const messages = useMemo(() => [...(saved ?? []), ...mine].reverse(), [saved, mine]);
-  const line = workLine(person);
+  const spoken = useMemo(() => [...(saved ?? []), ...mine], [saved, mine]);
+  const messages = useMemo(() => {
+    const cards = requests.map(r => ({ id: `contact-${r.id}`, contact: r, created_at: r.created_at })), at = x => new Date(x.created_at).getTime();
+    return (cards.length ? [...spoken, ...cards].sort((a, b) => at(a) - at(b)) : [...spoken]).reverse();
+  }, [spoken, requests]);
+  const line = workLine(person), first = firstName(person.name), open = whyOpen ?? !spoken.length;
+  const replies = useMemo(() => (spoken.length && user ? getReplySuggestions(spoken, user, person, detail?.icebreakers ?? [], ASKS) : []), [spoken, user, person, detail]);
+  const fill = words => { setText(words); setWhyOpen(false); box.current?.focus(); };
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.bg }}>
@@ -61,38 +89,52 @@ export default function ChatScreen({ route, navigation }) {
         <MemberSafetyMenu memberId={person.id} memberName={person.name} onBlocked={() => navigation.popToTop()} />
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        {why.insight && <WhyNowBar insight={why.insight} open={open} onToggle={() => setWhyOpen(!open)} onStart={d => { countWhyNow('start_with_this'); fill(d); }} onWriteOwn={() => fill(text)} onReport={why.report} />}
+        {why.insight && !open && <View style={s.ask}><WhyNowPrompt name={why.insight.name} /></View>}
+        {why.askOutcome && <OutcomePrompt onAnswer={why.answer} />}
         {!saved ? (problem ? <Empty title="We couldn’t open this chat" text={problem} action="Try again" onPress={load} /> : <Loading />)
           : !messages.length ? (
-            <View style={s.hello}>
+            <ScrollView contentContainerStyle={s.hello} keyboardShouldPersistTaps="handled">
               <Avatar uri={person.photos?.[0]} name={person.name} size={92} />
               <T kind="heading" style={{ marginTop: 14, textAlign: 'center' }}>{`Say hello to ${firstName(person.name)}`}</T>
               {!!person.currently_exploring && <T color={C.sub} style={{ textAlign: 'center', marginTop: 4 }}>{`Would like to meet ${person.currently_exploring}`}</T>}
+              {detail?.hoursLeft != null && <T kind="small" color={C.warn} style={{ marginTop: 8 }}>{timeLeft(detail.hoursLeft)}</T>}
               <View style={{ alignSelf: 'stretch', marginTop: 22, gap: 9 }}>{starters.slice(0, 3).map(x => <Pressable key={x} onPress={() => setText(x)} accessibilityRole="button" accessibilityHint="Puts this in the message box" style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]}><T>{x}</T></Pressable>)}</View>
-            </View>)
+            </ScrollView>)
           : <FlatList inverted data={messages} keyExtractor={m => m.id} contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 12 }} keyboardShouldPersistTaps="handled"
               renderItem={({ item: m, index }) => {
+                if (m.contact) return <ContactCard request={m.contact} name={first} onChanged={loadRequests} />;
                 const own = m.from === user?.id, older = messages[index + 1], newer = messages[index - 1];
-                const newDay = !older || dayOf(older.created_at) !== dayOf(m.created_at), joined = newer && newer.from === m.from && dayOf(newer.created_at) === dayOf(m.created_at);
+                const newDay = !older || dayOf(older.created_at) !== dayOf(m.created_at), joined = newer && !newer.contact && newer.from === m.from && dayOf(newer.created_at) === dayOf(m.created_at);
                 return (
                   <View>
                     {newDay && <T kind="small" style={s.day}>{dayWords(m.created_at)}</T>}
-                    <View style={[s.bubble, own ? s.own : s.theirs, joined && { marginBottom: 3 }]}><T color={own ? '#fff' : C.text} selectable>{m.text}</T></View>
+                    <View style={[s.bubble, own ? s.own : s.theirs, joined && { marginBottom: 3 }]}><Words text={m.text} own={own} /></View>
                     {m.state === 'failed' ? <Pressable onPress={() => send(m.text, m.id)} accessibilityRole="button" accessibilityLabel="Not sent. Try again"><T kind="small" color={C.danger} style={s.meta}>{`${m.why.replace(/ (Check your internet and|Please) try again\.$/, '')} Tap to try again.`}</T></Pressable>
                       : !joined && <T kind="small" color={C.dim} style={[s.meta, !own && { textAlign: 'left' }]}>{m.state === 'sending' ? 'Sending' : clock(m.created_at)}</T>}
                   </View>);
               }} />}
         {!!saved && !!problem && <T kind="small" color={C.warn} style={{ textAlign: 'center', paddingVertical: 4 }}>{problem}</T>}
+        {replies.length > 0 && !text && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>{replies.map(r => <Chip key={r.text} label={r.label} onPress={() => fill(r.text)} />)}</ScrollView>}
         <View style={s.write}>
-          <TextInput style={s.box} value={text} onChangeText={setText} multiline maxLength={MAX} placeholder={`Message ${firstName(person.name)}`} placeholderTextColor={C.dim} accessibilityLabel="Message" maxFontSizeMultiplier={1.4} />
+          <IconButton label="More to send" onPress={() => setSheet('more')} style={{ marginHorizontal: -6 }}><IconPlus color={C.sub} /></IconButton>
+          <TextInput ref={box} style={s.box} value={text} onChangeText={setText} multiline maxLength={MAX} placeholder={`Message ${firstName(person.name)}`} placeholderTextColor={C.dim} accessibilityLabel="Message" maxFontSizeMultiplier={1.4} />
           <Pressable onPress={() => send(text)} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Send" style={({ pressed }) => [s.send, !text.trim() && { backgroundColor: C.border2 }, pressed && { opacity: 0.8 }]}><IconSend size={21} color="#fff" /></Pressable>
         </View>
       </KeyboardAvoidingView>
+      <Sheet open={sheet === 'more'} onClose={() => setSheet(null)} title={first}><View style={{ gap: 10 }}>
+        <Button kind="line" label="Ask for contact details" onPress={() => setSheet('contact')} />
+        <Button kind="line" label="Send a priority message" onPress={() => setSheet('priority')} />
+      </View></Sheet>
+      <ContactSheet open={sheet === 'contact'} name={first} connectionId={id} onClose={() => setSheet(null)} onSent={loadRequests} />
+      <PrioritySheet person={sheet === 'priority' ? person : null} onClose={() => setSheet(null)} />
     </SafeAreaView>
   );
 }
 const s = StyleSheet.create({
+  ask: { paddingHorizontal: 18, backgroundColor: C.sunk },
   bar: { height: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border }, who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, minWidth: 0 },
-  hello: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, starter: { backgroundColor: C.wash, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: 16, paddingVertical: 12 },
+  hello: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, starter: { backgroundColor: C.wash, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: 16, paddingVertical: 12 },
   day: { textAlign: 'center', marginVertical: 14 }, meta: { textAlign: 'right', marginTop: 3, marginBottom: 10, marginHorizontal: 4 },
   bubble: { maxWidth: '82%', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10 }, own: { alignSelf: 'flex-end', backgroundColor: C.primary, borderBottomRightRadius: 6 }, theirs: { alignSelf: 'flex-start', backgroundColor: C.wash, borderBottomLeftRadius: 6 },
   write: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },

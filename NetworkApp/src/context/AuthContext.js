@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { setSessionEndedHandler } from '../utils/api';
 import { read, write, remove, TOKEN, USER } from '../utils/storage';
 import { clearBlocked } from '../utils/blocked';
@@ -37,7 +38,7 @@ export function AuthProvider({ children }) {
   const setUser = useCallback(next => { setUserState(next); if (next) write(USER, JSON.stringify(next)).catch(() => {}); }, []);
 
   const forget = useCallback(async () => {
-    await Promise.allSettled([remove(TOKEN), remove(USER)]);
+    await Promise.allSettled([remove(TOKEN), remove(USER), AsyncStorage.getAllKeys().then(keys => AsyncStorage.multiRemove(keys.filter(k => k.startsWith('byn_'))))]);
     clearBlocked();
     setToken(null);
     setUserState(null);
@@ -101,7 +102,7 @@ export function AuthProvider({ children }) {
     await forget();
   }, [forget]);
 
-  const value = useMemo(() => ({ token, user, ready, setUser, refreshUser, signInWithCode, signInWithPassword, logout, deleteAccount, askToNotify: () => syncNotifications(true) }),
-    [token, user, ready, setUser, refreshUser, signInWithCode, signInWithPassword, logout, deleteAccount]);
+  const value = useMemo(() => ({ token, user, ready, setUser, refreshUser, signInWithCode, signInWithPassword, start, logout, deleteAccount, askToNotify: () => syncNotifications(true) }),
+    [token, user, ready, setUser, refreshUser, signInWithCode, signInWithPassword, start, logout, deleteAccount]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

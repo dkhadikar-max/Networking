@@ -154,8 +154,8 @@ export type ContactSharingSettings = {
 export type LikedMeResponse = {
   premium_required?: boolean;
   count?: number;
-  // Free users get a tiny blurred image (data URI) per liker and nothing else: no id, name or photo URL.
-  previews?: { photo: string | null }[];
+  // Free users get a tiny blurred image (data URI) and one hint per liker: no id, name or photo URL.
+  previews?: { photo: string | null; hint?: string }[];
   profiles?: (User & { matchScore?: number; matchReasons?: string[]; insight?: string })[];
 };
 

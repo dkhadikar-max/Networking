@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 const check = (label, ok, detail) => { if (ok) pass++; else fail++; console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${label}  ${ok ? '' : JSON.stringify(detail)}`); };
 const mk = (id, photos = [], o = {}) => ({ id, email: `${id}@example.test`, name: `Name ${id}`, role: 'user', premium: false, banned: false, deleted_at: null, email_verified: true, onboarding_stage: 'complete', photos, created_at: '2026-01-01T00:00:00Z', ...o });
 const likers = [
-  mk('good', [`${CDN}v1/networkapp/good.jpg`]),
+  mk('good', [`${CDN}v1/networkapp/good.jpg`], { interests: ['HealthTech', 'Private hobby'], company_name: 'Secretcorp', working_on: 'a secret plan', intent: 'Hiring' }),
   mk('broken', [`${CDN}v1/networkapp/broken.jpg`]),        // Cloudinary answers 500
   mk('huge', [`${CDN}v1/networkapp/huge.jpg`]),            // transformation ignored: full-size bytes
   mk('foreign', ['https://res.cloudinary.com/someoneelse/image/upload/v1/x.jpg']),
@@ -24,7 +24,7 @@ const likers = [
   mk('nophoto'),
 ];
 const db = {
-  users: [mk('free'), mk('prem', [], { premium: true, premium_expires_at: '2099-01-01T00:00:00Z' }), ...likers],
+  users: [mk('free', [], { interests: ['healthtech'] }), mk('prem', [], { premium: true, premium_expires_at: '2099-01-01T00:00:00Z' }), ...likers],
   swipes: ['free', 'prem'].flatMap(to => likers.map(l => ({ from_user: l.id, to_user: to, direction: 'right' }))), connections: [],
 };
 
@@ -86,6 +86,10 @@ try {
   check('no photo URL, id or name anywhere in the answer', !/https?:|cloudinary|networkapp|Name |good/.test(JSON.stringify(free.b)), free.b);
   check('the good photo arrives as image bytes', photos.filter(Boolean).length === 1 && photos.find(Boolean).startsWith('data:image/jpeg;base64,'), photos);
   check('failed, oversized, foreign and missing photos are null, never the original', photos.filter(p => p === null).length === 5, photos);
+  const hints = (free.b?.previews || []).map(p => p.hint);
+  check('each hidden person has one hint, made only of what both have', hints.every(h => typeof h === 'string' && h) && hints.includes('Both into healthtech'), hints);
+  check('nothing the person wrote about themselves is in the answer', !/Private hobby|Secretcorp|secret plan/.test(JSON.stringify(free.b)), free.b);
+  check('a preview holds a photo and a hint, nothing else', free.b.previews.every(p => Object.keys(p).sort().join() === 'hint,photo'), free.b.previews[0]);
   const calls = outbound();
   check('only blurred copies from our own Cloudinary account are fetched', calls.length === 3 && calls.every(u => u.startsWith(`${CDN}c_fill,h_16,w_16/e_blur:`)), calls);
   await likedMe('free');

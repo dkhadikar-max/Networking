@@ -59,6 +59,18 @@ export function IconButton({ label, onPress, children, style }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={({ pressed }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }, style]}>{children}</Pressable>;
 }
 
+export function Tick({ on, onPress, label, disabled, children }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="checkbox" accessibilityState={{ checked: !!on, disabled: !!disabled }} accessibilityLabel={label} style={[c.tickRow, disabled && { opacity: 0.5 }]}>
+      <View style={[c.tick, on && { backgroundColor: C.primary, borderColor: C.primary }]}>{on && <IconCheck size={16} color="#fff" />}</View>
+      <T style={{ flex: 1 }}>{children ?? label}</T>
+    </Pressable>
+  );
+}
+
+// The top of a page you can go back from.
+export const Bar = ({ title, onBack, children }) => <View style={[p.bar, { justifyContent: 'flex-start', gap: 4 }]}><IconButton label="Back" onPress={onBack}><IconBack /></IconButton><T kind="heading" numberOfLines={1} style={{ flex: 1 }}>{title}</T>{children}</View>;
+
 // A page with one main action at the bottom. The action rides above the keyboard, so it and the box being typed in
 // are always in view.
 export function FormScreen({ onBack, step, title, intro, children, action, scrollRef }) {
@@ -131,6 +143,7 @@ const f = StyleSheet.create({
 const c = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   chip: { minHeight: 42, borderRadius: 21, borderWidth: 1.5, borderColor: C.border, paddingHorizontal: 15, flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: '#fff' },
+  tickRow: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 46 }, tick: { width: 26, height: 26, borderRadius: 8, borderWidth: 1.5, borderColor: C.border2, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: C.primary, borderColor: C.primary }, label: { fontFamily: F.semi, fontSize: 14.5, color: C.text },
 });
 const p = StyleSheet.create({

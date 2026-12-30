@@ -47,9 +47,9 @@ export function FinishSheet({ person, onClose, onReady }) {
     finally { setBusy(false); }
   }
   return (
-    <Sheet open={!!person} onClose={onClose} title={`Before you connect with ${firstName(person?.name)}`}
-      footer={<View style={{ paddingTop: 14 }}>{!!error && <ErrorText style={{ marginBottom: 8 }}>{error}</ErrorText>}<Button label="Save and connect" onPress={save} busy={busy} disabled={!canConnect(after)} /></View>}>
-      <T style={{ marginBottom: 20 }}>So they know who’s asking. You won’t lose your place.</T>
+    <Sheet open={!!person} onClose={onClose} title={person?.before ?? `Before you connect with ${firstName(person?.name)}`}
+      footer={<View style={{ paddingTop: 14 }}>{!!error && <ErrorText style={{ marginBottom: 8 }}>{error}</ErrorText>}<Button label={person?.before ? 'Save and continue' : 'Save and connect'} onPress={save} busy={busy} disabled={!canConnect(after)} /></View>}>
+      <T style={{ marginBottom: 20 }}>{`So people know who’s asking. You won’t lose your place.${user?.photos?.length ? '' : ' Add a photo from your profile too.'}`}</T>
       {!user?.location && <Field label="Your city" value={city} onChangeText={setCity} maxLength={100} placeholder="e.g. Bengaluru" autoCapitalize="words" />}
       {(user?.bio?.length ?? 0) < 10 && <Field label="Short bio" value={bio} onChangeText={setBio} maxLength={180} placeholder="e.g. 8 years in restaurant tech" />}
       {had.length < 3 && <><T kind="label">Interests</T><T kind="small" style={{ marginBottom: 10 }}>{`Pick ${Math.max(0, 3 - had.length - picked.length) || 'as many as you like'}${had.length + picked.length < 3 ? ' more' : ''}.`}</T>

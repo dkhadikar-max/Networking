@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import api, { messageOf, SITE } from '../../utils/api';
+import api, { messageOf } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
-import { Button, Empty, Loading } from '../../ui';
+import { Button, Empty, FormScreen, Loading } from '../../ui';
+import Accounts from '../me/Accounts';
 import { C } from '../../utils/theme';
 import GoalScreen from './GoalScreen';
 import CardScreen from './CardScreen';
@@ -29,12 +30,14 @@ export default function JoinFlow() {
 
   if (step === 'goal') return <GoalScreen onDone={load} />;
   if (step === 'card') return <CardScreen onBack={() => setStep('goal')} onMissingGoal={() => setStep('goal')} />;
+  if (step === 'connect') return (
+    <FormScreen title="Show that you’re you" intro="Connect one of these so people know who they’re talking to." action={<Button label="Sign out" kind="quiet" onPress={logout} />}>
+      <Accounts onChange={d => { if (Object.values(d.accounts ?? {}).some(a => a.connected)) load(); }} />
+    </FormScreen>);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      {step === 'connect'
-        ? <Empty title="Connect an account first" text="To finish joining, connect LinkedIn or a work email on our website, then come back here." action="Open the website" onPress={() => Linking.openURL(`${SITE}/onboarding`)} />
-        : problem ? <Empty title="We couldn’t load your profile" text={problem} action="Try again" onPress={load} /> : <Loading />}
-      {(problem || step === 'connect') && <View style={{ padding: 22 }}>{step === 'connect' && <Button label="I’ve connected it" onPress={load} />}<Button label="Sign out" kind="quiet" onPress={logout} /></View>}
+      {problem ? <Empty title="We couldn’t load your profile" text={problem} action="Try again" onPress={load} /> : <Loading />}
+      {!!problem && <View style={{ padding: 22 }}><Button label="Sign out" kind="quiet" onPress={logout} /></View>}
     </SafeAreaView>
   );
 }
