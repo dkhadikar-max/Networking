@@ -82,7 +82,7 @@ export default function ChatListScreen({ navigation }) {
         <View style={s.center}>
           <Text style={s.emptyIcon}>◎</Text>
           <Text style={s.emptyH}>{loadError ? 'Could not load chats' : 'No conversations yet'}</Text>
-          <Text style={s.emptySub}>{loadError ? 'Check your connection and try again shortly.' : 'Swipe right on Discover to connect with people.'}</Text>
+          <Text style={s.emptySub}>{loadError ? 'Check your connection and try again shortly.' : 'Connect with people on Discover to start a chat.'}</Text>
         </View>
       ) : (
         <FlatList

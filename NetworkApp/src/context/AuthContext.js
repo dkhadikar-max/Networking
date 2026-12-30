@@ -23,7 +23,7 @@ async function syncNotifications(ask) {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted' && ask) ({ status } = await Notifications.requestPermissionsAsync());
     if (status !== 'granted') return;
-    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Matches and messages', importance: Notifications.AndroidImportance.HIGH, lightColor: '#157A6E' });
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Connections and messages', importance: Notifications.AndroidImportance.HIGH, lightColor: '#157A6E' });
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId: PROJECT_ID });
     if (data) await api.post('/api/me/push-token', { token: data });
   } catch { /* the app works without notifications */ }

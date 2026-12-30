@@ -29,7 +29,7 @@ export default function RolesHubPage() {
   const schema = webPageSchema(
     'Professional Networking by Role in India',
     `${APP_URL}/roles`,
-    'Connect with founders, engineers, designers, investors, mentors, and freelancers through intent-based matching on Build Your Network.',
+    'Connect with founders, engineers, designers, investors, mentors, and freelancers through intent-based discovery on Build Your Network.',
     [{ name: 'Roles', url: `${APP_URL}/roles` }],
   );
 

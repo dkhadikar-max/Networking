@@ -93,7 +93,7 @@ export default function EditProfileScreen({ navigation }) {
       <View style={{ marginBottom: 16 }}><Chips>{INTERESTS.map(i => <Chip key={i} label={i} on={f.interests.includes(i)} onPress={() => set({ interests: f.interests.includes(i) ? f.interests.filter(x => x !== i) : [...f.interests, i] })} />)}</Chips></View>
       <Words label="Another interest" items={own} onChange={list => set({ interests: [...f.interests.filter(i => INTERESTS.includes(i)), ...list] })} placeholder="e.g. Robotics" />
       <Words label="Skills" items={f.skills} onChange={skills => set({ skills })} placeholder="e.g. Product design" />
-      {user.why_now_enabled && <View><T kind="heading">Why now</T><T kind="small" style={{ marginBottom: 14 }}>Optional. People you match with see this for seven days, to help you both start talking.</T>
+      {user.why_now_enabled && <View><T kind="heading">Why now</T><T kind="small" style={{ marginBottom: 14 }}>Optional. People you connect with see this for seven days, to help you both start talking.</T>
         {line('right_now', 'Right now I’m…', { maxLength: 140, placeholder: 'getting ready for European customers' })}
         <T kind="label">How you can help</T><View style={{ marginBottom: 12 }}><Chips>{HELP_MODES.map(([k, label]) => <Chip key={k} label={label} on={f.modes.includes(k)} onPress={() => set({ modes: f.modes.includes(k) ? f.modes.filter(m => m !== k) : [...f.modes, k] })} />)}</Chips></View>
         {line('topic', 'With what?', { maxLength: 60, placeholder: 'e.g. customer onboarding' })}

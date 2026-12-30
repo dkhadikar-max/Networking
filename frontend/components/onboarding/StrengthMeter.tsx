@@ -21,10 +21,10 @@ export default function StrengthMeter({ profile }: { profile: StrengthInput }) {
       </div>
       <p className="ob-meter-note">
         {ready
-          ? 'You can connect with anyone you like. More detail still means better matches.'
+          ? 'You can connect with anyone you like. More detail still means better suggestions.'
           : toDo
-            ? `To connect with people: ${toDo}. You can browse matches either way.`
-            : 'You can browse matches now.'}
+            ? `To connect with people: ${toDo}. You can browse people either way.`
+            : 'You can browse people now.'}
       </p>
     </div>
   );

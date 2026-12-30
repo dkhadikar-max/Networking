@@ -250,7 +250,7 @@
               <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             </div>
             <div class="flex-1">
-              <h3 class="font-display font-bold text-gray-900 text-base">200 swipes per day</h3>
+              <h3 class="font-display font-bold text-gray-900 text-base">200 connects per day</h3>
               <p class="text-sm text-gray-500 mt-0.5">Up from 30 — discover <span class="font-semibold text-brand-600">6× more people</span></p>
             </div>
           </div>
@@ -259,7 +259,7 @@
               <svg class="w-5 h-5 text-rose-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
             </div>
             <div class="flex-1">
-              <h3 class="font-display font-bold text-gray-900 text-base">See who liked you</h3>
+              <h3 class="font-display font-bold text-gray-900 text-base">See who wants to connect with you</h3>
               <p class="text-sm text-gray-500 mt-0.5">Full profiles of everyone interested in you</p>
             </div>
           </div>
@@ -269,7 +269,7 @@
             </div>
             <div class="flex-1">
               <h3 class="font-display font-bold text-gray-900 text-base">20 priority messages/month</h3>
-              <p class="text-sm text-gray-500 mt-0.5">Reach anyone directly, even before matching</p>
+              <p class="text-sm text-gray-500 mt-0.5">Reach anyone directly, even before you connect</p>
             </div>
           </div>
           <div class="feature-row flex items-start gap-4 group cursor-default">
@@ -289,14 +289,14 @@
         <h2 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Free vs Premium</h2>
         <div class="space-y-2.5 text-sm">
           <div class="flex justify-between items-center">
-            <span class="text-gray-600">Daily swipes</span>
+            <span class="text-gray-600">Daily connects</span>
             <div class="flex gap-3 text-right">
               <span class="text-gray-400 w-12">30</span>
               <span class="font-bold text-brand-700 w-12">200</span>
             </div>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-gray-600">See who liked you</span>
+            <span class="text-gray-600">See who wants to connect with you</span>
             <div class="flex gap-3 text-right">
               <span class="text-gray-400 w-12">✗</span>
               <span class="font-bold text-brand-700 w-12">✓</span>
@@ -667,7 +667,7 @@
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Verification failed');
 
-      showOverlay('success', "You're Premium! 🎉", 'Your account has been upgraded. Enjoy unlimited swipes, see who liked you, and more.', 'Return to App', returnToApp);
+      showOverlay('success', "You're Premium! 🎉", 'Your account has been upgraded. Enjoy 200 connects a day, see who wants to connect with you, and more.', 'Return to App', returnToApp);
     } catch(e) {
       showOverlay('error', 'Verification Issue', 'Payment received but verification failed: ' + e.message + '. Contact support — you will not be double-charged.', 'Contact Support', () => { window.location.href = 'mailto:support@buildyournetwork.online'; });
     }

@@ -841,11 +841,11 @@ function generateCityPage(slug, city, BASE) {
     },
     {
       q: `How does Build Your Network work in ${city.name}?`,
-      a: `Professionals in ${city.name} create a free profile on Build Your Network, declare their intent — co-founder search, freelance work, career change, mentorship, or collaboration — and enable GPS-based location discovery. BYN surfaces people within their chosen radius who have declared matching intent. Both parties see each other's goals before the first message, making every introduction purposeful.`
+      a: `Professionals in ${city.name} create a free profile on Build Your Network, declare their intent — co-founder search, freelance work, career change, mentorship, or collaboration — and enable GPS-based location discovery. BYN surfaces people within their chosen radius who have declared relevant intent. Both parties see each other's goals before the first message, making every introduction purposeful.`
     },
     {
       q: `Is Build Your Network free in ${city.name}?`,
-      a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your mobile browser. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.`
+      a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your mobile browser. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.`
     }
   ];
 
@@ -1095,8 +1095,8 @@ function generateGlobalCityPage(slug, city, BASE) {
     { q: `Who uses Build Your Network in ${city.name}?`, a: `BYN is used by startup founders, freelancers, consultants, career changers, remote workers, mentors, and investors in ${city.name}. Anyone who wants to build genuine professional relationships based on shared goals — not cold outreach — will find value on BYN.` },
     { q: `Are there mentors, investors, and collaborators in ${city.name} on Build Your Network?`, a: `Yes. Investors set their intent to 'Angel Investing', mentors to 'Open to Advising', freelancers to 'Available for Projects'. Filter by intent in ${city.name} to see exactly who is open and to what — no guessing, no cold messages.` },
     { q: `What professional ecosystem exists in ${city.name}?`, a: `${city.name}'s professional ecosystem is strong in ${city.ecosystem}. Key institutions include ${city.hubs}. ${city.excerpt}` },
-    { q: `How does Build Your Network work in ${city.name}?`, a: `Professionals in ${city.name} create a free profile, declare their intent — co-founder search, freelance, career change, mentoring, investing — and enable GPS-based discovery. BYN surfaces people within their chosen radius who have declared matching intent. Both parties see each other's goals before the first message.` },
-    { q: `Is Build Your Network free in ${city.name}?`, a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your browser. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+    { q: `How does Build Your Network work in ${city.name}?`, a: `Professionals in ${city.name} create a free profile, declare their intent — co-founder search, freelance, career change, mentoring, investing — and enable GPS-based discovery. BYN surfaces people within their chosen radius who have declared relevant intent. Both parties see each other's goals before the first message.` },
+    { q: `Is Build Your Network free in ${city.name}?`, a: `Yes. Build Your Network is free in ${city.name} — 30 daily connection requests, direct messaging, and location-based discovery at no cost. No install required; works in your browser. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
   ];
 
   const faqJsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
@@ -1308,7 +1308,7 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
       faqs: [
         { q: `How do I find startup founders in ${cn}?`, a: `Join Build Your Network free, enable location discovery, and set your radius to cover ${cn}. BYN shows you founders in ${cn} who are actively building and open to connections — filtered by intent, industry, and skills. No cold outreach needed.` },
         { q: `What are startup founders in ${cn} building?`, a: `${cn} founders are predominantly building in ${city.ecosystem}. ${city.excerpt} On Build Your Network, each founder lists their current project, skills, and intent — giving you full context before the first conversation.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
         { q: `How is BYN different from LinkedIn for finding founders in ${cn}?`, a: `LinkedIn shows you job titles and work history. BYN shows you what founders in ${cn} are actively building and what they need right now. Intent-based discovery means you connect with people who are looking for exactly what you offer.` },
         { q: `Can I find co-founders in ${cn} through Build Your Network?`, a: `Yes. Set your intent to "Looking for Co-founder" and BYN will surface founders in ${cn} with complementary skills who are also open to co-founding. Filter by technical vs business background, industry, and distance.` },
         { q: `Are there networking events for founders in ${cn}?`, a: `Build Your Network is always-on discovery — unlike event platforms, you can find and message founders in ${cn} any time, not just at scheduled meetups. Key startup hubs in ${cn} include ${city.hubs}.` },
@@ -1337,33 +1337,33 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
         { q: `Are there angel investors in ${cn} on Build Your Network?`, a: `Yes. Investors in ${cn} use BYN to discover early-stage founders. They set their intent to "Angel Investing" — so when you filter by investor intent in ${cn}, you see exactly who is actively looking at new deals.` },
         { q: `What startup hubs and accelerators are in ${cn}?`, a: `Key startup infrastructure in ${cn} includes ${city.hubs}. ${city.excerpt}` },
         { q: `How is Build Your Network different from other startup communities in ${cn}?`, a: `Most startup communities are event-based or passive directories. BYN is active — every member declares their current intent, so you know who is open to co-founding, who is mentoring, and who is investing, right now.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you for faster introductions.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you for faster introductions.` },
       ],
       breadLabel: city.hubLabel, breadPath: city.hubPage,
       ctaH: `Join ${cn}'s Startup Community`, ctaP: 'Free. No app download needed.',
     },
     'find-cofounders-': {
       title:    `Find a Co-Founder in ${cn} — Build Your Network`,
-      metaDesc: `Find your co-founder in ${cn}. Build Your Network matches startup founders in ${cn} based on complementary skills and intent. Free to join. No install required.`,
+      metaDesc: `Find your co-founder in ${cn}. Build Your Network connects startup founders in ${cn} based on complementary skills and intent. Free to join. No install required.`,
       canonical: `${BASE}/find-cofounders-${slug}`,
       tag:      `Find Co-founders in ${cn}`,
       h1:       `Find Your <span>Co-Founder</span> in ${cn}`,
-      lead:     `Build Your Network matches founders in ${cn} who are actively looking for a co-founder. Set your skills, declare your intent, and get surfaced to founders in ${cn} with complementary profiles — no cold email required.`,
+      lead:     `Build Your Network connects founders in ${cn} who are actively looking for a co-founder. Set your skills, declare your intent, and get surfaced to founders in ${cn} with complementary profiles — no cold email required.`,
       answerH2: `How to find a co-founder in ${cn}`,
       answerP:  [`The best co-founders come from warm connections in your ecosystem. ${cn} has a strong startup base across ${city.ecosystem}, supported by ${city.hubs}.`,
-                 `Build Your Network makes co-founder discovery in ${cn} intent-driven: both parties declare they're looking for a co-founder before the match is made. This filters out passive networkers and surfaces only founders who are actively building and ready to partner.`],
+                 `Build Your Network makes co-founder discovery in ${cn} intent-driven: both parties declare they're looking for a co-founder before they are introduced. This filters out passive networkers and surfaces only founders who are actively building and ready to partner.`],
       cards: [
-        { icon: '🧩', h: 'Skill-based matching',      p: `Tell BYN your skills and what you're building. It surfaces co-founder candidates in ${cn} with complementary profiles.` },
-        { icon: '🤝', h: 'Both sides declare intent', p: 'Co-founder matches only happen when both founders have declared they\'re looking — no wasted conversations.' },
+        { icon: '🧩', h: 'Skill-based discovery',      p: `Tell BYN your skills and what you're building. It surfaces co-founder candidates in ${cn} with complementary profiles.` },
+        { icon: '🤝', h: 'Both sides declare intent', p: 'Co-founder introductions only happen when both founders have declared they\'re looking — no wasted conversations.' },
         { icon: '📍', h: `${cn} proximity filter`,    p: `Filter by distance within ${cn} to find co-founders you can meet in person for the early-stage work that matters.` },
       ],
       faqs: [
         { q: `How do I find a co-founder in ${cn}?`, a: `Join Build Your Network free, set your intent to "Looking for Co-founder", add your skills and startup description, and enable location discovery in ${cn}. BYN surfaces founders in ${cn} with complementary skills who are also looking for a co-founder. You can filter by distance — 10 km, 50 km, or 200 km.` },
         { q: `What skills should I look for in a co-founder in ${cn}?`, a: `The most common co-founder pairings in ${cn}'s ecosystem are technical + business (a developer and a GTM founder), or domain expert + operator. In ${cn}'s ${city.ecosystem} space, look for complementary expertise rather than duplicate skills. BYN lets you filter by skill category.` },
         { q: `Is it safe to connect with co-founders on Build Your Network?`, a: `Yes. Every BYN member has a verified profile with their intent, current project, and background visible before you connect. You can review their profile, see their skills and what they're building, and message them directly — all before any commitment.` },
-        { q: `How long does it take to find a co-founder in ${cn} on BYN?`, a: `Most founders on BYN receive their first relevant co-founder match within 48 hours of setting up a complete profile. Response rates are higher than LinkedIn DMs because both parties have declared matching intent before the connection request.` },
+        { q: `How long does it take to find a co-founder in ${cn} on BYN?`, a: `Most founders on BYN receive their first relevant co-founder introduction within 48 hours of setting up a complete profile. Response rates are higher than LinkedIn DMs because both parties have declared relevant intent before the connection request.` },
         { q: `Are there technical co-founders available in ${cn}?`, a: `Yes. ${cn} has a strong talent base across ${city.ecosystem}, and BYN has profiles from engineers, product managers, designers, and domain experts in the city. Filter by skill (engineering, product, design, finance, marketing) to find the right complement for your startup.` },
-        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders. Free accounts include profile creation, co-founder matching, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders. Free accounts include profile creation, co-founder search, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
       ],
       breadLabel: 'Find Co-founders', breadPath: 'find-cofounders',
       ctaH: `Find Your Co-Founder in ${cn}`, ctaP: 'Free. Works in your browser — no download needed.',
@@ -1384,12 +1384,12 @@ function generateGlobalCityIntentPage(slug, city, BASE, pattern) {
         { icon: '🏙️', h: `${cn} ecosystem access`,  p: `GPS-based discovery surfaces people in ${cn} within your chosen radius — 10 km to 200 km.` },
       ],
       faqs: [
-        { q: `How do I do startup networking in ${cn}?`, a: `Join Build Your Network free, set your location to ${cn}, and declare your intent. BYN immediately surfaces people in ${cn} who match your intent — no event required, no cold email.` },
+        { q: `How do I do startup networking in ${cn}?`, a: `Join Build Your Network free, set your location to ${cn}, and declare your intent. BYN immediately surfaces people in ${cn} who fit your intent — no event required, no cold email.` },
         { q: `What startup networking events happen in ${cn}?`, a: `${cn} has regular startup events through ${city.hubs}. Beyond events, Build Your Network provides always-on networking — you can discover and connect with founders, investors, and mentors in ${cn} any day of the week.` },
         { q: `How do I meet angel investors through startup networking in ${cn}?`, a: `On Build Your Network, investors in ${cn} set their intent to "Angel Investing". Filter by investor intent in your city radius and you'll see exactly which investors in ${cn} are actively looking at new investments — and you can message them directly.` },
         { q: `Is Build Your Network better than LinkedIn for startup networking in ${cn}?`, a: `For startup-specific networking, yes. LinkedIn shows past jobs; BYN shows current intent. Every member in ${cn} on BYN has declared what they need right now — co-founder, mentor, investor, or collaborator — making connections significantly more likely to convert.` },
         { q: `How do I find mentors for my startup in ${cn}?`, a: `On BYN, mentors in ${cn} set their intent to "Open to Advising". Filter by mentor intent and your city to see exactly who is available. ${cn} has experienced operators across ${city.ecosystem} — many of whom actively mentor early-stage founders via BYN.` },
-        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
       ],
       breadLabel: 'Networking for Founders', breadPath: 'networking-for-founders',
       ctaH: `Start Networking in ${cn}`, ctaP: 'Free. No install required.',
@@ -1499,16 +1499,16 @@ function generateHubPage(region, cities, BASE) {
 
   const faqs = isUS ? [
     { q: 'What is the best networking platform for startup founders in the US?', a: 'Build Your Network (BYN) is a free intent-based networking platform for startup founders in the United States. Unlike LinkedIn, BYN is built specifically for founder discovery — every member declares their current intent (co-founder search, angel investing, mentoring) so every connection is purposeful. Available across San Francisco, New York, Austin, Boston, Seattle, Los Angeles, Chicago, Miami, Denver, and Atlanta.' },
-    { q: 'How do I find a co-founder in the United States?', a: 'Join Build Your Network free, set your intent to "Looking for Co-founder", and enable location discovery. BYN surfaces founders across US cities with complementary skills who are actively seeking co-founders. Filter by city, distance, skills, and industry to find your match.' },
+    { q: 'How do I find a co-founder in the United States?', a: 'Join Build Your Network free, set your intent to "Looking for Co-founder", and enable location discovery. BYN surfaces founders across US cities with complementary skills who are actively seeking co-founders. Filter by city, distance, skills, and industry to find your fit.' },
     { q: 'Is Build Your Network available across the United States?', a: 'Yes. Build Your Network is available in all US cities. The platform uses GPS-based discovery — so whether you are in San Francisco, New York, Austin, Boston, or any other city, you can discover founders, mentors, and investors within your chosen radius.' },
     { q: 'How is BYN different from LinkedIn for US startup networking?', a: 'LinkedIn shows professional history. BYN shows current intent — what each founder is building and what they need right now. This intent-based discovery dramatically increases the quality and conversion rate of networking connections for US founders.' },
-    { q: 'Is Build Your Network free for US founders?', a: 'Yes. Build Your Network is free for founders across the United States — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.' },
+    { q: 'Is Build Your Network free for US founders?', a: 'Yes. Build Your Network is free for founders across the United States — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.' },
   ] : [
     { q: 'What is the best networking platform for startup founders in Europe?', a: 'Build Your Network (BYN) is a free intent-based networking platform for startup founders across Europe. Unlike LinkedIn, BYN is built specifically for founder discovery — every member declares their current intent (co-founder search, angel investing, mentoring) so every connection is purposeful. Available across London, Berlin, Amsterdam, Stockholm, Paris, Dublin, Barcelona, Helsinki, and Zurich.' },
     { q: 'How do I find a co-founder in Europe?', a: 'Join Build Your Network free, set your intent to "Looking for Co-founder", and enable location discovery. BYN surfaces founders across European cities with complementary skills who are actively seeking co-founders. Filter by city, distance, skills, and industry.' },
     { q: 'Is Build Your Network available across Europe?', a: 'Yes. Build Your Network is available in all major European startup cities. The platform uses GPS-based discovery — so whether you are in London, Berlin, Paris, Amsterdam, Stockholm, or Dublin, you can discover founders, mentors, and investors within your chosen radius.' },
     { q: 'How is BYN different from LinkedIn for European startup networking?', a: 'LinkedIn shows professional history. BYN shows current intent — what each founder is building and what they need right now. This intent-based approach dramatically increases the quality and conversion rate of networking connections for European founders.' },
-    { q: 'Is Build Your Network free for European founders?', a: 'Yes. Build Your Network is free for founders across Europe — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.' },
+    { q: 'Is Build Your Network free for European founders?', a: 'Yes. Build Your Network is free for founders across Europe — including 30 daily connection requests, GPS-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.' },
   ];
 
   const faqJsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
@@ -1820,7 +1820,7 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
       faqs: [
         { q: `How do I find startup founders in ${cn}?`, a: `Join Build Your Network free, enable location discovery, and set your radius to cover ${cn}. BYN shows you founders in ${cn} who are actively building and open to connections — filtered by intent, industry, and skills. No cold outreach needed.` },
         { q: `What are startup founders in ${cn} building?`, a: `${cn} founders are predominantly building in ${city.ecosystem}. ${city.excerpt} On Build Your Network, each founder lists their current project, skills, and intent — giving you full context before the first conversation.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Build Your Network is free for founders in ${cn} — create a profile, set your intent, and discover other founders in your city at no cost. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
         { q: `How is BYN different from LinkedIn for finding founders in ${cn}?`, a: `LinkedIn shows you job titles and work history. BYN shows you what founders in ${cn} are actively building and what they need right now. Intent-based discovery means you connect with people who are looking for exactly what you offer.` },
         { q: `Can I find co-founders in ${cn} through Build Your Network?`, a: `Yes. Set your intent to "Looking for Co-founder" and BYN will surface founders in ${cn} with complementary skills who are also open to co-founding. Filter by technical vs business background, industry, and distance.` },
         { q: `Are there networking events for founders in ${cn}?`, a: `Build Your Network is always-on discovery — unlike event platforms, you can find and message founders in ${cn} any time, not just at scheduled meetups. Key startup hubs in ${cn} include ${city.hubs}.` },
@@ -1849,33 +1849,33 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { q: `Are there angel investors in ${cn} on Build Your Network?`, a: `Yes. Investors in ${cn} use BYN to discover early-stage founders. They set their intent to "Angel Investing" or "Looking to Invest" — so when you filter by investor intent in ${cn}, you see exactly who is actively looking at new deals.` },
         { q: `What startup hubs and accelerators are in ${cn}?`, a: `Key startup infrastructure in ${cn} includes ${city.hubs}. ${city.excerpt}` },
         { q: `How is Build Your Network different from other startup communities in ${cn}?`, a: `Most startup communities are event-based or passive directories. BYN is active — every member declares their current intent, so you know who is open to co-founding, who is mentoring, and who is investing, right now. No guessing, no cold DMs.` },
-        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who liked you for faster introductions.` },
+        { q: `Is Build Your Network free for founders in ${cn}?`, a: `Yes. Free accounts include profile creation, intent setting, location-based discovery, and direct messaging. Premium plans unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you for faster introductions.` },
       ],
       breadLabel: 'Startup Community India', breadPath: 'startup-community-india',
       ctaH: `Join ${cn}'s Startup Community`, ctaP: 'Free. No app download needed.',
     },
     'find-cofounders-': {
       title:    `Find a Co-Founder in ${cn} — Build Your Network`,
-      metaDesc: `Find your co-founder in ${cn}. Build Your Network matches startup founders in ${cn} based on complementary skills and intent. Free to join. No install required.`,
+      metaDesc: `Find your co-founder in ${cn}. Build Your Network connects startup founders in ${cn} based on complementary skills and intent. Free to join. No install required.`,
       canonical: `${BASE}/find-cofounders-${slug}`,
       tag:      `Find Co-founders in ${cn}`,
       h1:       `Find Your <span>Co-Founder</span> in ${cn}`,
-      lead:     `Build Your Network matches founders in ${cn} who are actively looking for a co-founder. Set your skills, declare your intent, and get surfaced to founders in ${cn} with complementary profiles — no cold email required.`,
+      lead:     `Build Your Network connects founders in ${cn} who are actively looking for a co-founder. Set your skills, declare your intent, and get surfaced to founders in ${cn} with complementary profiles — no cold email required.`,
       answerH2: `How to find a co-founder in ${cn}`,
       answerP:  [`The best co-founders come from warm connections in your ecosystem. ${cn} has a strong startup base across ${city.ecosystem}, supported by ${city.hubs}.`,
-                 `Build Your Network makes co-founder discovery in ${cn} intent-driven: both parties declare they're looking for a co-founder before the match is made. This filters out passive networkers and surfaces only founders who are actively building and ready to partner.`],
+                 `Build Your Network makes co-founder discovery in ${cn} intent-driven: both parties declare they're looking for a co-founder before they are introduced. This filters out passive networkers and surfaces only founders who are actively building and ready to partner.`],
       cards: [
-        { icon: '🧩', h: 'Skill-based matching',       p: `Tell BYN your skills and what you're building. It surfaces co-founder candidates in ${cn} with complementary profiles.` },
-        { icon: '🤝', h: 'Both sides declare intent',  p: 'Co-founder matches only happen when both founders have declared they\'re looking — no wasted conversations.' },
+        { icon: '🧩', h: 'Skill-based discovery',       p: `Tell BYN your skills and what you're building. It surfaces co-founder candidates in ${cn} with complementary profiles.` },
+        { icon: '🤝', h: 'Both sides declare intent',  p: 'Co-founder introductions only happen when both founders have declared they\'re looking — no wasted conversations.' },
         { icon: '📍', h: `${cn} proximity filter`,     p: `Filter by distance within ${cn} to find co-founders you can meet in person for the early-stage work that matters.` },
       ],
       faqs: [
         { q: `How do I find a co-founder in ${cn}?`, a: `Join Build Your Network free, set your intent to "Looking for Co-founder", add your skills and startup description, and enable location discovery in ${cn}. BYN surfaces founders in ${cn} with complementary skills who are also looking for a co-founder. You can filter by distance — 10 km, 50 km, or 200 km.` },
         { q: `What skills should I look for in a co-founder in ${cn}?`, a: `The most common co-founder pairings in ${cn}'s ecosystem are technical + business (a developer and a GTM founder), or domain expert + operator. In ${cn}'s ${city.ecosystem} space, look for complementary expertise rather than duplicate skills. BYN lets you filter by skill category.` },
         { q: `Is it safe to connect with co-founders on Build Your Network?`, a: `Yes. Every BYN member has a verified profile with their intent, current project, and background visible before you connect. You can review their profile, see their skills and what they're building, and message them directly — all before any commitment.` },
-        { q: `How long does it take to find a co-founder in ${cn} on BYN?`, a: `Most founders on BYN receive their first relevant co-founder match within 48 hours of setting up a complete profile. Response rates are higher than LinkedIn DMs because both parties have declared matching intent before the connection request.` },
+        { q: `How long does it take to find a co-founder in ${cn} on BYN?`, a: `Most founders on BYN receive their first relevant co-founder introduction within 48 hours of setting up a complete profile. Response rates are higher than LinkedIn DMs because both parties have declared relevant intent before the connection request.` },
         { q: `Are there technical co-founders available in ${cn}?`, a: `Yes. ${cn} has a strong talent base across ${city.ecosystem}, and BYN has profiles from engineers, product managers, designers, and domain experts in the city. Filter by skill (engineering, product, design, finance, marketing) to find the right complement for your startup.` },
-        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders in India. Free accounts include profile creation, co-founder matching, and direct messaging. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `What is Build Your Network and is it free?`, a: `Build Your Network (BYN) is a free intent-based networking platform for startup founders in India. Free accounts include profile creation, co-founder search, and direct messaging. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
       ],
       breadLabel: 'Find Co-founders', breadPath: 'find-cofounders',
       ctaH: `Find Your Co-Founder in ${cn}`, ctaP: 'Free. Works in your browser — no download needed.',
@@ -1896,12 +1896,12 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { icon: '🏙️', h: `${cn} ecosystem access`,    p: `GPS-based discovery surfaces people in ${cn} within your chosen radius — 10 km to 200 km.` },
       ],
       faqs: [
-        { q: `How do I do startup networking in ${cn}?`, a: `Join Build Your Network free, set your location to ${cn}, and declare your intent (looking for a co-founder, open to investing, seeking mentorship, etc.). BYN immediately surfaces people in ${cn} who match your intent — no event required, no cold email.` },
+        { q: `How do I do startup networking in ${cn}?`, a: `Join Build Your Network free, set your location to ${cn}, and declare your intent (looking for a co-founder, open to investing, seeking mentorship, etc.). BYN immediately surfaces people in ${cn} who fit your intent — no event required, no cold email.` },
         { q: `What startup networking events happen in ${cn}?`, a: `${cn} has regular startup events through ${city.hubs}. Beyond events, Build Your Network provides always-on networking — you can discover and connect with founders, investors, and mentors in ${cn} any day of the week, not just at scheduled meetups.` },
         { q: `How do I meet angel investors through startup networking in ${cn}?`, a: `On Build Your Network, investors in ${cn} set their intent to "Angel Investing" or "Open to Deals". Filter by investor intent in your city radius and you'll see exactly which investors in ${cn} are actively looking at new investments — and you can message them directly.` },
         { q: `Is Build Your Network better than LinkedIn for startup networking in ${cn}?`, a: `For startup-specific networking, yes. LinkedIn shows past jobs; BYN shows current intent. Every member in ${cn} on BYN has declared what they need right now — co-founder, mentor, investor, or collaborator — making connections significantly more likely to convert.` },
         { q: `How do I find mentors for my startup in ${cn}?`, a: `On BYN, mentors in ${cn} set their intent to "Open to Advising". Filter by mentor intent and your city to see exactly who is available. ${cn} has experienced operators across ${city.ecosystem} — many of whom actively mentor early-stage founders via BYN.` },
-        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `Is Build Your Network free for startup networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start connecting with founders, investors, and mentors in ${cn} at no cost. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
       ],
       breadLabel: 'Networking for Founders', breadPath: 'networking-for-founders',
       ctaH: `Start Networking in ${cn}`, ctaP: 'Free. No install required.',
@@ -1922,12 +1922,12 @@ function generateCityIntentPage(slug, city, BASE, pattern) {
         { icon: '🤝', h: 'Every type of professional', p: 'Founders, freelancers, career changers, mentors, investors — all declaring intent so every connection is purposeful.' },
       ],
       faqs: [
-        { q: `How do I build a professional network in ${cn}?`, a: `Join Build Your Network free, set your location to ${cn}, and declare your intent — whether that is finding a job, landing clients, changing careers, mentoring, or co-founding. BYN surfaces professionals in ${cn} who match your goals, GPS-filtered to your chosen radius.` },
+        { q: `How do I build a professional network in ${cn}?`, a: `Join Build Your Network free, set your location to ${cn}, and declare your intent — whether that is finding a job, landing clients, changing careers, mentoring, or co-founding. BYN surfaces professionals in ${cn} who fit your goals, GPS-filtered to your chosen radius.` },
         { q: `Who uses Build Your Network in ${cn}?`, a: `BYN is used by startup founders, freelancers, consultants, career changers, remote workers, mentors, and investors in ${cn}. Anyone building a professional network in ${cn} based on shared goals — not cold outreach — will find value on BYN.` },
         { q: `Is Build Your Network better than LinkedIn for professional networking in ${cn}?`, a: `For intent-based networking, yes. LinkedIn shows past jobs; BYN shows current goals. Every member in ${cn} on BYN has declared what they need right now — making connections far more likely to be relevant and reciprocal.` },
         { q: `Can freelancers use Build Your Network in ${cn}?`, a: `Yes. Freelancers and consultants in ${cn} use BYN to find clients, collaborators, and referral partners. Set your intent to "Available for Projects" and your skills — BYN surfaces people in ${cn} who are looking for exactly what you offer.` },
         { q: `How do I find a mentor in ${cn}?`, a: `On BYN, mentors in ${cn} set their intent to "Open to Advising". Filter by mentor intent to see exactly who is available in ${cn} and open to new mentoring relationships.` },
-        { q: `Is Build Your Network free for professional networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start building your professional network in ${cn} at no cost. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who liked you.` },
+        { q: `Is Build Your Network free for professional networking in ${cn}?`, a: `Yes. Build Your Network is free — create a profile, set your intent, and start building your professional network in ${cn} at no cost. Premium plans (₹249/month) unlock 200 daily connections, 20 priority messages a month, and seeing who wants to connect with you.` },
       ],
       breadLabel: 'Networking for Professionals', breadPath: 'professional-networking',
       ctaH: `Build Your Network in ${cn}`, ctaP: 'Free. No install required.',
@@ -2037,20 +2037,20 @@ const CATEGORY_INTENTS = {
     title:   (c) => `Founder Networking in ${c.name} — Connect with Startups | BYN`,
     metaDesc:(c) => `Connect with startup founders in ${c.name} on Build Your Network. Free intent-based networking platform for early-stage founders in ${c.name}, ${c.state} — find co-founders, mentors, and investors.`,
     h1:      (c) => `Founder Networking in ${c.name}`,
-    answer:  (c) => `<strong>Build Your Network (BYN)</strong> is the free networking platform for startup founders in ${c.name}. It matches founders based on declared intent — whether you're looking for a co-founder, mentor, or investor — using GPS-based discovery across ${c.name}, ${c.state}.`,
-    lead:    (c) => `${c.excerpt} BYN connects you with the right founders in ${c.name} — no cold outreach, no noise. Just intent-matched introductions.`,
+    answer:  (c) => `<strong>Build Your Network (BYN)</strong> is the free networking platform for startup founders in ${c.name}. It connects founders based on declared intent — whether you're looking for a co-founder, mentor, or investor — using GPS-based discovery across ${c.name}, ${c.state}.`,
+    lead:    (c) => `${c.excerpt} BYN connects you with the right founders in ${c.name} — no cold outreach, no noise. Just intent-based introductions.`,
     sections: [
       { h2: 'Why Founder Networking Requires Intent',        p: (c) => `Traditional platforms optimize for connections. BYN optimizes for outcomes. Founders in ${c.name} declare what they're building and who they need — making every introduction purposeful.` },
       { h2: 'How BYN Works for Founders',                   p: (c) => `Create a free profile, add your startup and intent, and BYN surfaces relevant founders in ${c.name}. GPS-based discovery means you connect with people building near you.` },
       { h2: 'Founder Community in ${c.name}',               p: (c) => `${c.name}'s startup ecosystem — anchored by ${c.hubs} — is built on ${c.ecosystem}. BYN gives you direct access to this community.` },
     ],
     faqs: (c) => [
-      { q:`How do startup founders network in ${c.name}?`,        a:`Founders in ${c.name} network through events at ${c.hubs} and intent-based platforms like BYN — which matches you by what you're building and what you need, not just who you know.` },
+      { q:`How do startup founders network in ${c.name}?`,        a:`Founders in ${c.name} network through events at ${c.hubs} and intent-based platforms like BYN — which connects you by what you're building and what you need, not just who you know.` },
       { q:`Is BYN free for founders in ${c.name}?`,               a:`Yes. BYN is completely free for founders in ${c.name}. Create a profile, declare your intent, and start connecting today.` },
-      { q:`Can I find a co-founder through founder networking in ${c.name}?`, a:`Yes. BYN's founder networking in ${c.name} is built for co-founder search — filter by skills, commitment level, and domain to find your match.` },
+      { q:`Can I find a co-founder through founder networking in ${c.name}?`, a:`Yes. BYN's founder networking in ${c.name} is built for co-founder search — filter by skills, commitment level, and domain to find your fit.` },
       { q:`What startups are based in ${c.name}?`,                a:`${c.name} has a strong ${c.ecosystem} ecosystem. BYN helps you discover active founders building in these sectors.` },
     ],
-    related: ['startup-ecosystem', 'cofounder-matching', 'entrepreneur-networking'],
+    related: ['startup-ecosystem', 'cofounder-search', 'entrepreneur-networking'],
   },
   'entrepreneur-networking': {
     slug:    'entrepreneur-networking',
@@ -2061,34 +2061,34 @@ const CATEGORY_INTENTS = {
     lead:    (c) => `Entrepreneur networking in ${c.name} is more than exchanging business cards — it's about finding people who understand the founder journey. BYN connects ${c.name}'s entrepreneurial community based on what they're building.`,
     sections: [
       { h2: 'Entrepreneur vs Business Networking',              p: (c) => `Business networking is transactional. Entrepreneur networking is about finding people to build with. BYN's ${c.name} community is for builders, not networkers.` },
-      { h2: 'Finding Business Partners in ${c.name}',           p: (c) => `BYN's intent-based matching helps entrepreneurs in ${c.name} find co-founders, advisors, and early collaborators with aligned goals.` },
+      { h2: 'Finding Business Partners in ${c.name}',           p: (c) => `BYN's intent-based discovery helps entrepreneurs in ${c.name} find co-founders, advisors, and early collaborators with aligned goals.` },
       { h2: 'Entrepreneurship in ${c.name}',                    p: (c) => `${c.excerpt} BYN makes it easy to tap into ${c.name}'s entrepreneurial energy wherever you are in your journey.` },
     ],
     faqs: (c) => [
-      { q:`How do entrepreneurs network in ${c.name}?`,          a:`Entrepreneurs in ${c.name} network at events at ${c.hubs} and online platforms like BYN — which matches you based on business intent, not social connections.` },
+      { q:`How do entrepreneurs network in ${c.name}?`,          a:`Entrepreneurs in ${c.name} network at events at ${c.hubs} and online platforms like BYN — which connects you based on business intent, not social connections.` },
       { q:`Is BYN for MSME and SMB entrepreneurs in ${c.name}?`, a:`Yes. BYN welcomes founders at all stages — from early-stage startups to MSME owners building in ${c.name}.` },
       { q:`How is BYN different from LinkedIn for entrepreneurs?`,a:`LinkedIn optimises for career connections. BYN is built for entrepreneurs — you declare what you're building and what you need, and BYN surfaces relevant people in ${c.name}.` },
       { q:`What business communities exist in ${c.name}?`,       a:`${c.name} has an active ${c.ecosystem} business community anchored by ${c.hubs}. BYN extends this community digitally.` },
     ],
     related: ['founder-networking', 'startup-ecosystem', 'investor-networking'],
   },
-  'cofounder-matching': {
-    slug:    'cofounder-matching',
-    title:   (c) => `Co-founder Matching in ${c.name} — Find Your Co-founder | BYN`,
-    metaDesc:(c) => `Find a co-founder in ${c.name} with BYN's free matching platform. Filter by skills, commitment, and domain. GPS-based discovery across ${c.name}'s startup ecosystem.`,
-    h1:      (c) => `Co-founder Matching in ${c.name}`,
-    answer:  (c) => `<strong>Build Your Network (BYN)</strong> is a free co-founder matching platform for ${c.name}. Declare your skills and what you're building — BYN matches you with complementary co-founders in ${c.name} based on intent and skill-fit.`,
-    lead:    (c) => `Finding the right co-founder is the most important early decision a startup founder makes. BYN's co-founder matching in ${c.name} removes the noise — surfacing founders with complementary skills who are ready to build.`,
+  'cofounder-search': {
+    slug:    'cofounder-search',
+    title:   (c) => `Co-founder search in ${c.name} — Find Your Co-founder | BYN`,
+    metaDesc:(c) => `Find a co-founder in ${c.name} with BYN's free networking platform. Filter by skills, commitment, and domain. GPS-based discovery across ${c.name}'s startup ecosystem.`,
+    h1:      (c) => `Co-founder search in ${c.name}`,
+    answer:  (c) => `<strong>Build Your Network (BYN)</strong> is a free co-founder search platform for ${c.name}. Declare your skills and what you're building — BYN connects you with complementary co-founders in ${c.name} based on intent and skill-fit.`,
+    lead:    (c) => `Finding the right co-founder is the most important early decision a startup founder makes. BYN's co-founder search in ${c.name} removes the noise — surfacing founders with complementary skills who are ready to build.`,
     sections: [
       { h2: 'Technical vs Business Co-founder in ${c.name}',    p: (c) => `${c.name}'s ${c.ecosystem} ecosystem creates demand for both technical and business co-founders. BYN lets you filter by background and find the exact co-founder type your startup needs.` },
-      { h2: 'How Co-founder Matching Works on BYN',             p: (c) => `Declare what you're building and what kind of co-founder you need. BYN surfaces founders in ${c.name} with the complementary profile. No cold messages to random profiles.` },
+      { h2: 'How Co-founder search Works on BYN',             p: (c) => `Declare what you're building and what kind of co-founder you need. BYN surfaces founders in ${c.name} with the complementary profile. No cold messages to random profiles.` },
       { h2: 'Co-founder Ecosystem in ${c.name}',                p: (c) => `${c.excerpt} BYN connects you with co-founders embedded in ${c.name}'s startup community and ready to build.` },
     ],
     faqs: (c) => [
       { q:`How do I find a co-founder in ${c.name}?`,            a:`Join BYN free, describe your startup idea and what skills you're looking for. BYN surfaces co-founders in ${c.name} with complementary profiles — filter by technical/business background, domain, and commitment level.` },
       { q:`What should I look for in a co-founder in ${c.name}?`,a:`Look for complementary skills, shared commitment, aligned vision, and someone you can disagree with productively. BYN's profile system in ${c.name} lets you filter for these attributes before you connect.` },
       { q:`Where do founders meet co-founders in ${c.name}?`,    a:`Founders in ${c.name} find co-founders at hackathons, events at ${c.hubs}, and intent-based platforms like BYN where people explicitly declare their co-founder availability.` },
-      { q:`Is BYN free for co-founder matching in ${c.name}?`,   a:`Yes. BYN's co-founder matching is completely free in ${c.name}. Create a profile and start connecting today.` },
+      { q:`Is BYN free for co-founder search in ${c.name}?`,   a:`Yes. BYN's co-founder search is completely free in ${c.name}. Create a profile and start connecting today.` },
     ],
     related: ['founder-networking', 'startup-ecosystem', 'entrepreneur-networking'],
   },
@@ -2141,13 +2141,13 @@ const CATEGORY_INTENTS = {
     lead:    (c) => `Finding early-stage deal flow in ${c.name} requires being where founders are. BYN's intent-based platform surfaces founders who are actively raising — giving investors a direct pipeline to ${c.name}'s startup ecosystem.`,
     sections: [
       { h2: 'Angel Investing and Deal Flow in ${c.name}',      p: (c) => `${c.name}'s ${c.ecosystem} ecosystem is active for early-stage investment. BYN gives investors direct access to founders declaring their fundraising intent.` },
-      { h2: 'How BYN Works for Investors',                     p: (c) => `Create an investor profile on BYN, declare your investment focus and stage preference, and start connecting with founders in ${c.name} who match your thesis. No intermediaries.` },
+      { h2: 'How BYN Works for Investors',                     p: (c) => `Create an investor profile on BYN, declare your investment focus and stage preference, and start connecting with founders in ${c.name} who fit your thesis. No intermediaries.` },
       { h2: 'Investment Landscape in ${c.name}',               p: (c) => `${c.excerpt} BYN gives investors a direct channel to the most ambitious founders building in ${c.name} today.` },
     ],
     faqs: (c) => [
       { q:`How do angel investors find startups in ${c.name}?`,  a:`Angel investors in ${c.name} find startups at pitch events at ${c.hubs} and intent-based platforms like BYN — where founders explicitly declare their fundraising stage and goals.` },
       { q:`Is BYN useful for investors looking for deal flow in ${c.name}?`, a:`Yes. BYN's founder profiles include startup stage, sector, and fundraising intent — making it easy to identify relevant deal flow in ${c.name}.` },
-      { q:`What sectors are investors most active in ${c.name}?`, a:`${c.name}'s ${c.ecosystem} ecosystem drives investor interest. BYN lets you filter founders by sector and stage to find deal flow matching your thesis.` },
+      { q:`What sectors are investors most active in ${c.name}?`, a:`${c.name}'s ${c.ecosystem} ecosystem drives investor interest. BYN lets you filter founders by sector and stage to find deal flow that fits your thesis.` },
       { q:`How do investors connect with founders on BYN in ${c.name}?`, a:`Create a BYN investor profile with your focus areas and connect directly with founders in ${c.name} who are raising at your preferred stage.` },
     ],
     related: ['founder-networking', 'startup-ecosystem', 'entrepreneur-networking'],
@@ -2170,7 +2170,7 @@ const CATEGORY_INTENTS = {
       { q:`What startup hubs are in ${c.name}?`,                 a:`The key startup institutions in ${c.name} include ${c.hubs}. BYN complements these in-person hubs with year-round digital connectivity.` },
       { q:`Is BYN available in ${c.name}?`,                      a:`Yes. BYN uses GPS-based discovery to surface founders and builders in ${c.name}. It's free to join and works without a mobile app install.` },
     ],
-    related: ['founder-networking', 'cofounder-matching', 'investor-networking'],
+    related: ['founder-networking', 'cofounder-search', 'investor-networking'],
   },
 };
 
@@ -2314,7 +2314,7 @@ function makeCategoryRoute(catKey) {
 // Register 7 category routes × 43 cities = 301 programmatic pages
 app.get('/founder-networking-:city',     makeCategoryRoute('founder-networking'));
 app.get('/entrepreneur-networking-:city',makeCategoryRoute('entrepreneur-networking'));
-app.get('/cofounder-matching-:city',     makeCategoryRoute('cofounder-matching'));
+app.get('/cofounder-search-:city',     makeCategoryRoute('cofounder-search'));
 app.get('/freelancer-networking-:city',  makeCategoryRoute('freelancer-networking'));
 app.get('/creator-networking-:city',     makeCategoryRoute('creator-networking'));
 app.get('/investor-networking-:city',    makeCategoryRoute('investor-networking'));
@@ -2374,7 +2374,7 @@ const ARTICLES = [
     h1: 'How to Find a Co-Founder in India in 2026',
     intro: 'Finding a co-founder is one of the most consequential decisions you will make as an early-stage founder. The wrong co-founder is worse than no co-founder — misaligned incentives, equity disputes, and divergent work ethics can destroy a startup faster than a failed product.',
     sections: [
-      { h2: 'Where most Indian founders look for co-founders (and why it fails)', body: 'Most founders start with LinkedIn — and most get nowhere. LinkedIn has no co-founder intent filter. You are messaging professionals based on job titles, not on whether they are actively looking to start something. The response rate for cold LinkedIn DMs to potential co-founders is consistently under 5%.\n\nThe second most common approach is friends-of-friends — which works occasionally but limits your search to your existing social graph. You end up with someone familiar, not necessarily complementary.\n\nStartup events (Meetup, IIT/IIM entrepreneur fests, T-Hub events) produce occasional matches but are event-gated — your networking window is three hours once a month, and most attendees are there to learn, not to commit to a co-founder relationship.' },
+      { h2: 'Where most Indian founders look for co-founders (and why it fails)', body: 'Most founders start with LinkedIn — and most get nowhere. LinkedIn has no co-founder intent filter. You are messaging professionals based on job titles, not on whether they are actively looking to start something. The response rate for cold LinkedIn DMs to potential co-founders is consistently under 5%.\n\nThe second most common approach is friends-of-friends — which works occasionally but limits your search to your existing social graph. You end up with someone familiar, not necessarily complementary.\n\nStartup events (Meetup, IIT/IIM entrepreneur fests, T-Hub events) produce occasional introductions but are event-gated — your networking window is three hours once a month, and most attendees are there to learn, not to commit to a co-founder relationship.' },
       { h2: 'What actually works: intent-based co-founder discovery', body: 'The most effective co-founder searches in India now happen through platforms built for that specific use case. Build Your Network (BYN) is the only platform in India where founders explicitly set their intent to "Looking for Co-founder", making their need visible to others who want to partner.\n\nThis shifts the dynamic completely. Instead of cold-messaging someone who might be interested, you are connecting with someone who has already declared that they are actively looking. Response rates are dramatically higher — typically 40-60% on BYN vs under 5% on LinkedIn for the same ask.' },
       { h2: 'What to look for before you commit to a co-founder', body: 'Before any co-founder conversation becomes a commitment, evaluate four things:\n\n1. **Skill complementarity** — If you are technical, find a business co-founder. If you are business-focused, find a technical co-founder. Two business co-founders without a technical partner is a common early mistake in India.\n\n2. **Work style compatibility** — Are you both full-time? Are you both comfortable with ambiguity? Misaligned commitment levels (one full-time, one consulting) create resentment fast.\n\n3. **Domain fit** — Has your potential co-founder worked in your target domain? Domain knowledge matters less than you think early on, but industry relationships matter a lot.\n\n4. **Equity and legal clarity** — Have the equity, vesting, and IP assignment conversation before you start building anything together.' },
       { h2: 'The 90-day trial co-founder structure', body: 'The best way to evaluate a potential co-founder in India is a structured 90-day trial before any equity commitment. Agree on a project milestone — build a specific feature, close a specific number of customer conversations, or complete a market research document. Evaluate at the end.\n\nThis is standard practice at top accelerators like Y Combinator and has been adopted by many early-stage founders in India. It removes the pressure of a permanent commitment before you have seen how the person works under real conditions.' },
@@ -2494,7 +2494,7 @@ const ARTICLES = [
     sections: [
       { h2: 'Why engineers are reluctant to join early-stage startups in India', body: 'Senior engineers in India have significant opportunity cost. A software engineer with 5 years of experience at a product company in Bengaluru is earning ₹30-50L/year. Joining an early-stage startup for equity requires them to take a 40-70% salary cut and bet on a 5-7 year outcome.\n\nThis means your pitch to a technical co-founder needs to address the financial reality explicitly: What is the path to recovering their income? How much equity makes the risk worthwhile? What is the traction that makes this a credible bet?\n\nFounders who treat technical co-founder recruitment like they are doing the engineer a favor consistently fail to attract strong technical co-founders.' },
       { h2: 'The three types of technical co-founders available in India', body: '**The corporate engineer looking to build**: The most common profile — a 4-8 year engineering professional who has built significant skills at a product company and wants to apply them to something they own. Usually wants meaningful equity (20-35%), strong co-founder equity, and some path to market salary as the company grows.\n\n**The student / recent graduate**: High ambition, lower opportunity cost, lower immediate salary expectation. The risk is experience — building a startup requires navigating technical decisions that a senior engineer handles automatically.\n\n**The serial founder / ex-CTO**: Rare, expensive (equity-wise), and usually only interested in founders who have strong domain expertise or early traction. Best approached through warm introductions.' },
-      { h2: 'Where to find technical co-founders in India today', body: 'Ranked by effectiveness:\n\n1. **Intent-based platforms (Build Your Network)**: The most direct route — engineers who have declared "Looking for Co-founder" intent are already in search mode. GPS filtering lets you find technical co-founders in your city.\n\n2. **IIT/BITS/NIT alumni networks**: The highest-trust shortcut. A shared institution creates implicit credibility that cold outreach cannot replicate.\n\n3. **Hackathons**: AngelHack India, HackInOut, and university hackathons consistently produce co-founder matches. Spend a weekend building with someone before you commit to a multi-year relationship.\n\n4. **Freelance platforms**: Upwork and Toptal occasionally produce co-founder matches, but the dynamic starts commercially, which makes the transition to equity partnership awkward.\n\n5. **LinkedIn (with a very specific approach)**: Not "would you like to co-found?" but "I am building X, we have [traction], I am looking for a technical co-founder who has done [specific thing] — is that something you are exploring?"' },
+      { h2: 'Where to find technical co-founders in India today', body: 'Ranked by effectiveness:\n\n1. **Intent-based platforms (Build Your Network)**: The most direct route — engineers who have declared "Looking for Co-founder" intent are already in search mode. GPS filtering lets you find technical co-founders in your city.\n\n2. **IIT/BITS/NIT alumni networks**: The highest-trust shortcut. A shared institution creates implicit credibility that cold outreach cannot replicate.\n\n3. **Hackathons**: AngelHack India, HackInOut, and university hackathons consistently produce co-founder introductions. Spend a weekend building with someone before you commit to a multi-year relationship.\n\n4. **Freelance platforms**: Upwork and Toptal occasionally produce co-founder introductions, but the dynamic starts commercially, which makes the transition to equity partnership awkward.\n\n5. **LinkedIn (with a very specific approach)**: Not "would you like to co-found?" but "I am building X, we have [traction], I am looking for a technical co-founder who has done [specific thing] — is that something you are exploring?"' },
       { h2: 'How to evaluate a technical co-founder when you are not technical', body: 'Four non-technical indicators of a strong technical co-founder:\n\n1. **They ask questions before writing code**: Good engineers spend time understanding the problem. If a potential technical co-founder wants to start building immediately without deeply understanding the customer, that is a red flag.\n\n2. **They have shipped products to real users**: Ask specifically — not "what have you built" but "what products have real users used?" Portfolio that includes production systems beats impressive GitHub repos.\n\n3. **They think about the problem, not just the solution**: The best technical co-founders are interested in understanding why users behave the way they do, not just what feature to build next.\n\n4. **Their references are from people they have built products with**: Not managers. Not colleagues who watched them work. People who built something with them under deadline pressure.' },
     ],
     relatedSlugs: ['how-to-find-a-cofounder-in-india', 'cofounder-equity-split-guide'],
@@ -2510,10 +2510,10 @@ const ARTICLES = [
     category: 'Founder Growth',
     keywords: 'best startup communities india, startup founder community 2026, online startup community india, founder network india',
     h1: 'The Best Startup Communities in India for Founders in 2026',
-    intro: 'A founder\'s community determines their ceiling. The right community brings faster fundraising, better co-founder matches, and the operational knowledge that typically takes years to acquire. This is the ranked guide to what actually works in India in 2025.',
+    intro: 'A founder\'s community determines their ceiling. The right community brings faster fundraising, better co-founder introductions, and the operational knowledge that typically takes years to acquire. This is the ranked guide to what actually works in India in 2025.',
     sections: [
-      { h2: 'What makes a startup community valuable for founders', body: 'Not all startup communities are equal. The most valuable founder communities share four properties:\n\n**High trust signals**: Members are filtered by achievement, not just willingness to pay a membership fee. The value of a community comes from who else is in it.\n\n**Intent transparency**: The best communities make it easy to know what people are looking for — co-founders, funding, partnerships, customers. Communities without this default to noise.\n\n**Operational knowledge sharing**: The communities that accelerate founders most are those where members share what actually happened — failed fundraises, broken co-founder relationships, churn rates — not just wins.\n\n**Local density**: For early-stage founders, in-person relationships in the same city are worth significantly more than distributed online connections. Local community density drives co-founder matches and intro chains.' },
-      { h2: 'Top startup communities in India ranked by founder ROI', body: '**Build Your Network**: India\'s only intent-based founder networking platform. Founders, investors, and mentors declare what they are looking for — enabling direct matches without the noise of general communities. GPS-filtered by city.\n\n**YC Alumni India network**: The highest-quality closed network for founders with YC backing. Not accessible without YC participation, but the warm intro chain from any YC founder is extremely valuable.\n\n**NASSCOM 10000 Startups**: Pan-India reach, government support, good for B2B SaaS and enterprise founders who need procurement introductions.\n\n**Antler India**: Has both a cohort program and an alumni community that is increasingly active. Strong for founders at the ideation stage.\n\n**Operator Angel networks (Mumbai Angels, Indian Angel Network)**: Excellent for relationship-building with angels — but the community is investor-facing, so it requires more work for a first-time founder to break in.' },
+      { h2: 'What makes a startup community valuable for founders', body: 'Not all startup communities are equal. The most valuable founder communities share four properties:\n\n**High trust signals**: Members are filtered by achievement, not just willingness to pay a membership fee. The value of a community comes from who else is in it.\n\n**Intent transparency**: The best communities make it easy to know what people are looking for — co-founders, funding, partnerships, customers. Communities without this default to noise.\n\n**Operational knowledge sharing**: The communities that accelerate founders most are those where members share what actually happened — failed fundraises, broken co-founder relationships, churn rates — not just wins.\n\n**Local density**: For early-stage founders, in-person relationships in the same city are worth significantly more than distributed online connections. Local community density drives co-founder introductions and intro chains.' },
+      { h2: 'Top startup communities in India ranked by founder ROI', body: '**Build Your Network**: India\'s only intent-based founder networking platform. Founders, investors, and mentors declare what they are looking for — enabling direct introductions without the noise of general communities. GPS-filtered by city.\n\n**YC Alumni India network**: The highest-quality closed network for founders with YC backing. Not accessible without YC participation, but the warm intro chain from any YC founder is extremely valuable.\n\n**NASSCOM 10000 Startups**: Pan-India reach, government support, good for B2B SaaS and enterprise founders who need procurement introductions.\n\n**Antler India**: Has both a cohort program and an alumni community that is increasingly active. Strong for founders at the ideation stage.\n\n**Operator Angel networks (Mumbai Angels, Indian Angel Network)**: Excellent for relationship-building with angels — but the community is investor-facing, so it requires more work for a first-time founder to break in.' },
     ],
     relatedSlugs: ['startup-networking-india-guide', 'investor-networking-india'],
     cityLinks: ['/startup-community-india', '/startup-networking-events', '/networking-for-founders', '/networking-in-bengaluru'],
@@ -2531,7 +2531,7 @@ const ARTICLES = [
     intro: 'Most startup advice in India about finding mentors is generic and useless: "attend startup events", "reach out on LinkedIn", "ask for a coffee chat." Here is what actually produces useful mentorship relationships for early-stage founders.',
     sections: [
       { h2: 'The difference between a mentor and an advisor (and why it matters)', body: 'A mentor gives you time and perspective for free. An advisor gives you specific, recurring value in exchange for equity (typically 0.1-0.5% with a 1-2 year vest).\n\nMost early-stage founders conflate the two. They try to compensate mentors with equity, which creates awkward obligation. Or they expect advisor-level commitment from someone who agreed to a coffee chat.\n\nBe explicit from the first conversation: "I am looking for mentorship, not an advisory relationship — I am not offering equity at this stage." Most experienced founders will respect this directness. Those who want equity upfront for an initial conversation are not the mentors you want anyway.' },
-      { h2: 'Where to find startup mentors in India in 2025', body: '**Build Your Network**: Experienced founders and operators who have set their intent to "Open to Advising" are discoverable by city. This is the only platform in India where mentorship intent is explicitly declared.\n\n**Accelerator programs**: IIM-A CIIE, NASSCOM CoE, T-Hub, Kerala Startup Mission, and IIMB NSRCEL all have mentor networks accessible to founders in their programs.\n\n**Alumni networks**: An IIT alumnus who has built a startup is usually willing to give 30 minutes to another IIT founder. The shared institution creates implicit obligation that most people honor.\n\n**YC Startup School**: Free program, online, and has a mentor matching component. Good for founders who want domain-specific mentors regardless of geography.' },
+      { h2: 'Where to find startup mentors in India in 2025', body: '**Build Your Network**: Experienced founders and operators who have set their intent to "Open to Advising" are discoverable by city. This is the only platform in India where mentorship intent is explicitly declared.\n\n**Accelerator programs**: IIM-A CIIE, NASSCOM CoE, T-Hub, Kerala Startup Mission, and IIMB NSRCEL all have mentor networks accessible to founders in their programs.\n\n**Alumni networks**: An IIT alumnus who has built a startup is usually willing to give 30 minutes to another IIT founder. The shared institution creates implicit obligation that most people honor.\n\n**YC Startup School**: Free program, online, and has a mentor introduction component. Good for founders who want domain-specific mentors regardless of geography.' },
       { h2: 'What to ask a mentor in the first meeting', body: 'The most common mistake is asking too-broad questions. "What should I be focusing on?" puts the burden on the mentor to structure a conversation they have no context for.\n\nBetter approach: give them a specific situation with a specific decision point. "I have two customers willing to pay ₹5000/month each. I also have one customer willing to pay ₹50,000/month but with significant customization. Which do I prioritize?" This is a question a good mentor can answer usefully in 10 minutes.\n\nIn the first meeting, evaluate: Do they ask good questions? Do they give you frameworks, not just answers? Do they push back when your reasoning has gaps? Are they interested in your problem or are they lecturing about their own experience?' },
     ],
     relatedSlugs: ['investor-networking-india', 'startup-networking-india-guide'],
@@ -2608,7 +2608,7 @@ const ARTICLES = [
     sections: [
       { h2: 'Gurugram vs Noida vs Delhi: which zone is right for your startup', body: '**Gurugram (Gurgaon)**: India\'s B2B SaaS and enterprise startup hub. The concentration of MNC offices, HR tech companies, and a large population of corporate decision-makers makes Gurugram the best location for enterprise-selling startups. If your customers are large companies with procurement budgets, you want to be here.\n\n**Noida**: The IT services and product startup cluster east of Delhi. Lower real estate costs than Gurugram, strong engineering talent from the Sector 62 tech corridor, and growing clusters in gaming, edtech, and media tech. If you are building in consumer tech or media, Noida\'s talent pool and cost structure work well.\n\n**Delhi proper**: Strong for government-adjacent startups, social enterprises, and logistics companies that need proximity to political and regulatory decision-makers. Less of a pure tech startup hub.' },
       { h2: 'The Delhi NCR investor landscape', body: 'Delhi NCR\'s investor community is more enterprise-focused than Bengaluru\'s consumer-internet roots:\n\n**Nexus Venture Partners**: Strong presence in Delhi NCR, with a portfolio heavy in enterprise SaaS and B2B.\n\n**WaterBridge Ventures**: Delhi-based, invests in consumer internet and B2B companies across India.\n\n**Elevation Capital (Saif Partners)**: Based in Gurugram, with a strong track record in consumer internet and fintech.\n\n**Angel networks**: Indian Angel Network is headquartered in Delhi and has a particularly strong deal flow for hardware, sustainability, and enterprise software startups.' },
-      { h2: 'Building your founder network in Delhi NCR', body: '**Delhi Startup Hub**: Government-run but genuinely useful — regular events and co-working spaces in central Delhi.\n\n**Nasscom 10000 Startups Delhi chapter**: Strong community events for B2B founders.\n\n**Cyberpark Gurugram**: Hub for enterprise tech startups in Gurugram with regular networking events.\n\n**Build Your Network**: GPS-filtered discovery in Gurugram, Noida, and Delhi lets you find co-founders and investors within 10 km of your workspace. Set your location to your specific zone for the most relevant matches.' },
+      { h2: 'Building your founder network in Delhi NCR', body: '**Delhi Startup Hub**: Government-run but genuinely useful — regular events and co-working spaces in central Delhi.\n\n**Nasscom 10000 Startups Delhi chapter**: Strong community events for B2B founders.\n\n**Cyberpark Gurugram**: Hub for enterprise tech startups in Gurugram with regular networking events.\n\n**Build Your Network**: GPS-filtered discovery in Gurugram, Noida, and Delhi lets you find co-founders and investors within 10 km of your workspace. Set your location to your specific zone for the most relevant introductions.' },
     ],
     relatedSlugs: ['bengaluru-startup-ecosystem-guide', 'startup-networking-india-guide'],
     cityLinks: ['/find-startup-mentor', '/angel-investors-india', '/networking-in-delhi', '/networking-in-gurgaon', '/networking-in-noida', '/founders-in-delhi'],
@@ -2741,7 +2741,7 @@ const ARTICLES = [
     ],
     relatedSlugs: ['how-to-find-a-cofounder-in-india', 'cofounder-equity-split-guide'],
     cityLinks: ['/find-cofounders', '/networking-for-founders'],
-    ctaText: 'Find the right co-founder with Build Your Network — intent-matched from day one.',
+    ctaText: 'Find the right co-founder with Build Your Network — intent-based from day one.',
     ctaBtn: 'Start Co-founder Search',
   },
 ];
@@ -3099,7 +3099,7 @@ footer a{color:var(--primary);text-decoration:none}
   ${(user.linkedin || user.website) ? '<div class="links">' + (user.linkedin ? '<a class="ext-link" href="' + E(user.linkedin) + '" rel="noopener" target="_blank">LinkedIn</a>' : '') + (user.website ? '<a class="ext-link" href="' + E(user.website) + '" rel="noopener" target="_blank">Website</a>' : '') + '</div>' : ''}
   <div class="cta-block">
     <h2>Connect with ${name} on Build Your Network</h2>
-    <p>Join free to send a connection request. Intent-based matching, no cold DMs.</p>
+    <p>Join free to send a connection request. Intent-based discovery, no cold DMs.</p>
     <a href="/signup">Join BYN Free &#8594;</a>
   </div>
 </div>
@@ -3800,7 +3800,7 @@ function proseField(s, max) {
 // picks the same generics in the same slots every time for a given signal set.
 const ICEBREAKER_GENERIC = [
   { label: '📅 15-min intro', text: 'Hey! Would you be open to a quick 15-minute intro call sometime this week?' },
-  { label: '👋 Say hi', text: 'Hi, nice to match. What are you working on right now?' },
+  { label: '👋 Say hi', text: 'Hi, nice to connect. What are you working on right now?' },
   { label: '🤝 Explore fit', text: "Curious to hear more about what you're looking for. Happy to share what I'm up to too." },
   { label: '📁 Share your work', text: 'Do you have a link, repo, or deck I could take a look at?' },
 ];
@@ -3832,7 +3832,7 @@ function getIcebreakers(me, other) {
   if (theySeekWhatIBuild) {
     const seek  = proseField(other.currently_exploring, 50);
     const build = proseField(me.working_on, 50);
-    chips.push({ label: '💡 Direct match', text: `You mentioned looking for ${seek}, and I've been working on ${build}. Could be a fit, worth a chat?` });
+    chips.push({ label: '💡 Direct fit', text: `You mentioned looking for ${seek}, and I've been working on ${build}. Could be a fit, worth a chat?` });
   }
   if (iSeekWhatTheyBuild) {
     const build = proseField(other.working_on, 50);
@@ -3905,7 +3905,7 @@ function getIcebreakers(me, other) {
   // "find-cofounder" (old mobile) and "Co-founder" (web) all mean the same thing.
   if (me.intent && other.intent && canonicalIntentSlug(me.intent) && canonicalIntentSlug(me.intent) === canonicalIntentSlug(other.intent)) {
     const intent = truncField(formatIntent(other.intent), 40);
-    chips.push({ label: '🎯 Shared intent', text: `We both matched on ${intent.toLowerCase()}. Where are you at with it right now?` });
+    chips.push({ label: '🎯 Shared intent', text: `We’re both here for ${intent.toLowerCase()}. Where are you at with it right now?` });
   }
 
   // Fill any remaining slots with generic templates in stable order — never
@@ -3972,10 +3972,10 @@ async function sendLikeNotification(likerId, targetId) {
     const isPremium = isPremiumActive(target);
     const doing = whyNow.goalFor(liker.intent)?.doing;
 
-    const title = isPremium ? `❤️ ${liker.name} liked you` : '❤️ Someone liked you';
+    const title = isPremium ? `❤️ ${liker.name} wants to connect` : '❤️ Someone wants to connect with you';
     const body  = isPremium
-      ? (doing ? `${liker.name} is ${doing}. You're a ${score}% match.` : `You two are a ${score}% match. Say hello.`)
-      : (doing ? `They're ${doing} and you're a ${score}% match.` : `You two are a ${score}% match. Go check them out.`);
+      ? (doing ? `${liker.name} is ${doing}. You're a ${score}% fit.` : `You two are a ${score}% fit. Say hello.`)
+      : (doing ? `They're ${doing} and you're a ${score}% fit.` : `You two are a ${score}% fit. Go check them out.`);
 
     sendWebPush([targetId], title, body, { screen: 'LikedMe' }).catch(() => {});
   } catch (e) { /* non-critical */ }
@@ -7028,7 +7028,7 @@ app.post('/api/contact-requests/:connId', msgLimiter, auth, async (req, res) => 
 
     const finalFullyShared = finalRow.status === 'auto_shared';
     const { data: me } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
-    const who = me?.name || 'A match';
+    const who = me?.name || 'A connection';
     const asked = [want.phone && 'phone number', want.email && 'email'].filter(Boolean).join(' and ');
     const body = finalFullyShared ? `Your ${asked} was shared automatically (Auto-share is on).` : `${who} asked for your ${asked}.`;
     notifyContactEvent(otherId, conn.id, `📇 ${finalFullyShared ? who : 'Contact request'}`, body, finalFullyShared ? 'Review your settings' : 'Respond');
@@ -7084,7 +7084,7 @@ app.post('/api/contact-requests/:id/respond', msgLimiter, auth, async (req, res)
 
     if (action === 'approve') {
       const { data: me } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
-      notifyContactEvent(r.requester_id, r.connection_id, `📇 ${me?.name || 'Your match'}`, 'Shared their contact details with you.', 'View them');
+      notifyContactEvent(r.requester_id, r.connection_id, `📇 ${me?.name || 'Your connection'}`, 'Shared their contact details with you.', 'View them');
     }
     res.json(contactRequestView(done[0], req.user.id, null));
   } catch (e) {
@@ -8042,8 +8042,8 @@ app.post('/api/swipe', auth, activeGuard, profileGuard, trustGuard, async (req, 
           // notification as well covered the screen when matches came back to back.
           const { data: me2 } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
           const myName = me2 ? me2.name : 'Someone';
-          sendPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
-          sendWebPush([targetId], '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
+          sendPush([targetId],    '🎉 New connection', `You and ${myName} are connected. Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
+          sendWebPush([targetId], '🎉 New connection', `You and ${myName} are connected. Say hello.`, { screen: 'Chat', connectionId }).catch(()=>{});
         }
       } else {
         sendLikeNotification(req.user.id, targetId).catch(() => {});
@@ -8199,8 +8199,8 @@ app.post('/api/connect', auth, activeGuard, profileGuard, trustGuard, async (req
         // Only the other person - see POST /api/swipe.
         const { data: me2 } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
         const myName = me2 ? me2.name : 'Someone';
-        sendPush([targetId],    '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
-        sendWebPush([targetId], '🎉 New Match!', `You matched with ${myName}! Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
+        sendPush([targetId],    '🎉 New connection', `You and ${myName} are connected. Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
+        sendWebPush([targetId], '🎉 New connection', `You and ${myName} are connected. Say hello.`, { screen: 'Chat', connectionId }).catch(() => {});
       }
     } else {
       sendLikeNotification(req.user.id, targetId).catch(() => {});
@@ -10506,8 +10506,8 @@ app.post('/api/payments/verify', auth, async (req, res) => {
             <p>Hi ${greetingName(u.name)},</p>
             <p>Your <strong>BYN ${planLabel} Premium</strong> is now active. Here's what you unlocked:</p>
             <ul style="color:#374151;line-height:2">
-              <li>✅ 200 swipes/day (was 30)</li>
-              <li>✅ See everyone who liked you</li>
+              <li>✅ 200 connects a day (was 30)</li>
+              <li>✅ See everyone who wants to connect with you</li>
               <li>✅ 20 priority messages/month</li>
               <li>✅ Priority badge on your profile</li>
             </ul>

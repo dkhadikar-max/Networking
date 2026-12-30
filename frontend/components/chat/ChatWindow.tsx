@@ -445,7 +445,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
 
           <div className="text-center mb-4">
              <span className="text-[9px] uppercase tracking-widest font-semibold text-slate-400">
-                Match Established {other.intent ? `· ${formatIntent(other.intent)}` : '· Today'}
+                You’re connected {other.intent ? `· ${formatIntent(other.intent)}` : '· Today'}
              </span>
           </div>
 

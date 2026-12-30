@@ -689,7 +689,7 @@ async function loadSeo(){
       </table></div>`;
 
     // ── Top Category Pages ──
-    const catPages=(d.pages||[]).filter(p=>p.slug&&/^(founder|entrepreneur|cofounder-matching|freelancer|creator|investor|startup-ecosystem)-networking-|^(founder|entrepreneur|cofounder-matching|freelancer|creator|investor-networking|startup-ecosystem)-/.test(p.slug)&&p.views>0).slice(0,10);
+    const catPages=(d.pages||[]).filter(p=>p.slug&&/^(founder|entrepreneur|cofounder-(?:matching|search)|freelancer|creator|investor|startup-ecosystem)-networking-|^(founder|entrepreneur|cofounder-(?:matching|search)|freelancer|creator|investor-networking|startup-ecosystem)-/.test(p.slug)&&p.views>0).slice(0,10);
     const catMax=Math.max(...catPages.map(p=>p.views),1);
     const catRows=catPages.length?catPages.map(p=>`
       <tr>

@@ -17,7 +17,7 @@ interface Props {
 // 30 free connects a day, and chat opening when both sides connect.
 const WHY = [
   { title: 'Everyone says why they’re here', body: 'You see what someone is looking for and working on before you connect.' },
-  { title: 'You see why you were matched', body: 'Each person comes with reasons, such as shared skills or work that fits what you’re looking for.' },
+  { title: 'You see why we suggest each person', body: 'Each person comes with reasons, such as shared skills or work that fits what you’re looking for.' },
   { title: 'Near you, or anywhere', body: 'Look at people within 200 km, people who work remotely, or everyone worldwide.' },
   { title: 'Free to use', body: 'Send up to 30 connects a day and chat with your connections. It runs in your browser, so there’s nothing to install.' },
 ];

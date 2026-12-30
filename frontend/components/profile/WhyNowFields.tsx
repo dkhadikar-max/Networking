@@ -66,7 +66,7 @@ export default function WhyNowFields({ form, onChange }: { form: WhyNowForm; onC
       <div>
         <p className="panel-title">Why now</p>
         <p style={{ fontSize: 13, color: 'var(--sub)', margin: '4px 0 0', lineHeight: 1.5 }}>
-          Optional. People you match with see this for seven days, to help you both start a conversation.
+          Optional. People you connect with see this for seven days, to help you both start a conversation.
         </p>
       </div>
 
@@ -116,7 +116,7 @@ export default function WhyNowFields({ form, onChange }: { form: WhyNowForm; onC
 
       {hasPreview && (
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, fontSize: 14, lineHeight: 1.55, color: 'var(--text)', overflowWrap: 'anywhere' }}>
-          <span className="pe-label">What your matches may see</span>
+          <span className="pe-label">What your connections may see</span>
           {form.right_now.trim() && <p style={{ margin: '0 0 6px' }}>&ldquo;Right now I&rsquo;m {form.right_now.trim()}&rdquo;</p>}
           {topic && previewModes.length > 0 && <p style={{ margin: '0 0 6px' }}>You say {previewModes[0].says} {topic}</p>}
           {company && update && <p style={{ margin: 0 }}>At {company}: {update}</p>}

@@ -180,7 +180,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       </div>
       <div className="ob-section">
         <label className="ob-label" htmlFor="ob-help-topic">What could you give advice on? <small>optional</small></label>
-        <p className="ob-help">When you match with someone who needs it, we tell them.</p>
+        <p className="ob-help">When you connect with someone who needs it, we tell them.</p>
         <input id="ob-help-topic" className="ob-input" maxLength={60} value={helpTopic} onChange={e => setHelpTopic(e.target.value)}
           placeholder="e.g. selling to restaurants" />
       </div>
@@ -196,7 +196,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       {/* Interests */}
       <div className="ob-section">
         <div className="ob-label">What are you into? <small>{interests.length >= 3 ? `${interests.length} picked` : `pick ${3 - interests.length}${interests.length ? ' more' : ''} to connect`}</small></div>
-        <p className="ob-help">Pick 3 or more. We match you with people who share them.</p>
+        <p className="ob-help">Pick 3 or more. We suggest people who share them.</p>
         <OpportunityTags selected={interests} onChange={setInterests} />
       </div>
 
@@ -207,7 +207,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       <div className="ob-actionbar">
         <div className="ob-actionbar-inner">
           <button type="submit" className="ob-btn ob-btn-primary" disabled={loading || uploading}>
-            {loading ? 'Saving…' : uploading ? 'Adding your photo…' : 'See my matches'}
+            {loading ? 'Saving…' : uploading ? 'Adding your photo…' : 'See people to meet'}
           </button>
           <p className="ob-actionbar-note">{missing.length ? `Still needed: ${missing.map(m => m.name).join(', ')}` : 'You can edit all of this later in your profile.'}</p>
         </div>

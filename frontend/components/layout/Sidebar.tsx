@@ -31,7 +31,7 @@ const TABS = [
   },
   {
     href: '/likes',
-    label: 'Likes',
+    label: 'Connect',
     icon: <IconConnections size={20} strokeWidth={2} />,
   },
   {

@@ -26,7 +26,7 @@ export default function LikesScreen({ navigation }) {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <T kind="title" style={{ fontSize: 26, lineHeight: 32, paddingHorizontal: 20, paddingVertical: 11 }}>New likes</T>
+      <T kind="title" style={{ fontSize: 26, lineHeight: 32, paddingHorizontal: 20, paddingVertical: 11 }}>New requests</T>
       {!data ? (problem ? <Empty title="We couldn’t load this" text={problem} action="Try again" onPress={load} /> : <Loading />)
         : hidden ? (
           <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={<RefreshControl refreshing={pulling} colors={[C.primary]} tintColor={C.primary} onRefresh={pull} />}>

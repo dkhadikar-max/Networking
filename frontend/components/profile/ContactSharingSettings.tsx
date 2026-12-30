@@ -86,7 +86,7 @@ export default function ContactSharingSettings() {
         CONTACT SHARING
       </h2>
       <p className="text-[13px] text-slate-500 mb-3 leading-relaxed">
-        Choose how BYN shares your contact information when a match requests it.
+        Choose how BYN shares your contact information when a connection requests it.
       </p>
 
       {failed ? (
@@ -102,7 +102,7 @@ export default function ContactSharingSettings() {
             </button>
             <button type="button" role="radio" aria-checked={mode === 'auto'} onClick={() => setMode('auto')} className={optionCls(mode === 'auto')}>
               <span className="block text-[14px] font-semibold text-slate-900">Auto-share</span>
-              <span className="block text-[12px] text-slate-500 mt-0.5">Automatically share the details you enable below when a match requests them.</span>
+              <span className="block text-[12px] text-slate-500 mt-0.5">Automatically share the details you enable below when a connection requests them.</span>
             </button>
           </div>
 

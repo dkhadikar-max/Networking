@@ -31,7 +31,7 @@ export default function LikesPage() {
   useEffect(() => {
     apiGet<LikedMeResponse>('/api/liked-me')
       .then(r => setData(r))
-      .catch(() => toast('Failed to load likes', 'error'))
+      .catch(() => toast('We couldn’t load this', 'error'))
       .finally(() => setLoading(false));
   }, [toast]);
 
@@ -84,7 +84,7 @@ export default function LikesPage() {
 
       {/* Header */}
       <div className="screen-header">
-        <h1>Likes</h1>
+        <h1>Connect</h1>
         {!loading && (data?.count ?? 0) > 0 && (
           <span style={{ background: 'var(--gold)', color: '#fff', borderRadius: 12, padding: '3px 10px', fontSize: 13, fontWeight: 700 }}>
             {data!.count}
@@ -109,10 +109,10 @@ export default function LikesPage() {
               </svg>
             </div>
             <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>
-              {data.count ?? 0} {(data.count ?? 0) === 1 ? 'person' : 'people'} liked you
+              {data.count ?? 0} {(data.count ?? 0) === 1 ? 'person' : 'people'} {(data.count ?? 0) === 1 ? 'wants' : 'want'} to connect with you
             </h2>
             <p style={{ fontSize: 14, color: 'var(--sub)', marginBottom: 24, maxWidth: 280, lineHeight: 1.55 }}>
-              They already want to connect. See who they are, and connecting back is an instant match.
+              See who they are, and you can chat as soon as you connect back.
             </p>
             {(data.previews?.length ?? 0) > 0 && (
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 24px', width: '100%', maxWidth: 360, textAlign: 'left' }}>
@@ -136,7 +136,7 @@ export default function LikesPage() {
               onClick={() => goToUpgrade(router, 'likes')}
               style={{ padding: '14px 32px', borderRadius: 'var(--r-md)', background: 'var(--gold)', color: '#fff', fontSize: 15, fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 20px rgba(244,162,89,.3)' }}
             >
-              See who liked you
+              See who they are
             </button>
           </div>
         )}
@@ -148,7 +148,7 @@ export default function LikesPage() {
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
               </svg>
             </div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>No likes yet</h3>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>No requests yet</h3>
             <p style={{ fontSize: 14, color: 'var(--sub)' }}>Complete your profile and start connecting to get noticed</p>
           </div>
         )}
@@ -176,7 +176,7 @@ export default function LikesPage() {
                   )}
                   {profile.matchScore != null && (
                     <p style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginTop: 2 }}>
-                      {profile.matchScore}% match{profile.matchReasons?.[0] ? ` · ${profile.matchReasons[0]}` : ''}
+                      {profile.matchScore}% fit{profile.matchReasons?.[0] ? ` · ${profile.matchReasons[0]}` : ''}
                     </p>
                   )}
                 </div>

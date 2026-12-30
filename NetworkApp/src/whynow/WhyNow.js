@@ -80,7 +80,7 @@ export function WhyNowPrompt({ name }) {
     setBusy(true); setError('');
     try {
       const { data } = await api.put('/api/me', { ...(changed && { right_now: f.now.trim() }), ...(hasNews && !user.company_name && { company_name: f.company.trim() }), ...(hasNews && { company_update: { text: f.text.trim(), source_url: withScheme(f.link.trim()), date: f.date } }) });
-      setUser({ ...user, ...data }); close(30); say(`Saved. ${name} can see it when they open your match.`);
+      setUser({ ...user, ...data }); close(30); say(`Saved. ${name} can see it when they open your chat.`);
     } catch (e) { setError(messageOf(e)); } finally { setBusy(false); }
   }
   if (!open) return (
@@ -88,7 +88,7 @@ export function WhyNowPrompt({ name }) {
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Button kind="line" label={now ? 'Update' : 'Say what you’re doing now'} onPress={() => setOpen(true)} style={s.small} /><Button kind="quiet" label={now ? 'Yes' : 'Skip'} onPress={() => close(now ? 30 : 7)} style={s.small} /></View></View>);
   return (
     <View style={s.prompt}>
-      <Field label="Right now I’m…" help="Everyone you match with sees this for seven days." value={f.now} onChangeText={set('now')} maxLength={140} placeholder="preparing our launch in Germany" style={{ marginBottom: 10 }} />
+      <Field label="Right now I’m…" help="Everyone you connect with sees this for seven days." value={f.now} onChangeText={set('now')} maxLength={140} placeholder="preparing our launch in Germany" style={{ marginBottom: 10 }} />
       {newsWanted(user) && !news && <Button kind="quiet" label="Add company news" onPress={() => setNews(true)} />}
       {news && <>{!user.company_name && <Field label="Company" value={f.company} onChangeText={set('company')} maxLength={80} />}<Field label="What’s new?" value={f.text} onChangeText={set('text')} maxLength={120} placeholder="Opening in Germany" /><Field label="Link to the news" value={f.link} onChangeText={set('link')} maxLength={500} autoCapitalize="none" keyboardType="url" placeholder="A LinkedIn post or web page" /><NewsDate value={f.date} onChange={set('date')} /></>}
       {!!error && <ErrorText>{error}</ErrorText>}
