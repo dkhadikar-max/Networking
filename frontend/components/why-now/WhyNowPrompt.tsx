@@ -82,7 +82,7 @@ function Prompt({ user, name, collapsed, onOpen }: Props & { user: User }) {
   }
 
   if (saved) {
-    return <p role="status" className="m-0 py-2 text-left text-[13px] font-semibold text-[#157A6E]">Saved. {name} can see it when they open your match.</p>;
+    return <p role="status" className="m-0 py-2 text-left text-[13px] font-semibold text-[#157A6E]">Saved. {name} can see it when they open your chat.</p>;
   }
   if (!due) return null;
 
@@ -111,9 +111,9 @@ function Prompt({ user, name, collapsed, onOpen }: Props & { user: User }) {
   }
 
   return (
-    <form onSubmit={save} aria-label="Tell your match what you’re doing now" className="text-left text-sm text-slate-700">
+    <form onSubmit={save} aria-label="Tell them what you’re doing now" className="text-left text-sm text-slate-700">
       <p className="m-0 font-bold text-slate-900">Give {name} a reason to write</p>
-      <p className="m-0 mt-0.5 mb-3 text-[13px] text-slate-500">Everyone you match with sees this for seven days.</p>
+      <p className="m-0 mt-0.5 mb-3 text-[13px] text-slate-500">Everyone you connect with sees this for seven days.</p>
 
       <label className="pe-label" htmlFor={`${id}-now`}>Right now I&rsquo;m…</label>
       <input id={`${id}-now`} type="text" className="pe-input" maxLength={140} value={form.now} onChange={set('now')} placeholder="preparing our launch in Germany" />

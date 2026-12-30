@@ -64,7 +64,7 @@ export function WelcomeSheet() {
   const answer = source => { setAnswered(true); api.post('/api/onboarding/acquisition', { source }).catch(() => {}); };
   return (
     <Sheet open={open} onClose={() => setOpen(false)} title={`You’re in, ${firstName(user?.name)}`} footer={<View style={{ marginTop: 20 }}><Button label="See who’s here" onPress={() => setOpen(false)} />{!!link && <Button kind="quiet" label="Invite a friend" onPress={() => shareInvite(link)} />}</View>}>
-      <T style={{ marginBottom: 20 }}>We picked people based on what you told us. Swipe right to connect, left to skip.</T>
+      <T style={{ marginBottom: 20 }}>We picked people based on what you told us. Tap Connect to say hello, or Skip to see the next person.</T>
       {answered ? <T color={C.primary}>Thanks, that helps us reach more people like you.</T> : <><T kind="label">How did you hear about us?</T><T kind="small" style={{ marginBottom: 10 }}>Optional, one tap.</T><Chips>{SOURCES.map(x => <Chip key={x} label={x} onPress={() => answer(x)} />)}</Chips></>}
     </Sheet>
   );

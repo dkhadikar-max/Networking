@@ -82,7 +82,7 @@ function tidy(v, max) {
 }
 const noStop = s => s.replace(/[\s.!?…]+$/u, '');
 const sentence = s => (/[.!?…]$/u.test(s) ? s : s + '.');
-const firstName = n => tidy(n, 40).split(' ')[0] || 'Your match';
+const firstName = n => tidy(n, 40).split(' ')[0] || 'Your connection';
 
 export function safeHttpUrl(v) {
   if (typeof v !== 'string' || v.length > 500) return '';

@@ -18,7 +18,7 @@ Say what you are looking for and see people who fit, with the reasons why. When 
 
 HOW IT WORKS
 • Create a profile with your role, what you are working on and who you would like to meet
-• See people one at a time. Swipe right to connect, left to skip
+• See people one at a time. Tap Connect, or Skip to see the next person
 • When you both say yes, you are connected
 • Say hello in Chats, with ideas for a first message if you are not sure how to begin
 

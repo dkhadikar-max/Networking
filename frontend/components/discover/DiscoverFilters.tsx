@@ -124,7 +124,7 @@ export default function DiscoverFilters({ open, current, onApply, onClose, isPre
         <div>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '0.7px', textTransform: 'uppercase', marginBottom: 10 }}>Sort By</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {chip('Match Score', draft.sort === 'relevance', () => setDraft(d => ({ ...d, sort: 'relevance' })))}
+            {chip('Best fit', draft.sort === 'relevance', () => setDraft(d => ({ ...d, sort: 'relevance' })))}
             {chip('Recent', draft.sort === 'recent', () => setDraft(d => ({ ...d, sort: 'recent' })))}
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function DiscoverFilters({ open, current, onApply, onClose, isPre
             cursor: 'pointer', fontFamily: 'inherit',
           }}
         >
-          Show Matches
+          Show People
         </button>
       </motion.div>
     </motion.div>

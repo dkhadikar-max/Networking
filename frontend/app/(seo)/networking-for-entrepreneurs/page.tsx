@@ -6,11 +6,11 @@ import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Networking for Entrepreneurs: Find Partners, Mentors & Investors',
-  description: 'Connect with entrepreneurs, mentors, and investors who are actively building. BYN matches you by intent, not by follower count. Free to join.',
+  description: 'Connect with entrepreneurs, mentors, and investors who are actively building. BYN connects you by intent, not by follower count. Free to join.',
   canonical: '/networking-for-entrepreneurs',
   keywords: [
     'networking for entrepreneurs', 'entrepreneur network india', 'find business partner india',
-    'entrepreneur community app', 'startup mentor network', 'entrepreneur to investor matching',
+    'entrepreneur community app', 'startup mentor network', 'entrepreneur to investor introductions',
   ],
 });
 

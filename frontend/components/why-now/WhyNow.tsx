@@ -186,7 +186,7 @@ export function OutcomePrompt({ onAnswer }: { onAnswer: (o: Outcome | null) => v
             </button>
           ))}
         </div>
-        <p className="m-0 mt-2 text-xs text-slate-500">Counted anonymously. Your match won&rsquo;t see your answer.</p>
+        <p className="m-0 mt-2 text-xs text-slate-500">Counted anonymously. The other person won&rsquo;t see your answer.</p>
       </div>
     </div>
   );

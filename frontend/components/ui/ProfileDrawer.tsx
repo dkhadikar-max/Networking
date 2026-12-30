@@ -136,7 +136,7 @@ export default function ProfileDrawer({ profile, onClose, onConnect, onSkip }: P
               )}
               {score != null && (
                 <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#157A6E] to-[#1DB7A6] text-white text-xs font-extrabold shadow-sm">
-                  {score}% match
+                  {score}% fit
                 </span>
               )}
             </div>

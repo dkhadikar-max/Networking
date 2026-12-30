@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           <li><strong>Profile data:</strong> bio, headline, your role and company, location (city name), skills, interests, photos, LinkedIn/Instagram/website URLs, what you are working on and who you would like to meet.</li>
           <li><strong>Birthday and gender:</strong> your date of birth, to check that you are 18 or older, and your gender if you choose to give it. Other members never see either.</li>
           <li><strong>Why Now data (optional):</strong> what you are doing right now, how you can help, and your company{'’'}s name, website, careers page and a recent update with its source. You choose whether to add these when you join or in <em>Edit Profile</em>. Your company{'’'}s name is on your profile and Discover card only if you add it where we say it is shown, or tick <em>Show my company on my profile</em>. You can turn that off at any time.</li>
-          <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your matches asked for and what you chose to share.</li>
+          <li><strong>Contact sharing data (optional):</strong> a phone number and a contact email address, only if you add them in <em>Profile → Contact Sharing</em>. Phone numbers are not verified. Your contact email is separate from your login email; we may pre-fill it from your login email for convenience, but nothing is stored until you save it. We also record which details your connections asked for and what you chose to share.</li>
           <li><strong>LinkedIn data:</strong> only if you continue with or connect LinkedIn: your LinkedIn account ID, name, email address and photo address. Other users see only the words &ldquo;LinkedIn connected&rdquo;.</li>
           <li><strong>GitHub data:</strong> only if you continue with or connect GitHub: your GitHub account ID, username and photo address. If you sign in with GitHub, we also use your GitHub name and main email address to find or create your account. We check that the account is at least 30 days old but do not keep its date. Other users see only the words &ldquo;GitHub connected&rdquo;.</li>
           <li><strong>Work email:</strong> only if you connect one: the address, and for up to a day a scrambled copy of the code we sent to it. Other users see only the words &ldquo;Work email confirmed&rdquo;, plus the company part of the address if you choose to show it.</li>
@@ -47,13 +47,13 @@ export default function PrivacyPage() {
           </thead>
           <tbody className="text-[var(--sub)]">
             {[
-              ['Provide the platform and match you with other users', 'Contract (Art. 6.1.b)'],
+              ['Provide the platform and suggest other members to you', 'Contract (Art. 6.1.b)'],
               ['Verify your email address', 'Contract (Art. 6.1.b)'],
               ['Check that you are 18 or older, using your date of birth', 'Legitimate interest (Art. 6.1.f)'],
               ['Understand who uses BYN, using your gender if you give it', 'Consent (Art. 6.1.a)'],
               ['Sign you in with LinkedIn or GitHub, if you choose to use one', 'Consent (Art. 6.1.a)'],
               ['Check that a real person is joining, by asking new members to connect LinkedIn, GitHub or a work email, and show which one is connected', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
-              ['Share your phone number or contact email with a match who asks for it, only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
+              ['Share your phone number or contact email with a connection who asks for it, only as your Contact Sharing settings allow', 'Consent (Art. 6.1.a)'],
               ['Send transactional emails (OTP, receipts, deletion warnings)', 'Contract (Art. 6.1.b)'],
               ['Process payments and prevent fraud', 'Contract + Legitimate interest (Art. 6.1.b, 6.1.f)'],
               ['Analyse aggregate platform usage to improve the product', 'Legitimate interest (Art. 6.1.f)'],
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="4. Cookies and tracking">
-        <p>We use a cookie (<code>byn_consent</code>) to store your cookie preference. If you accept analytics cookies, we load Google Analytics (G-5NQDBYG4CJ) which sets its own cookies and collects anonymised usage data: pages viewed, and which product steps are completed (for example requesting a sign-up link, finishing onboarding, matching, or sending a message). These events never include your name, email address, account ID or message content. You can withdraw consent at any time using the &ldquo;Cookie settings&rdquo; link in the site footer.</p>
+        <p>We use a cookie (<code>byn_consent</code>) to store your cookie preference. If you accept analytics cookies, we load Google Analytics (G-5NQDBYG4CJ) which sets its own cookies and collects anonymised usage data: pages viewed, and which product steps are completed (for example requesting a sign-up link, finishing onboarding, connecting, or sending a message). These events never include your name, email address, account ID or message content. You can withdraw consent at any time using the &ldquo;Cookie settings&rdquo; link in the site footer.</p>
         <p>Separately, our network provider Cloudflare measures aggregated page views and page-load performance with Cloudflare Web Analytics. It sets no cookies, uses no local storage and does not build visitor profiles, so it runs without the consent banner.</p>
         <p>We do not use advertising cookies, tracking pixels on our website, or third-party retargeting. Brevo, which sends our emails, counts when emails are opened and links in them are clicked. We have set it to count these anonymously, without linking them to you.</p>
       </Section>
@@ -93,13 +93,13 @@ export default function PrivacyPage() {
           <li><strong>Slack</strong> (our internal alerts): can tell our team when someone joins or sends feedback, with their name, email address and the feedback.</li>
         </ul>
         <p>We do not sell your personal data to any third party.</p>
-        <p><strong>Why Now.</strong> For seven days after you match with someone, each of you sees a short insight about the other. It can use the goal you chose, what you wrote about yourself, interests you share, and your company{'’'}s name and update. Only the two of you can open it. It is put together when one of you opens the match and is not stored on our servers. A copy is kept on the viewer{'’'}s device until it expires or they sign out. We count how often insights are used as daily totals, without recording who used them.</p>
-        <p><strong>Contact details shared with other users.</strong> Your phone number and contact email are never shown on your profile. A user you have matched with (an active, unexpired connection) can ask for them in your conversation. What happens next depends on your setting:</p>
+        <p><strong>Why Now.</strong> For seven days after you connect with someone, each of you sees a short insight about the other. It can use the goal you chose, what you wrote about yourself, interests you share, and your company{'’'}s name and update. Only the two of you can open it. It is put together when one of you opens the conversation and is not stored on our servers. A copy is kept on the viewer{'’'}s device until it expires or they sign out. We count how often insights are used as daily totals, without recording who used them.</p>
+        <p><strong>Contact details shared with other users.</strong> Your phone number and contact email are never shown on your profile. A user you are connected with (an active, unexpired connection) can ask for them in your conversation. What happens next depends on your setting:</p>
         <ul>
           <li><strong>Ask to Share</strong> (the default): nothing is shared until you approve the request. You choose each detail separately and can decline.</li>
-          <li><strong>Auto-share</strong> (only if you turn it on): the details you enabled are shared automatically when a match asks. Anything you did not enable stays private until you approve it.</li>
+          <li><strong>Auto-share</strong> (only if you turn it on): the details you enabled are shared automatically when a connection asks. Anything you did not enable stays private until you approve it.</li>
         </ul>
-        <p>Only the match you shared with can see a shared detail, inside that conversation, and only while the connection lasts and neither of you has blocked the other. If you change or remove a detail in your settings, every match sees the change. Removing it withdraws it from everyone you shared it with. Bear in mind that a match may already have copied or saved a detail you shared; we cannot take it back from them.</p>
+        <p>Only the person you shared with can see a shared detail, inside that conversation, and only while the connection lasts and neither of you has blocked the other. If you change or remove a detail in your settings, everyone you shared it with sees the change. Removing it withdraws it from everyone you shared it with. Bear in mind that they may already have copied or saved a detail you shared; we cannot take it back from them.</p>
       </Section>
 
       <Section title="6. Your rights">

@@ -54,8 +54,8 @@ function loadRazorpay(): Promise<boolean> {
 }
 
 const FEATURES = [
-  { icon: <IconFeatureReveal size={20} className="text-[#157A6E]" />, text: 'See everyone who liked you', sub: 'connect back and it’s an instant match' },
-  { icon: <IconFeaturePriority size={20} className="text-[#F4A259]" />, text: '20 priority messages a month', sub: 'reach Circle posters before you match (3 on free)' },
+  { icon: <IconFeatureReveal size={20} className="text-[#157A6E]" />, text: 'See everyone who wants to connect with you', sub: 'connect back and you can chat right away' },
+  { icon: <IconFeaturePriority size={20} className="text-[#F4A259]" />, text: '20 priority messages a month', sub: 'reach Circle posters before you connect (3 on free)' },
   { icon: <IconFeatureRadius size={20} className="text-[#157A6E]" />, text: 'Search within 25, 50 or 100 km', sub: 'free searches within 200 km' },
   { icon: <IconFeatureSpotlight size={20} className="text-[#157A6E]" />, text: 'Priority badge on your Discover card', sub: 'only Premium members have it' },
   { icon: <IconFeatureBoost size={20} className="text-[#F4A259]" />, text: '200 connects a day', sub: '30 on free' },
@@ -63,12 +63,12 @@ const FEATURES = [
 
 // The headline picks up from whatever the person was trying to do.
 const HERO: Record<UpgradeSource | 'default', { title: string; body: string }> = {
-  likes:          { title: 'See who liked you', body: 'They already want to connect. Connect back and you can start talking right away.' },
-  daily_limit:    { title: 'Keep connecting today', body: 'Go from 30 connects a day to 200, and see who already liked you.' },
+  likes:          { title: 'See who wants to connect with you', body: 'Connect back and you can start talking right away.' },
+  daily_limit:    { title: 'Keep connecting today', body: 'Go from 30 connects a day to 200, and see who already wants to connect with you.' },
   priority_quota: { title: 'Send more priority messages', body: 'Go from 3 a month to 20.' },
   radius:         { title: 'Find people near you', body: 'Search within 25, 50 or 100 km of your profile location.' },
-  profile:        { title: 'Get more from BYN', body: 'See who liked you, and send more priority messages.' },
-  default:        { title: 'Get more from BYN', body: 'See who liked you, and send more priority messages.' },
+  profile:        { title: 'Get more from BYN', body: 'See who wants to connect with you, and send more priority messages.' },
+  default:        { title: 'Get more from BYN', body: 'See who wants to connect with you, and send more priority messages.' },
 };
 
 export default function UpgradePage() {

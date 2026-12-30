@@ -94,10 +94,10 @@ export default function MatchNotice({ matches, paused, onOpen, onClear }: Props)
               </span>
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block text-[13.5px] font-semibold tracking-tight text-slate-900 truncate">
-                  {many ? `${matches.length} new matches` : first.theirName}
+                  {many ? `${matches.length} new connections` : first.theirName}
                 </span>
                 <span className="block text-xs text-slate-500 truncate mt-0.5">
-                  {many ? `${first.theirName} and ${matches.length - 1} more` : 'It’s a match'}
+                  {many ? `${first.theirName} and ${matches.length - 1} more` : 'You’re connected'}
                 </span>
               </span>
               <span className="shrink-0 rounded-full bg-[#157A6E] text-white text-xs font-semibold px-3.5 py-2">{many ? 'View' : 'Say hello'}</span>

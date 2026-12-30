@@ -45,7 +45,7 @@ export default async function CityPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoPage
         headline={`Meet professionals in ${data.name}`}
-        subheadline={`Find co-founders, mentors, clients and collaborators around ${data.name}, matched by what each person is looking for.`}
+        subheadline={`Find co-founders, mentors, clients and collaborators around ${data.name}, connected by what each person is looking for.`}
         body={`${data.excerpt} On Build Your Network, people say what they're looking for and what they're working on, so you can start with those close enough to meet and look further when you need to.`}
         topics={{ title: `What ${data.name} is known for`, items: data.ecosystem.split(/, (?:and )?/).map(t => t[0].toUpperCase() + t.slice(1)) }}
         faqs={faqs}

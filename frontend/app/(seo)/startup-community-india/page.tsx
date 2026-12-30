@@ -6,7 +6,7 @@ import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Startup Community India: Connect with Founders & Builders',
-  description: 'Join India\'s startup community on BYN. Meet founders, engineers, investors, and early-stage builders matched by intent. Free to join from any city.',
+  description: 'Join India\'s startup community on BYN. Meet founders, engineers, investors, and early-stage builders connected by intent. Free to join from any city.',
   canonical: '/startup-community-india',
   keywords: [
     'startup community india', 'startup network india', 'startup founders india',

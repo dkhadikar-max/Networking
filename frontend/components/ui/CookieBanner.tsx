@@ -90,7 +90,7 @@ export default function CookieBanner() {
     };
   }, [visible]);
 
-  if (!visible || pathname?.startsWith('/preview') || pathname?.startsWith('/design-preview')) return null;
+  if (!visible || pathname?.startsWith('/preview')) return null;
 
   function accept() {
     setConsent('analytics');

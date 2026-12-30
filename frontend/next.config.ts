@@ -62,6 +62,7 @@ const nextConfig: NextConfig = {
     return [
       // /app was the old Express webapp route — redirect to /signup permanently
       { source: '/app', destination: '/signup', permanent: true },
+      { source: '/cofounder-matching-:city', destination: '/cofounder-search-:city', permanent: true }, // renamed 2026-12-30
       { source: '/webapp', destination: '/signup', permanent: true },
       { source: '/webapp.html', destination: '/signup', permanent: true },
       // Short address for the owner's admin page (public/admin.html)
@@ -155,7 +156,7 @@ const nextConfig: NextConfig = {
         { source: '/professional-networking-:city', destination: `${backend}/professional-networking-:city` },
         { source: '/founder-networking-:city',      destination: `${backend}/founder-networking-:city` },
         { source: '/entrepreneur-networking-:city', destination: `${backend}/entrepreneur-networking-:city` },
-        { source: '/cofounder-matching-:city',      destination: `${backend}/cofounder-matching-:city` },
+        { source: '/cofounder-search-:city',        destination: `${backend}/cofounder-search-:city` },
         { source: '/freelancer-networking-:city',   destination: `${backend}/freelancer-networking-:city` },
         { source: '/creator-networking-:city',      destination: `${backend}/creator-networking-:city` },
         { source: '/investor-networking-:city',     destination: `${backend}/investor-networking-:city` },

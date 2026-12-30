@@ -37,7 +37,7 @@ const FAQS = [
   { q: 'How is Build Your Network different from LinkedIn?', a: 'LinkedIn is mostly used for jobs and recruiting. Build Your Network is for finding people to work with: co-founders, clients, mentors, investors and collaborators. Members say what they are looking for, so your first message has something to build on.' },
   { q: 'How do I find a co-founder on Build Your Network?', a: 'Create a free profile, choose “Find Co-founder” as your goal, then add your skills and what you’re building. BYN shows you people whose goals and work fit yours. Search near you, look for people who work remotely, or go worldwide.' },
   { q: 'Can I use it outside my city or country?', a: 'Yes. BYN is open worldwide. You can switch between people near you, people who work remotely and everyone. BYN is still young, so if you see few people nearby, start with Worldwide.' },
-  { q: 'Is Build Your Network free?', a: 'Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free, with no card. There is an optional paid plan with extras, such as seeing who already liked you.' },
+  { q: 'Is Build Your Network free?', a: 'Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free, with no card. There is an optional paid plan with extras, such as seeing who already wants to connect with you.' },
   { q: 'Is my data safe on Build Your Network?', a: 'Your login email is never shown to other members, and your exact location is only used to work out distance. BYN has no ads and does not sell personal data. If someone behaves badly, write to support@buildyournetwork.online.' },
 ];
 

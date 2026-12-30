@@ -92,9 +92,9 @@ export default function ConversationList({ connections, activeId, onSelect }: Pr
             <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-3 shadow-xs">
               <IconEmptySearch size={28} className="text-slate-400" />
             </div>
-            <h3 className="font-display font-semibold text-lg text-slate-900 mb-1">No matches</h3>
+            <h3 className="font-display font-semibold text-lg text-slate-900 mb-1">No chats found</h3>
             <p className="text-sm font-sans text-slate-500 max-w-[240px] leading-relaxed mb-3">
-              Nothing matches &quot;{search}&quot;. Try a different name or keyword.
+              Nothing found for &quot;{search}&quot;. Try a different name or keyword.
             </p>
             <button
               type="button"

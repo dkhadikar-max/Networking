@@ -325,8 +325,8 @@ export default function DiscoverFeed() {
               </div>
               <h3>{blockReason === 'NO_PHOTO' ? 'Add a photo to start discovering people' : 'Set your networking goal to start discovering people'}</h3>
               <p>{blockReason === 'NO_PHOTO'
-                ? "A photo is required so the people you match with know who they're talking to."
-                : 'Discovery uses your goal to find people who match what you\'re looking for.'}</p>
+                ? "A photo is required so the people you connect with know who they're talking to."
+                : 'Discovery uses your goal to find people who fit what you\'re looking for.'}</p>
               <button
                 className="retry-btn"
                 onClick={() => router.push('/profile')}
@@ -358,7 +358,7 @@ export default function DiscoverFeed() {
               <h3>You&apos;ve used today&apos;s connects</h3>
               <p>{isPremium
                 ? 'You get 200 more tomorrow.'
-                : 'You get 30 more tomorrow. Premium gives you 200 a day, and shows you who already liked you.'}</p>
+                : 'You get 30 more tomorrow. Premium gives you 200 a day, and shows you who already wants to connect with you.'}</p>
               {!isPremium && (
                 <button className="retry-btn" style={{ marginBottom: 10 }} onClick={() => goToUpgrade(router, 'daily_limit')}>
                   See Premium

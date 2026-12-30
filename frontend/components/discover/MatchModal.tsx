@@ -66,7 +66,7 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-label={`You and ${theirName} matched`}
+            aria-label={`You and ${theirName} are connected`}
             tabIndex={-1}
             className="relative z-10 w-full max-w-[360px] sm:max-w-[380px] max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white rounded-3xl p-6 sm:p-8 text-center shadow-2xl border border-slate-100 match-modal"
             initial={{ opacity: 0, scale: 0.9, y: 12 }}
@@ -107,7 +107,7 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
               animate={{ opacity: 1, y: 0 }}
               transition={t({ delay: 0.4, duration: 0.25 })}
             >
-              It&apos;s a match!
+              You’re connected
             </motion.h2>
             <motion.p
               className="match-sub"
@@ -115,7 +115,7 @@ export default function MatchModal({ open, onClose, connectionId, myPhoto, myNam
               animate={{ opacity: 1, y: 0 }}
               transition={t({ delay: 0.48, duration: 0.25 })}
             >
-              You and {theirName} both want to connect. Say hello while it’s fresh.
+              You and {theirName} both said yes. Say hello while it’s fresh.
             </motion.p>
 
             <motion.div

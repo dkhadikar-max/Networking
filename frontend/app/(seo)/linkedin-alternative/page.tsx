@@ -6,7 +6,7 @@ import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
   title: 'LinkedIn Alternative for Professionals in India',
-  description: 'A LinkedIn alternative that matches professionals by what they are looking for. Meet people who want to collaborate, hire or invest. Free to join.',
+  description: 'A LinkedIn alternative that connects professionals by what they are looking for. Meet people who want to collaborate, hire or invest. Free to join.',
   canonical: '/linkedin-alternative',
   keywords: [
     'linkedin alternative india', 'professional networking app india', 'better than linkedin',

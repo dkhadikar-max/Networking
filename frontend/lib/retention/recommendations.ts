@@ -49,7 +49,7 @@ const TEMPLATES: Record<SignalType, Omit<Recommendation, 'id' | 'type' | 'priori
   },
   no_connections: {
     title: 'Find your first connection',
-    description: 'Browse people who match what you are looking for.',
+    description: 'Browse people who fit what you are looking for.',
     cta: 'Start Discovering',
     href: '/discover',
   },

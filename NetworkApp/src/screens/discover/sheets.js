@@ -28,7 +28,7 @@ export function FilterSheet({ open, value, premium, onClose, onApply }) {
         <Chip label="Open to remote" on={f.where === 'remote'} onPress={() => set({ where: 'remote', radius: null })} />
       </Chips>
       <T kind="label" style={{ marginTop: 24, marginBottom: 10 }}>Show first</T>
-      <Chips><Chip label="Best match" on={f.sort === 'match'} onPress={() => set({ sort: 'match' })} /><Chip label="Newest members" on={f.sort === 'recent'} onPress={() => set({ sort: 'recent' })} /></Chips>
+      <Chips><Chip label="Best fit" on={f.sort === 'match'} onPress={() => set({ sort: 'match' })} /><Chip label="Newest members" on={f.sort === 'recent'} onPress={() => set({ sort: 'recent' })} /></Chips>
       <View style={{ height: 8 }} />
     </Sheet>
   );

@@ -54,7 +54,7 @@ export function Board({ pair: { you, them } }: { pair: (typeof PAIRS)[number] })
       <span className="pair-link pair-link-1" aria-hidden="true" />
       <span className="pair-link pair-link-2" aria-hidden="true" />
       <dl className="pair-card pair-them">
-        <div className="pair-who"><strong>Your match</strong><span>{them.place}</span></div>
+        <div className="pair-who"><strong>A member</strong><span>{them.place}</span></div>
         <Field kind="does" text={them.does} />
         <Field kind="seeks" text={them.seeks} />
       </dl>

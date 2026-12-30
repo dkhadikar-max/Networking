@@ -6,7 +6,7 @@ import SeoHub from '@/components/seo/SeoHub';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Professional Networking in Indian Cities',
-  description: "Discover and connect with founders, freelancers, and professionals in your city. Guides to networking in Indian cities, matched by intent: Bengaluru, Mumbai, Hyderabad, Delhi, Pune, and more.",
+  description: "Discover and connect with founders, freelancers, and professionals in your city. Guides to networking in Indian cities, connected by intent: Bengaluru, Mumbai, Hyderabad, Delhi, Pune, and more.",
   canonical: '/cities',
   keywords: [
     'professional networking India',
@@ -38,7 +38,7 @@ export default function CitiesHubPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema(faqs)) }} />
       <SeoHub
         headline="Professional Networking Across Indian Cities"
-        intro="Meet founders, freelancers, engineers, mentors and investors in Indian cities, matched by what each person is looking for. Start near you, or look worldwide."
+        intro="Meet founders, freelancers, engineers, mentors and investors in Indian cities, connected by what each person is looking for. Start near you, or look worldwide."
         breadcrumb={[{ label: 'Cities', href: '/cities' }]}
         listTitle="Explore by city"
         items={Object.entries(CITIES).map(([slug, d]) => ({ href: `/cities/${slug}`, name: d.name, text: `${d.state}. Known for ${d.ecosystem}.` }))}

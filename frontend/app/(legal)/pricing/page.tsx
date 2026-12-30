@@ -17,7 +17,7 @@ const PLANS = [
 const COMPARE = [
   { what: 'Connects a day', free: '30', premium: '200' },
   { what: 'Priority messages a month', free: '3', premium: '20' },
-  { what: 'See everyone who liked you', free: 'No', premium: 'Yes' },
+  { what: 'See everyone who wants to connect with you', free: 'No', premium: 'Yes' },
   { what: 'Search distance', free: 'Within 200 km', premium: 'Within 25, 50 or 100 km too' },
   { what: 'Priority badge on your Discover card', free: 'No', premium: 'Yes' },
 ];

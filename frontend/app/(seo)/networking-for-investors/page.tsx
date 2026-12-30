@@ -6,11 +6,11 @@ import SeoPage from '@/components/seo/SeoPage';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Networking for Investors: Discover Founders & Deals in India',
-  description: 'Find early-stage founders actively seeking investment on BYN. Intent-based matching surfaces the right founders. No cold emails, no pitch decks sent to the void.',
+  description: 'Find early-stage founders actively seeking investment on BYN. Intent-based discovery surfaces the right founders. No cold emails, no pitch decks sent to the void.',
   canonical: '/networking-for-investors',
   keywords: [
     'networking for investors india', 'angel investor network india', 'find startups to invest india',
-    'investor founder matching', 'early stage deals india', 'vc network india',
+    'investor and founder introductions', 'early stage deals india', 'vc network india',
   ],
 });
 
