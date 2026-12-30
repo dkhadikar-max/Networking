@@ -7284,10 +7284,13 @@ app.post('/api/me/photos', uploadLimiter, auth, upload.single('photo'), async (r
     if (!user) return res.status(404).json({ error: 'Not found' });
 
     const photos = user.photos || [];
-    if (photos.length >= 6) return res.status(400).json({ error: 'Max 6 photos' });
+    // `replace`: the address of one of their own photos that the new one takes the place of ("Change photo").
+    // Anything else in it is ignored and the photo is added.
+    const replaced = photos.includes(req.body?.replace) ? req.body.replace : null;
+    if (!replaced && photos.length >= 6) return res.status(400).json({ error: 'Max 6 photos' });
 
     const url = getFileUrl(req.file);
-    const newPhotos = [...photos, url];
+    const newPhotos = replaced ? photos.map(p => (p === replaced ? url : p)) : [...photos, url];
 
     const merged  = { ...user, photos: newPhotos };
     const ts      = await trustFor(merged);
@@ -7304,6 +7307,8 @@ app.post('/api/me/photos', uploadLimiter, auth, upload.single('photo'), async (r
       return res.status(500).json({ error: 'Failed to save your photo. Please try again' });
     }
 
+    // Only now that the new one is saved.
+    if (replaced) deleteCloudinaryPhoto(replaced).catch(() => {});
     res.json({ url, photos: newPhotos, trust_score: ts, profile_score: ps, is_profile_complete: complete });
   } catch(e) {
     console.error('Add photo error:', e);

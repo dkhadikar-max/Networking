@@ -181,8 +181,9 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
   let ipN = 0;
   const nextIp = () => `10.23.${Math.floor(++ipN / 250)}.${ipN % 250 + 1}`;
   const call = async (method, p, as, body) => { const r = await fetch(base + p, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(as ? { Authorization: `Bearer ${tok(as)}` } : {}), 'X-Forwarded-For': nextIp() }, body: body !== undefined ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch {} return { status: r.status, body: j }; };
-  const upload = async as => {
+  const upload = async (as, replace) => {
     const form = new FormData();
+    if (replace !== undefined) form.append('replace', replace);
     form.append('photo', new Blob([Buffer.from('not really a jpeg, the route only checks mimetype and extension')], { type: 'image/jpeg' }), 'test.jpg');
     const r = await fetch(base + '/api/me/photos', { method: 'POST', headers: { Authorization: `Bearer ${tok(as)}`, 'X-Forwarded-For': nextIp() }, body: form });
     let j = null; try { j = await r.json(); } catch {}
@@ -215,6 +216,21 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     check('failed write: the success payload (new photo list / scores) is NOT returned', !r.body?.photos && !r.body?.url, JSON.stringify(r.body));
     check('failed write: the stored photo list is unchanged', JSON.stringify(await photosOf(u)) === JSON.stringify([P1, P2]), JSON.stringify(await photosOf(u)));
     check('failed write: the real error is logged', /Add photo failed:[^\n]*injected fault/.test(out), out.split('\n').filter(l => /Add photo/.test(l)).join(' | ') || '(nothing logged)');
+
+    console.log('\n=== POST /api/me/photos with `replace` ("Change photo", 2026-12-30) ===');
+    u = await mkUser('Change Photo');
+    r = await upload(u, P1);
+    check('the new photo takes the place of the old one, still first', r.status === 200 && r.body.photos.length === 2 && r.body.photos[0] === r.body.url && r.body.url !== P1 && r.body.photos[1] === P2 && JSON.stringify(await photosOf(u)) === JSON.stringify(r.body.photos), JSON.stringify(r));
+    r = await upload(u, r.body.url);
+    check('changing it again still leaves two', r.status === 200 && (await photosOf(u)).length === 2 && (await photosOf(u))[0] === r.body.url, JSON.stringify(r));
+    r = await upload(u, 'https://img.test/someone-elses.jpg');
+    check('an address that is not theirs is ignored: the photo is added', r.status === 200 && r.body.photos.length === 3 && r.body.photos[2] === r.body.url && !JSON.stringify(r.body).includes('someone-elses'), JSON.stringify(r));
+    const six = [1, 2, 3, 4, 5, 6].map(i => `https://img.test/six${i}.jpg`);
+    u = await mkUser('Six Photos', six);
+    check('with six photos, adding is refused but changing one works', (await upload(u)).status === 400 && (await upload(u, six[2])).status === 200 && (await photosOf(u)).length === 6 && !(await photosOf(u)).includes(six[2]), JSON.stringify(await photosOf(u)));
+    u = await mkUser('Change Photo Fail');
+    failWrites(); r = await upload(u, P1); allowWrites();
+    check('failed write: an error, and the old photo stays', isNon2xx(r.status) && JSON.stringify(await photosOf(u)) === JSON.stringify([P1, P2]), JSON.stringify(r));
 
     console.log('\n=== DELETE /api/me/photos ===');
     u = await mkUser('Delete Photo');
