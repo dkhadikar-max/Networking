@@ -59,6 +59,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       const small = await shrinkPhoto(file);
       setPreviewUrl(small.preview); // on screen at once, while it uploads
       const fd = new FormData();
+      if (photoUrl) fd.append('replace', photoUrl); // changing it, not adding another
       fd.append('photo', small.file);
       const res = await apiUpload<{ url: string; photos: string[] }>('/api/me/photos', fd);
       setPhotoUrl(res.url);
