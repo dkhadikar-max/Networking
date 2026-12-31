@@ -55,5 +55,8 @@
     "setupFiles": [
       "react-native-gesture-handler/jestSetup"
     ]
+  },
+  "overrides": {
+    "postcss": "^8.5.35"
   }
 }
