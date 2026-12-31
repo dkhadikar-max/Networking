@@ -18,16 +18,14 @@ import {
   IconFeatureRadius,
 } from '@/components/ui/BynIcons';
 
-type PlanKey = 'monthly' | 'quarterly';
+type PlanKey = 'monthly' | 'quarterly' | 'yearly';
+const PLAN_MONTHS: Record<PlanKey, number> = { monthly: 1, quarterly: 3, yearly: 12 };
 type CurrencyKey = 'INR' | 'USD';
 
 type Config = {
   key_id: string;
   enabled: boolean;
-  plans: {
-    monthly:   { INR: { amount: number; label: string }; USD: { amount: number; label: string } };
-    quarterly: { INR: { amount: number; label: string }; USD: { amount: number; label: string } };
-  };
+  plans: Partial<Record<PlanKey, Record<CurrencyKey, { amount: number; label: string }>>>;
 };
 
 type RazorpayResponse = {
@@ -198,13 +196,11 @@ function UpgradeInner() {
     }
   }
 
-  const selectedPrice = config?.plans[plan][currency];
+  const selectedPrice = config?.plans[plan]?.[currency];
   // Worked out from the live prices so the claim can't drift from them (it said
   // "save 25%" while the real saving was 20% in INR and 32% in USD).
-  const monthlyAmt = config?.plans.monthly[currency].amount ?? 0;
-  const quarterAmt = config?.plans.quarterly[currency].amount ?? 0;
-  const savePct    = monthlyAmt ? Math.round((1 - quarterAmt / (monthlyAmt * 3)) * 100) : 0;
-  const perMonth   = `${currency === 'INR' ? '₹' : '$'}${Math.round(quarterAmt / 300)}`;
+  const monthlyAmt = config?.plans.monthly?.[currency]?.amount ?? 0;
+  const offered    = (Object.keys(PLAN_MONTHS) as PlanKey[]).filter(p => !config || config.plans[p]);
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 40 }}>
@@ -306,41 +302,43 @@ function UpgradeInner() {
 
             {/* Plan cards */}
             <div style={{ display: 'flex', gap: 10, marginBottom: 24 }}>
-              {(['monthly', 'quarterly'] as PlanKey[]).map(p => {
-                const price = config?.plans[p][currency];
+              {offered.map(p => {
+                const price = config?.plans[p]?.[currency];
+                const [cost, period] = (price?.label ?? '…').split('/');
+                const months = PLAN_MONTHS[p];
+                const savePct = price && monthlyAmt ? Math.round((1 - price.amount / (monthlyAmt * months)) * 100) : 0;
                 const active = plan === p;
                 return (
                   <button
                     key={p}
                     onClick={() => setPlan(p)}
                     style={{
-                      flex: 1, padding: '16px 12px', borderRadius: 16, cursor: 'pointer',
+                      flex: 1, minWidth: 0, padding: '16px 6px', borderRadius: 16, cursor: 'pointer',
                       border: active ? '2px solid var(--primary)' : '1.5px solid var(--border)',
                       background: active ? 'linear-gradient(135deg,rgba(21,122,110,0.07),rgba(29,183,166,0.04))' : 'white',
                       fontFamily: 'inherit', textAlign: 'center', position: 'relative',
                       transition: 'all 0.15s',
                     }}
                   >
-                    {p === 'quarterly' && savePct > 0 && (
+                    {savePct > 0 && (
                       <div style={{
                         position: 'absolute', top: -10, left: '50%', transform: 'translateX(-50%)',
                         background: 'linear-gradient(135deg, #F4A259, #EA580C)', color: 'white', fontSize: 10, fontWeight: 800,
                         padding: '3px 10px', borderRadius: 99, letterSpacing: '0.4px', whiteSpace: 'nowrap',
                         boxShadow: '0 2px 8px rgba(244,162,89,0.4)',
-                        display: 'flex', alignItems: 'center', gap: 4,
                       }}>
-                        <span>SAVE {savePct}%</span>
-                        <span style={{ opacity: 0.85, fontSize: 9 }}>· BEST VALUE</span>
+                        SAVE {savePct}%
                       </div>
                     )}
                     <div style={{ fontSize: 13, fontWeight: 700, color: active ? 'var(--primary)' : 'var(--text-soft)', marginBottom: 6, textTransform: 'capitalize' }}>
                       {p}
                     </div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.5px' }}>
-                      {price?.label ?? '…'}
+                      {cost}
                     </div>
-                    {p === 'quarterly' && quarterAmt > 0 && (
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>about {perMonth} a month</div>
+                    {period && <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>a {period}</div>}
+                    {months > 1 && price && (
+                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>about {currency === 'INR' ? '₹' : '$'}{Math.round(price.amount / 100 / months)} a month</div>
                     )}
                   </button>
                 );

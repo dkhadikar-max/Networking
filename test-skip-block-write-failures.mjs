@@ -381,7 +381,29 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
       failOn('POST', 'messages');
       r = await call('POST', `/api/messages/${p.conn}`, blocker, { text: 'lost' });
       check('a message that could not be stored -> 500, not "sent"', r.status === 500, JSON.stringify(r));
+      failOn('GET', 'messages'); r = await call('GET', `/api/messages/${p.conn}`, p.victim);
+      check('a chat that could not be read -> 500, not an empty chat', r.status === 500, JSON.stringify(r));
+      failOn('GET', 'connections');
+      for (const at of ['/api/connections', `/api/connections/${p.conn}`, `/api/messages/${p.conn}`]) { r = await call('GET', at, p.victim); check(`${at.replace(p.conn, ':id')} during an outage -> 500, not "no chats" or "no longer available"`, r.status === 500, JSON.stringify(r)); }
       noFault();
+      await q(`INSERT INTO messages (id,connection_id,sender_id,text,created_at) SELECT 'long-' || n, $1, $2, 'm' || n, now() + n * interval '1 second' FROM generate_series(1,1005) n`, [p.conn, p.victim]);
+      r = await call('GET', `/api/messages/${p.conn}`, p.victim);
+      check('a chat of over 1000 messages still ends with the newest', r.body?.length === 1000 && r.body[999].text === 'm1005' && r.body[0].text === 'm6', `${r.body?.length} ${r.body?.[0]?.text} ${r.body?.at?.(-1)?.text}`);
+      r = await picture(p.victim, 'notes.pdf', 'application/pdf');
+      check('a file that is not a picture -> 400 that says so', r.status === 400 && /JPEG/.test(r.body?.error), JSON.stringify(r));
+      const fd = new FormData(); fd.append('picture', new Blob([new Uint8Array(9 * 1024 * 1024)], { type: 'image/png' }), 'big.png');
+      const big = await fetch(`${base}/api/messages/${p.conn}/picture`, { method: 'POST', headers: { Authorization: `Bearer ${tok(p.victim)}` }, body: fd });
+      check('a picture over 8 MB -> 413', big.status === 413, big.status);
+
+      // Limits: everyone reaches the server through the same proxies, which must not make them one visitor.
+      const left = async headers => Number((await fetch(`${base}/api/messages/x`, { headers: { 'X-Forwarded-For': '100.64.0.7', ...headers } })).headers.get('ratelimit-remaining'));
+      const via = ip => ({ 'CF-Connecting-IP': ip });
+      check('two visitors behind one proxy have their own limits', await left(via('198.51.100.1')) === 119 && await left(via('198.51.100.1')) === 118 && await left(via('198.51.100.2')) === 119);
+      check('one IPv6 home is one visitor, the next is another', await left(via('2001:db8:1:2::1')) === 119 && await left(via('2001:0db8:1:2:aaaa::9')) === 118 && await left(via('2001:db8:1:3::1')) === 119);
+      check('a made-up address is ignored', await left(via('nonsense')) === await left(via('other nonsense')) + 1);
+      const [m1, m2] = [await mkUser('Limit One'), await mkUser('Limit Two')].map(id => ({ Authorization: `Bearer ${tok(id)}`, ...via('198.51.100.3') }));
+      check('two members on one network have their own limits', await left(m1) === 119 && await left(m2) === 119 && await left({ ...m1, ...via('198.51.100.4') }) === 118);
+      check('a forged sign-in gives no limit of its own', await left({ Authorization: 'Bearer forged', ...via('198.51.100.5') }) === 119 && await left({ Authorization: 'Bearer forged2', ...via('198.51.100.5') }) === 118);
       r = await call('DELETE', `/api/connections/${p.conn}`, blocker);
       check('unmatching removes the chat with its pictures', r.status === 200 && await chatGone(p), JSON.stringify(r));
       r = await look(p.victim); check('...and its address no longer opens it', r.status === 404 && !r.same, JSON.stringify(r));
