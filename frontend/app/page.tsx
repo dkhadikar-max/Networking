@@ -130,7 +130,7 @@ export default function HomePage() {
               'url': 'https://buildyournetwork.online',
               'logo': { '@type': 'ImageObject', 'url': 'https://buildyournetwork.online/assets/logo.png', 'width': 512, 'height': 512 },
               'description': 'Build Your Network (BYN) is the free intent-based professional networking platform. Connect with founders, freelancers, mentors, collaborators, and career connections based on declared intent, near you, with no cold email.',
-              'foundingDate': '2024',
+              'foundingDate': '2026',
               'email': 'support@buildyournetwork.online',
               'areaServed': ['IN', 'US', 'GB', 'EU'],
               'contactPoint': { '@type': 'ContactPoint', 'email': 'support@buildyournetwork.online', 'contactType': 'Customer Support', 'availableLanguage': ['English'] },
