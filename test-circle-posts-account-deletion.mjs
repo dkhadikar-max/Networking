@@ -40,6 +40,7 @@ CREATE TABLE users (id text PRIMARY KEY, email text, password text, name text, b
   role text DEFAULT 'user', banned boolean DEFAULT false, deleted_at timestamptz, deletion_scheduled_at timestamptz, premium boolean DEFAULT false, premium_expires_at timestamptz,
   password_changed_at timestamptz, onboarding_stage text DEFAULT 'complete', email_verified boolean DEFAULT true, last_active timestamptz DEFAULT now(), created_at timestamptz DEFAULT now());
 CREATE TABLE reports (id text PRIMARY KEY, from_user text NOT NULL, target_id text NOT NULL, reason text NOT NULL, type text, created_at timestamptz DEFAULT now());
+CREATE TABLE messages (id text PRIMARY KEY, connection_id text NOT NULL, sender_id text NOT NULL, text text NOT NULL, image text, created_at timestamptz DEFAULT now());
 CREATE TABLE audit_logs (id bigserial PRIMARY KEY, admin_id text NOT NULL, action text NOT NULL, target_id text, created_at timestamptz DEFAULT now());
 CREATE TABLE circle_posts (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, text text NOT NULL, tags text[] NOT NULL DEFAULT '{}',
   structured_meta jsonb NOT NULL DEFAULT '{}', links jsonb NOT NULL DEFAULT '[]', created_at timestamptz DEFAULT now());

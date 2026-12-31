@@ -9,9 +9,11 @@ import { C, F } from '../../utils/theme';
 // The server decides what is shared; this only shows what it answered.
 const LABEL = { phone: 'phone number', email: 'email address' }, BOTH = ['phone', 'email'], join = list => list.map(f => LABEL[f]).join(' and ');
 
-export function ContactSheet({ open, name, connectionId, onClose, onSent }) {
+// `field`: phone or email, the one already ticked when it opens.
+export function ContactSheet({ field, name, connectionId, onClose, onSent }) {
+  const open = !!field;
   const [on, setOn] = useState({}), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  useEffect(() => { if (open) { setOn({ phone: true }); setError(''); } }, [open]);
+  useEffect(() => { if (field) { setOn({ [field]: true }); setError(''); } }, [field]);
   const chosen = BOTH.filter(f => on[f]);
   async function send() {
     setBusy(true); setError('');
@@ -28,7 +30,7 @@ export function ContactSheet({ open, name, connectionId, onClose, onSent }) {
   );
 }
 
-const linkOf = (f, v) => (f === 'phone' ? `tel:${v.replace(/[^\d+]/g, '')}` : `mailto:${v.replace(/[?&#%,;\s]/g, c => encodeURIComponent(c))}`);
+export const linkOf = (f, v) => (f === 'phone' ? `tel:${v.replace(/[^\d+]/g, '')}` : `mailto:${v.replace(/[?&#%,;\s]/g, c => encodeURIComponent(c))}`);
 
 export function ContactCard({ request: r, name, onChanged }) {
   const navigation = useNavigation();

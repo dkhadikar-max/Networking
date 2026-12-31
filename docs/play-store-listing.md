@@ -76,7 +76,7 @@ Tick these as **collected**. None is sold or used for ads. For every one, answer
 | Phone number | Only if the member adds it for contact sharing | Optional | App functionality |
 | Other info (personal) | Date of birth (18+ check) and gender (optional), both hidden from other members. Role, company, bio, goal, what they are working on, who they would like to meet, skills, interests, profile links, how they heard about us | Required (some fields optional) | App functionality, Personalization, Analytics, Fraud prevention, security and compliance |
 | Approximate location | The city the member types. The app does not read the phone's location | Optional | App functionality, Personalization |
-| Photos | Profile photos the member picks | Required | App functionality |
+| Photos | Profile photos the member picks, and pictures they send in a chat | Required | App functionality |
 | Other in-app messages | Chats between connected people, and priority messages | Optional | App functionality |
 | App interactions | Connects, skips, likes on posts, last active time | Required | App functionality, Personalization, Analytics |
 | Other user-generated content | Circle posts, feedback to us, and reports about members | Optional | App functionality, Fraud prevention, security and compliance |

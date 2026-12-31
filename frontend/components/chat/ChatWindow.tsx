@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { apiGet, apiPost } from '@/lib/api';
+import { apiGet, apiPost, apiUpload } from '@/lib/api';
+import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
@@ -104,6 +105,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showPriority, setShowPriority] = useState(false);
+  const pictureRef = useRef<HTMLInputElement>(null);
   const [contactRequests, setContactRequests] = useState<ContactRequest[]>([]);
   const [contactSheet, setContactSheet] = useState<ContactField | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -226,6 +228,25 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
     }
   }
 
+  async function sendPicture(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || sending) return;
+    setSending(true);
+    try {
+      const fd = new FormData();
+      fd.append('picture', (await shrinkPhoto(file)).file);
+      await apiUpload(`/api/messages/${connectionId}/picture`, fd);
+      track('message_sent');
+      await fetchMessages();
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      toast(status && status < 500 && err instanceof Error ? err.message : 'We could not send your picture. Please try again.', 'error');
+    } finally {
+      setSending(false);
+    }
+  }
+
   function applyIcebreaker(templateText: string) {
     setText(templateText);
     textareaRef.current?.focus();
@@ -259,7 +280,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
   // connection?.user defensively rather than a later-declared `other` const.
   const replySuggestions = useMemo(() => {
     if (!user || !connection?.user) return [];
-    return getReplySuggestions(messages, user, connection.user, connection.icebreakers ?? [], ICEBREAKER_TEMPLATES);
+    return getReplySuggestions(messages.filter(m => !m.image), user, connection.user, connection.icebreakers ?? [], ICEBREAKER_TEMPLATES);
   }, [messages, user, connection]);
 
   // Contact-request cards sit in the timeline at the time they were made:
@@ -400,7 +421,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
               </span>
             )}
           </div>
-          <MemberSafetyMenu memberId={other.id} memberName={other.name} onBlocked={onBlocked} className="-mx-1.5" />
+          <MemberSafetyMenu memberId={other.id} memberName={other.name} connectionId={connectionId} onBlocked={onBlocked} className="-mx-1.5" />
         </div>
       </div>
 
@@ -484,7 +505,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
           {/* Message Stream */}
           <div className="space-y-1.5">
             {groupedMessages.map((msg, index) => {
-              const { id, text: msgText, created_at, isMe, isLastInGroup } = msg;
+              const { id, text: msgText, image, created_at, isMe, isLastInGroup } = msg;
 
               return (
                 <div key={id}>
@@ -510,7 +531,12 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
 
                   {/* Message Bubble Column */}
                   <div className="flex flex-col min-w-0 max-w-[72%] sm:max-w-[68%]">
-                    <div
+                    {image ? (
+                      <a href={image} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden bg-slate-100">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`${image}?size=small`} alt={isMe ? 'Picture you sent' : `Picture from ${other.name}`} loading="lazy" className="block w-56 max-w-full h-64 object-cover" />
+                      </a>
+                    ) : <div
                       className={`px-3.5 py-2 text-[13px] leading-[1.45] rounded-xl ${
                         isMe
                           ? 'bg-[#157A6E] text-white'
@@ -518,7 +544,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
                       }`}
                     >
                       <p className="m-0 break-words whitespace-pre-wrap">{renderMessageText(msgText)}</p>
-                    </div>
+                    </div>}
 
                     {/* Metadata Row */}
                     <div className={`flex items-center gap-1 mt-0.5 px-1 text-[9px] ${
@@ -592,7 +618,8 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
         className="px-4 sm:px-5 py-3 bg-white flex items-end gap-2 shrink-0 border-t border-slate-100"
         style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}
       >
-        <button type="button" aria-label="Attach file" className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer hover:bg-slate-200 transition-colors">
+        <input ref={pictureRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={sendPicture} className="hidden" aria-label="Choose a picture" />
+        <button type="button" onClick={() => pictureRef.current?.click()} disabled={sending} aria-label="Send a picture" title="Send a picture" className="disabled:opacity-40 w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center shrink-0 cursor-pointer hover:bg-slate-200 transition-colors">
           <IconAttach size={18} />
         </button>
 

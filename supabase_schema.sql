@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS messages (
   connection_id  text NOT NULL,
   sender_id      text NOT NULL,
   text           text NOT NULL,
+  image          text, -- migration 033
   created_at     timestamptz DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS messages_connection_id_idx ON messages(connection_id);

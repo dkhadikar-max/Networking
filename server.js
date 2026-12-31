@@ -3162,7 +3162,7 @@ const cloudinaryStorage = USE_CLOUDINARY ? new CloudinaryStorage({
   params: {
     folder: 'networkapp',
     allowed_formats: ['jpg','jpeg','png','webp'],
-    transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+    transformation: [{ width: 1600, height: 1600, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
   },
 }) : null;
 
@@ -3173,8 +3173,23 @@ const diskStorage = multer.diskStorage({
   filename:    (req, file, cb) => cb(null, uuidv4() + path.extname(file.originalname).toLowerCase())
 });
 
-const upload = multer({
-  storage: cloudinaryStorage || diskStorage,
+// Pictures sent in a chat. 'authenticated' files can only be opened with a signed address, and that address
+// stays on this server: members get the picture from GET /api/messages/:connId/picture/:messageId, which
+// checks who is asking. Making a new JPEG also drops what the phone wrote in the file, such as where it was taken.
+const CHAT_PICTURE_FOLDER = 'networkapp-chat';
+const chatPictureStorage = USE_CLOUDINARY ? new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: CHAT_PICTURE_FOLDER,
+    type: 'authenticated',
+    allowed_formats: ['jpg','jpeg','png','webp'],
+    format: 'jpg',
+    transformation: [{ width: 1280, height: 1280, crop: 'limit', quality: 'auto' }],
+  },
+}) : null;
+
+const uploadTo = storage => multer({
+  storage: storage || diskStorage,
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     // Fail closed in production if Cloudinary isn't configured — never silently
@@ -3189,6 +3204,22 @@ const upload = multer({
     cb(null, true);
   }
 });
+const upload = uploadTo(cloudinaryStorage), uploadChatPicture = uploadTo(chatPictureStorage);
+
+// "networkapp-chat/abc" from the address it is stored under, or null.
+function chatPictureId(url) {
+  const file = String(url).split(`/${CHAT_PICTURE_FOLDER}/`)[1];
+  return file ? `${CHAT_PICTURE_FOLDER}/${file.replace(/\.[^.]+$/, '')}` : null;
+}
+
+async function deleteChatPicture(url) {
+  const id = chatPictureId(url);
+  if (!USE_CLOUDINARY || !id) return;
+  try {
+    const { result } = await cloudinary.uploader.destroy(id, { type: 'authenticated', invalidate: true });
+    if (result !== 'ok' && result !== 'not found') throw new Error(result);
+  } catch(e) { console.error('Chat picture delete error:', e.message); }
+}
 
 // ── FILE URL HELPER ──
 function getFileUrl(file) {
@@ -3477,6 +3508,8 @@ function mapMessage(m) {
   const r = { ...m };
   r.from = r.sender_id;
   delete r.sender_id;
+  // Never where the file is stored: only the address that checks who is asking.
+  if (m.image) r.image = `/api/messages/${m.connection_id}/picture/${m.id}`;
   return r;
 }
 
@@ -6454,7 +6487,7 @@ app.delete('/api/me', auth, async (req, res) => {
     // anonymization on EITHER side (reporter or target). Deliberately NOT deleted here (was, until
     // this fix - contradicted the already-locked "kept as durable evidence" spec). blocks/swipes/
     // priority_msgs deletion below is unrelated and unchanged.
-    await supabase.from('messages').delete().eq('sender_id', id);
+    await deleteMessages('sender_id', id);
     await supabase.from('swipes').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
     await supabase.from('priority_msgs').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
     await supabase.from('blocks').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
@@ -6507,9 +6540,9 @@ app.get('/api/me/export', auth, async (req, res) => {
       { data: contactRequests },
       { data: connectedAccounts },
     ] = await Promise.all([
-      supabase.from('messages').select('id,text,created_at,connection_id').eq('sender_id', id).order('created_at'),
+      supabase.from('messages').select('*').eq('sender_id', id).order('created_at'),
       exportConnIds.length > 0
-        ? supabase.from('messages').select('id,text,created_at,connection_id,sender_id').neq('sender_id', id).in('connection_id', exportConnIds).order('created_at')
+        ? supabase.from('messages').select('*').neq('sender_id', id).in('connection_id', exportConnIds).order('created_at')
         : Promise.resolve({ data: [] }),
       supabase.from('user_intents').select('intent,created_at').eq('user_id', id),
       supabase.from('user_acquisition').select('source,referral,created_at').eq('user_id', id).maybeSingle(),
@@ -6523,6 +6556,8 @@ app.get('/api/me/export', auth, async (req, res) => {
       supabase.from('connected_accounts').select('provider,provider_user_id,name,email,picture_url,show_domain,connected_at').eq('user_id', id),
     ]);
 
+    // Opens in a browser where they are signed in, for as long as the chat exists.
+    const exportMessage = m => (m.image ? { ...m, image: `${process.env.BASE_URL || 'https://buildyournetwork.online'}${mapMessage(m).image}` } : m);
     const payload = {
       exported_at: new Date().toISOString(),
       profile: {
@@ -6560,8 +6595,8 @@ app.get('/api/me/export', auth, async (req, res) => {
       intents: intents || [],
       acquisition: acquisition || null,
       connections: (conns || []).map(c => ({ id: c.id, created_at: c.created_at, status: c.status })),
-      messages_sent: sentMsgs || [],
-      messages_received: receivedMsgs || [],
+      messages_sent: (sentMsgs || []).map(exportMessage),
+      messages_received: (receivedMsgs || []).map(exportMessage),
       works: works || [],
       insight_reports: insightReports || [],
       contact_sharing: contactSettings || null,
@@ -8399,6 +8434,50 @@ app.get('/api/connections/:connId', auth, async (req, res) => {
   }
 });
 
+// The messages of one chat ('connection_id') or from one person ('sender_id'), with the pictures sent in them.
+// The addresses are read first: once the rows are gone nothing would know which files to remove.
+async function deleteMessages(column, id) {
+  const { data: rows, error: findErr } = await supabase.from('messages').select('image').eq(column, id).not('image', 'is', null);
+  if (findErr && !isMissingSchema(findErr)) throw findErr; // without migration 033 there are no pictures
+  const { error } = await supabase.from('messages').delete().eq(column, id);
+  if (error) throw error;
+  await Promise.allSettled((rows || []).map(m => deleteChatPicture(m.image)));
+}
+
+// Everything two people had together, for both of them. The connection goes last, so a retry after a failure
+// still finds it and finishes the job.
+async function deleteConversation(connId) {
+  await deleteMessages('connection_id', connId);
+  // Contact-sharing grants live on the conversation: with it gone, nothing stays disclosed.
+  const { error: crErr } = await supabase.from('contact_requests').delete().eq('connection_id', connId);
+  if (crErr) throw crErr;
+  const { error: connErr } = await supabase.from('connections').delete().eq('id', connId);
+  if (connErr) throw connErr;
+}
+
+// ── UNMATCH: end a connection and delete its chat, without blocking ──
+app.delete('/api/connections/:connId', auth, async (req, res) => {
+  try {
+    const { data: conn, error: connErr } = await supabase.from('connections')
+      .select('id, user1, user2').eq('id', req.params.connId).maybeSingle();
+    if (connErr) throw connErr;
+    if (!conn || (conn.user1 !== req.user.id && conn.user2 !== req.user.id))
+      return res.status(404).json({ error: 'This chat is no longer available.' });
+
+    // Both likes become skips, so an old like can't match them again by itself and neither is shown the
+    // other in Discover until SKIP_AGAIN_DAYS have passed and nobody new is left.
+    const { error: swipeErr } = await supabase.from('swipes')
+      .update({ direction: 'left', created_at: new Date().toISOString() })
+      .or(`and(from_user.eq.${conn.user1},to_user.eq.${conn.user2}),and(from_user.eq.${conn.user2},to_user.eq.${conn.user1})`);
+    if (swipeErr) throw swipeErr;
+    await deleteConversation(conn.id);
+    res.json({ ok: true });
+  } catch(e) {
+    console.error('Unmatch error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // ── WHY NOW: the seven-day match insight (why-now.js, migrations/029_why_now.sql) ──
 // Nothing runs when a match is made. The insight is put together here, when one of the two members opens
 // the match, and is never stored. Only daily totals are kept (insight_daily_totals): no user ids, so none
@@ -8580,19 +8659,93 @@ app.get('/api/messages/:connId', auth, async (req, res) => {
 // ── FIXED: SEND MESSAGE ──
 // - Properly handles null avg_reply_minutes to prevent NaN
 // - Better error handling in background tracking
-app.post('/api/messages/:connId', msgLimiter, auth, async (req, res) => {
+// Runs before the body is read, so nobody outside a chat can store a file through it.
+async function openChatOnly(req, res, next) {
   try {
-    const { data: conn } = await supabase.from('connections')
+    const { data: conn, error } = await supabase.from('connections')
       .select('*').eq('id', req.params.connId).maybeSingle();
+    if (error) throw error;
     if (!conn || (conn.user1 !== req.user.id && conn.user2 !== req.user.id))
       return res.status(403).json({ error: 'Access denied' });
     if (!conn.active && new Date(conn.expires_at) < new Date())
       return res.status(400).json({ error: 'Connection expired' });
+    req.conn = conn;
+    next();
+  } catch(e) {
+    console.error('Send message error:', e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}
 
-    const { text } = req.body;
-    // BUG FIX 5: Enforce max message length to prevent storage bloat and client crashes
-    if (!text || !text.trim()) return res.status(400).json({ error: 'Text required' });
-    if (text.trim().length > 2000) return res.status(400).json({ error: 'Message too long (max 2000 characters)' });
+app.post('/api/messages/:connId', msgLimiter, auth, openChatOnly, async (req, res) => {
+  const text = req.body?.text;
+  // BUG FIX 5: Enforce max message length to prevent storage bloat and client crashes
+  if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Text required' });
+  if (text.trim().length > 2000) return res.status(400).json({ error: 'Message too long (max 2000 characters)' });
+  await deliverMessage(req, res, { text: text.trim() });
+});
+
+// A picture is a message of its own. Its text is what chat lists, notifications and older apps show.
+const PICTURES_PER_DAY = 30;
+async function picturesLeftToday(req, res, next) {
+  try {
+    const { count, error } = await supabase.from('messages').select('id', { count: 'exact', head: true })
+      .eq('sender_id', req.user.id).not('image', 'is', null).gte('created_at', new Date(Date.now() - 24*3600000).toISOString());
+    if (error) throw error;
+    if (count >= PICTURES_PER_DAY) return res.status(429).json({ error: `You have sent ${PICTURES_PER_DAY} pictures in the last day, which is the most for now.` });
+    next();
+  } catch(e) {
+    console.error('Send picture error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+app.post('/api/messages/:connId/picture', uploadLimiter, auth, openChatOnly, picturesLeftToday, uploadChatPicture.single('picture'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Choose a picture to send' });
+  const image = getFileUrl(req.file);
+  if (!(await deliverMessage(req, res, { text: '📷 Photo', image }))) await deleteChatPicture(image);
+});
+
+// The picture itself, for the two people in the chat and nobody else. Once the chat is gone, so is this.
+app.get('/api/messages/:connId/picture/:messageId', auth, async (req, res) => {
+  try {
+    const [{ data: conn, error: connErr }, { data: msg, error: msgErr }] = await Promise.all([
+      supabase.from('connections').select('user1, user2').eq('id', req.params.connId).maybeSingle(),
+      supabase.from('messages').select('image').eq('id', req.params.messageId).eq('connection_id', req.params.connId).maybeSingle(),
+    ]);
+    if (connErr || msgErr) throw connErr || msgErr;
+    if (!conn || (conn.user1 !== req.user.id && conn.user2 !== req.user.id) || !msg?.image)
+      return res.status(404).json({ error: 'Not found' });
+    res.set({ 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    if (!USE_CLOUDINARY) return res.sendFile(path.join(__dirname, 'public/uploads', path.basename(msg.image)));
+    if (!msg.image.startsWith(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/authenticated/`)) throw new Error('unexpected picture address');
+    // ?size=small: what the chat itself shows. The whole picture is only fetched when someone opens it.
+    const address = req.query.size === 'small'
+      ? cloudinary.url(chatPictureId(msg.image), { type: 'authenticated', sign_url: true, secure: true, format: 'jpg', transformation: [{ width: 660, height: 780, crop: 'fill', quality: 'auto' }] })
+      : msg.image;
+    const file = await fetch(address, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+    const type = file.headers.get('content-type') || '';
+    if (!file.ok || !/^image\/(jpeg|png|webp)$/.test(type)) throw new Error(`picture answered ${file.status} ${type}`);
+    res.type(type).send(Buffer.from(await file.arrayBuffer()));
+  } catch(e) {
+    console.error('Chat picture error:', e.message);
+    if (!res.headersSent) res.set('Cache-Control', 'no-store').status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Saves the message, tells the other person and answers the request. True once it is saved.
+async function deliverMessage(req, res, content) {
+  const conn = req.conn, text = content.text;
+  let saved = false;
+  try {
+    // Insert message. It goes first: a message that was not stored must not count as a reply.
+    const msgId = uuidv4();
+    const now   = new Date().toISOString();
+    const { error: insertErr } = await supabase.from('messages').insert({
+      id: msgId, connection_id: conn.id, sender_id: req.user.id, ...content, created_at: now
+    });
+    if (insertErr) throw insertErr;
+    saved = true;
 
     // Track per-user responses; if both replied → mark active
     const connUpdates = {};
@@ -8604,14 +8757,6 @@ app.post('/api/messages/:connId', msgLimiter, auth, async (req, res) => {
     if (Object.keys(connUpdates).length > 0) {
       await supabase.from('connections').update(connUpdates).eq('id', conn.id);
     }
-
-    // Insert message
-    const msgId = uuidv4();
-    const now   = new Date().toISOString();
-    await supabase.from('messages').insert({
-      id: msgId, connection_id: conn.id, sender_id: req.user.id,
-      text: text.trim(), created_at: now
-    });
 
     // FIXED: Non-blocking reply tracking with null-safety
     (async () => {
@@ -8671,16 +8816,17 @@ app.post('/api/messages/:connId', msgLimiter, auth, async (req, res) => {
     const recipientId = conn.user1 === req.user.id ? conn.user2 : conn.user1;
     const { data: senderUser } = await supabase.from('users').select('name').eq('id', req.user.id).maybeSingle();
     const senderName = senderUser ? senderUser.name : 'Someone';
-    const preview    = text.trim().slice(0, 60) + (text.trim().length > 60 ? '…' : '');
+    const preview    = text.slice(0, 60) + (text.length > 60 ? '…' : '');
     sendPush([recipientId], `💬 ${senderName}`, preview, { screen: 'ChatDetail', connectionId: conn.id }).catch(()=>{});
     sendWebPush([recipientId], `💬 ${senderName}`, preview, { screen: 'ChatDetail', connectionId: conn.id }).catch(()=>{});
 
-    res.json(mapMessage({ id: msgId, connection_id: conn.id, sender_id: req.user.id, text: text.trim(), created_at: now }));
+    res.json(mapMessage({ id: msgId, connection_id: conn.id, sender_id: req.user.id, ...content, created_at: now }));
   } catch(e) {
     console.error('Send message error:', e);
     res.status(500).json({ error: 'Internal server error' });
   }
-});
+  return saved;
+}
 
 // ── FEEDBACK / SUPPORT ──
 app.post('/api/feedback', auth, feedbackLimiter, async (req, res) => {
@@ -9143,13 +9289,7 @@ app.post('/api/block', auth, async (req, res) => {
       .maybeSingle();
     if (connErr) throw connErr;
     if (conn) {
-      const { error: msgDelErr } = await supabase.from('messages').delete().eq('connection_id', conn.id);
-      if (msgDelErr) throw msgDelErr;
-      // Contact-sharing grants live on the conversation: with it gone, nothing stays disclosed.
-      const { error: crDelErr } = await supabase.from('contact_requests').delete().eq('connection_id', conn.id);
-      if (crDelErr) throw crDelErr;
-      const { error: connDelErr } = await supabase.from('connections').delete().eq('id', conn.id);
-      if (connDelErr) throw connDelErr;
+      await deleteConversation(conn.id);
     }
 
     // Remove swipes in both directions so they can't re-match
@@ -9370,7 +9510,7 @@ app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     // party's messages are left intact (see anonymizeUser).
     // A7: reports are durable evidence (see the identical note in DELETE /api/me) - deliberately not
     // deleted here either.
-    await supabase.from('messages').delete().eq('sender_id', id);
+    await deleteMessages('sender_id', id);
     await supabase.from('swipes').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
     await supabase.from('priority_msgs').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
     await supabase.from('blocks').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
@@ -12829,7 +12969,7 @@ app.listen(PORT, () => {
         // other party's messages are left intact (see anonymizeUser).
         // A7: reports are durable evidence (see the identical note in DELETE /api/me) - deliberately
         // not deleted here either.
-        await supabase.from('messages').delete().eq('sender_id', id);
+        await deleteMessages('sender_id', id);
         await supabase.from('swipes').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
         await supabase.from('priority_msgs').delete().or(`from_user.eq.${id},to_user.eq.${id}`);
         await supabase.from('blocks').delete().or(`from_user.eq.${id},to_user.eq.${id}`);

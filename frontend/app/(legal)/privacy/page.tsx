@@ -6,7 +6,7 @@ export const metadata: Metadata = {
 };
 
 // Set to the date a change goes live (section 10 promises 14 days' notice of material changes).
-const LAST_UPDATED = 'December 30, 2026';
+const LAST_UPDATED = 'December 31, 2026';
 const CONTACT_EMAIL = 'privacy@buildyournetwork.online';
 
 export default function PrivacyPage() {
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
           <li><strong>GitHub data:</strong> only if you continue with or connect GitHub: your GitHub account ID, username and photo address. If you sign in with GitHub, we also use your GitHub name and main email address to find or create your account. We check that the account is at least 30 days old but do not keep its date. Other users see only the words &ldquo;GitHub connected&rdquo;.</li>
           <li><strong>Work email:</strong> only if you connect one: the address, and for up to a day a scrambled copy of the code we sent to it. Other users see only the words &ldquo;Work email confirmed&rdquo;, plus the company part of the address if you choose to show it.</li>
           <li><strong>Location data:</strong> approximate GPS coordinates (rounded to ~1 km) if you enable location-based discovery. We never collect precise real-time location.</li>
-          <li><strong>Usage data:</strong> connection requests you send, messages you exchange, profiles you view, and your last-active timestamp.</li>
+          <li><strong>Usage data:</strong> connection requests you send, messages and pictures you exchange (pictures are shown only to the two people in the chat), profiles you view, and your last-active timestamp.</li>
           <li><strong>Acquisition data:</strong> how you heard about us (e.g. LinkedIn, referral), collected once during onboarding.</li>
           <li><strong>Payment data:</strong> plan type, currency, and Razorpay order/payment IDs. We do not store card numbers. Razorpay handles card processing.</li>
           <li><strong>Device data:</strong> push notification tokens (if you enable notifications). Our phone app also sends a random ID for that installation when it checks for updates. It does not say who you are. We do not collect device fingerprints or advertising IDs.</li>
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
         <p>We share data only with the vendors listed below, each under a data processing agreement:</p>
         <ul>
           <li><strong>Supabase</strong> (database hosting, EU/US region): stores all user data.</li>
-          <li><strong>Cloudinary</strong> (media storage): stores profile photos.</li>
+          <li><strong>Cloudinary</strong> (media storage): stores profile photos and pictures sent in chats.</li>
           <li><strong>Brevo</strong> (transactional email): sends OTP, receipts, and system emails.</li>
           <li><strong>Razorpay</strong> (payments, India): processes premium subscriptions.</li>
           <li><strong>Expo</strong> (push notifications and app updates): delivers notifications and updates to our phone app.</li>

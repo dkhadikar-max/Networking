@@ -117,6 +117,7 @@ export type Connection = {
 export type Message = {
   id: string;
   text: string;
+  image?: string | null; // a picture sent in the chat; `text` then only names it for lists and notifications
   from: string;
   created_at: string;
   connection_id: string;
