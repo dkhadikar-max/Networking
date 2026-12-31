@@ -291,6 +291,14 @@ describe('circles, likes, notifications and the profile', () => {
     expect(sent('POST /api/messages/c1/picture')).toHaveLength(2); expect(sent('POST /api/messages/c1')).toHaveLength(0); expect(screen.queryByText(/Not sent/)).toBeNull();
     await go('Picture you sent'); await go('Close picture');
   });
+  test('a picture in the chat is asked for with the sign-in, small first and whole when opened', async () => {
+    const image = '/api/messages/c1/picture/m5';
+    await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'GET /api/messages/c1': ok([{ id: 'm5', from: 'ben', text: '📷 Photo', image, created_at: new Date().toISOString() }]) });
+    await tab('Chats'); await act(async () => { fireEvent.press(screen.getByText('Ben Ode')); }); await settle();
+    const { Image } = require('react-native'), shown = () => screen.UNSAFE_getAllByType(Image).map(i => i.props.source).filter(x => x?.uri?.includes(image));
+    expect(shown()).toEqual([{ uri: expect.stringMatching(/m5\?size=small$/), headers: { Authorization: expect.stringMatching(/^Bearer ./) } }]);
+    await go('Picture from Ben'); await settle(); expect(shown().some(x => x.uri.endsWith(image))).toBe(true);
+  });
   test('unmatching from a chat asks first, deletes it and goes back to the list', async () => {
     await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'DELETE /api/connections/c1': ok({ ok: true }) });
     await tab('Chats'); await act(async () => { fireEvent.press(screen.getByText('Ben Ode')); }); await settle();

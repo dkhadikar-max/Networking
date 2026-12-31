@@ -23,9 +23,9 @@ const dayWords = iso => { const d = new Date(iso), now = new Date(); if (dayOf(i
 const ASKS = [['A quick call', 'Would you be open to a quick 15-minute call sometime this week?'], ['Work together', 'I think we could help each other. Would you like to explore working together?'], ['Something to see', 'Do you have a link, prototype or deck you can share?']].map(([label, text]) => ({ label, text }));
 const Words = ({ text, own }) => <T color={own ? '#fff' : C.text} selectable>{text.split(/(https?:\/\/[^\s]+)/g).map((part, i) => (i % 2 ? <T key={i} color={own ? '#fff' : C.primary} accessibilityRole="link" onPress={() => Linking.openURL(part)} style={{ textDecorationLine: 'underline' }}>{part}</T> : part))}</T>;
 
-function Picture({ address, ...rest }) {
+function Picture({ address, small, ...rest }) {
   const [source, setSource] = useState(null);
-  useEffect(() => { let here = true; pictureSource(address).then(x => here && setSource(x), () => {}); return () => { here = false; }; }, [address]);
+  useEffect(() => { let here = true; pictureSource(address, small).then(x => here && setSource(x), () => {}); return () => { here = false; }; }, [address, small]);
   return source ? <Image source={source} style={{ flex: 1 }} {...rest} /> : <View style={{ flex: 1 }} />;
 }
 
@@ -129,7 +129,7 @@ function Chat({ id, person, detail, draft, navigation }) {
                   <View>
                     {newDay && <T kind="small" style={s.day}>{dayWords(m.created_at)}</T>}
                     {m.image
-                      ? <Pressable onPress={() => setViewing(m.image)} accessibilityRole="imagebutton" accessibilityLabel={own ? 'Picture you sent' : `Picture from ${first}`} style={[s.picture, { alignSelf: own ? 'flex-end' : 'flex-start' }, m.state === 'sending' && { opacity: 0.6 }]}><Picture address={m.image} /></Pressable>
+                      ? <Pressable onPress={() => setViewing(m.image)} accessibilityRole="imagebutton" accessibilityLabel={own ? 'Picture you sent' : `Picture from ${first}`} style={[s.picture, { alignSelf: own ? 'flex-end' : 'flex-start' }, m.state === 'sending' && { opacity: 0.6 }]}><Picture address={m.image} small /></Pressable>
                       : <View style={[s.bubble, own ? s.own : s.theirs, joined && { marginBottom: 3 }]}><Words text={m.text} own={own} /></View>}
                     {m.state === 'failed' ? <Pressable onPress={() => send(m.text, m.id, m.picture)} accessibilityRole="button" accessibilityLabel="Not sent. Try again"><T kind="small" color={C.danger} style={s.meta}>{`${m.why.replace(/ (Check your internet and|Please) try again\.$/, '')} Tap to try again.`}</T></Pressable>
                       : !joined && <T kind="small" color={C.dim} style={[s.meta, !own && { textAlign: 'left' }]}>{m.state === 'sending' ? 'Sending' : clock(m.created_at)}</T>}

@@ -3162,7 +3162,7 @@ const cloudinaryStorage = USE_CLOUDINARY ? new CloudinaryStorage({
   params: {
     folder: 'networkapp',
     allowed_formats: ['jpg','jpeg','png','webp'],
-    transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+    transformation: [{ width: 1600, height: 1600, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
   },
 }) : null;
 
@@ -3184,7 +3184,7 @@ const chatPictureStorage = USE_CLOUDINARY ? new CloudinaryStorage({
     type: 'authenticated',
     allowed_formats: ['jpg','jpeg','png','webp'],
     format: 'jpg',
-    transformation: [{ width: 1600, height: 1600, crop: 'limit', quality: 'auto' }],
+    transformation: [{ width: 1280, height: 1280, crop: 'limit', quality: 'auto' }],
   },
 }) : null;
 
@@ -3206,11 +3206,17 @@ const uploadTo = storage => multer({
 });
 const upload = uploadTo(cloudinaryStorage), uploadChatPicture = uploadTo(chatPictureStorage);
 
-async function deleteChatPicture(url) {
+// "networkapp-chat/abc" from the address it is stored under, or null.
+function chatPictureId(url) {
   const file = String(url).split(`/${CHAT_PICTURE_FOLDER}/`)[1];
-  if (!USE_CLOUDINARY || !file) return;
+  return file ? `${CHAT_PICTURE_FOLDER}/${file.replace(/\.[^.]+$/, '')}` : null;
+}
+
+async function deleteChatPicture(url) {
+  const id = chatPictureId(url);
+  if (!USE_CLOUDINARY || !id) return;
   try {
-    const { result } = await cloudinary.uploader.destroy(`${CHAT_PICTURE_FOLDER}/${file.replace(/\.[^.]+$/, '')}`, { type: 'authenticated', invalidate: true });
+    const { result } = await cloudinary.uploader.destroy(id, { type: 'authenticated', invalidate: true });
     if (result !== 'ok' && result !== 'not found') throw new Error(result);
   } catch(e) { console.error('Chat picture delete error:', e.message); }
 }
@@ -8680,7 +8686,21 @@ app.post('/api/messages/:connId', msgLimiter, auth, openChatOnly, async (req, re
 });
 
 // A picture is a message of its own. Its text is what chat lists, notifications and older apps show.
-app.post('/api/messages/:connId/picture', uploadLimiter, auth, openChatOnly, uploadChatPicture.single('picture'), async (req, res) => {
+const PICTURES_PER_DAY = 30;
+async function picturesLeftToday(req, res, next) {
+  try {
+    const { count, error } = await supabase.from('messages').select('id', { count: 'exact', head: true })
+      .eq('sender_id', req.user.id).not('image', 'is', null).gte('created_at', new Date(Date.now() - 24*3600000).toISOString());
+    if (error) throw error;
+    if (count >= PICTURES_PER_DAY) return res.status(429).json({ error: `You have sent ${PICTURES_PER_DAY} pictures in the last day, which is the most for now.` });
+    next();
+  } catch(e) {
+    console.error('Send picture error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+app.post('/api/messages/:connId/picture', uploadLimiter, auth, openChatOnly, picturesLeftToday, uploadChatPicture.single('picture'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Choose a picture to send' });
   const image = getFileUrl(req.file);
   if (!(await deliverMessage(req, res, { text: '📷 Photo', image }))) await deleteChatPicture(image);
@@ -8699,7 +8719,11 @@ app.get('/api/messages/:connId/picture/:messageId', auth, async (req, res) => {
     res.set({ 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
     if (!USE_CLOUDINARY) return res.sendFile(path.join(__dirname, 'public/uploads', path.basename(msg.image)));
     if (!msg.image.startsWith(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/authenticated/`)) throw new Error('unexpected picture address');
-    const file = await fetch(msg.image, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+    // ?size=small: what the chat itself shows. The whole picture is only fetched when someone opens it.
+    const address = req.query.size === 'small'
+      ? cloudinary.url(chatPictureId(msg.image), { type: 'authenticated', sign_url: true, secure: true, format: 'jpg', transformation: [{ width: 660, height: 780, crop: 'fill', quality: 'auto' }] })
+      : msg.image;
+    const file = await fetch(address, { redirect: 'error', signal: AbortSignal.timeout(15000) });
     const type = file.headers.get('content-type') || '';
     if (!file.ok || !/^image\/(jpeg|png|webp)$/.test(type)) throw new Error(`picture answered ${file.status} ${type}`);
     res.type(type).send(Buffer.from(await file.arrayBuffer()));

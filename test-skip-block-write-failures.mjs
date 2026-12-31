@@ -371,6 +371,13 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
       r = await look(null); check('signed out -> 401', r.status === 401 && !r.same, JSON.stringify(r));
       r = await call('GET', '/api/me/export', p.victim);
       check('a data export has the picture without where it is stored', r.status === 200 && r.body.messages_received.some(m => m.image) && !/uploads|cloudinary/.test(JSON.stringify(r.body.messages_received)), JSON.stringify(r.body?.messages_received));
+      const today = newFiles().length;
+      await q(`INSERT INTO messages (id,connection_id,sender_id,text,image) SELECT gen_random_uuid()::text, $1, $2, 'x', 'x' FROM generate_series(1,29)`, [p.conn, blocker]);
+      r = await picture(blocker);
+      check('30 pictures in a day is the most: 429, no file stored', r.status === 429 && newFiles().length === today, JSON.stringify(r));
+      await q(`UPDATE messages SET created_at = now() - interval '25 hours' WHERE image = 'x'`);
+      r = await picture(blocker);
+      check('...and older ones no longer count', r.status === 200, JSON.stringify(r));
       failOn('POST', 'messages');
       r = await call('POST', `/api/messages/${p.conn}`, blocker, { text: 'lost' });
       check('a message that could not be stored -> 500, not "sent"', r.status === 500, JSON.stringify(r));

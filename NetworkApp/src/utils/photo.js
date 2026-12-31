@@ -34,7 +34,8 @@ export async function uploadPhoto(asset, replace) {
   return (await api.post('/api/me/photos', await formOf('photo', asset, form), AS_FILE)).data;
 }
 
+// `small`: the size shown in the chat, not the whole picture.
 // A chat picture's address is opened only for the two people in the chat, so the sign-in goes with it.
-export async function pictureSource(address) {
-  return address.startsWith('/') ? { uri: api.defaults.baseURL + address, headers: { Authorization: `Bearer ${await read(TOKEN)}` } } : { uri: address };
+export async function pictureSource(address, small) {
+  return address.startsWith('/') ? { uri: api.defaults.baseURL + address + (small ? '?size=small' : ''), headers: { Authorization: `Bearer ${await read(TOKEN)}` } } : { uri: address };
 }

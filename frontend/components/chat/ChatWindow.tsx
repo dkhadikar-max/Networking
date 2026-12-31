@@ -534,7 +534,7 @@ export default function ChatWindow({ connectionId, onBack, isSplitView, onBlocke
                     {image ? (
                       <a href={image} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden bg-slate-100">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={image} alt={isMe ? 'Picture you sent' : `Picture from ${other.name}`} loading="lazy" className="block w-56 max-w-full h-64 object-cover" />
+                        <img src={`${image}?size=small`} alt={isMe ? 'Picture you sent' : `Picture from ${other.name}`} loading="lazy" className="block w-56 max-w-full h-64 object-cover" />
                       </a>
                     ) : <div
                       className={`px-3.5 py-2 text-[13px] leading-[1.45] rounded-xl ${
