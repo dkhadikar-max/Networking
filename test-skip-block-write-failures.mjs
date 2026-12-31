@@ -316,6 +316,70 @@ Module._load = function (request) { if (request === 'resend') { return { Resend:
     r = await call('POST', '/api/block', blocker, { targetId: p.victim });
     check('no faults: 200, block stored, connection + messages + swipes gone (unchanged)', r.status === 200 && (await blockRows(blocker, p.victim)) === 1 && await tornDown(p), JSON.stringify(r));
 
+    // ================= unmatch =================
+    console.log('\n=== DELETE /api/connections/:id: unmatch ===');
+    const dirs = async (a, b) => (await q(`SELECT direction FROM swipes WHERE (from_user=$1 AND to_user=$2) OR (from_user=$2 AND to_user=$1)`, [a, b])).rows.map(x => x.direction).join();
+    const chatGone = async p => (await connRows(p)) === 0 && (await rows(`SELECT count(*) c FROM messages WHERE connection_id=$1`, [p.conn])) === 0;
+    p = await mkPair('Unmatch A');
+    const other = await mkPair('Unmatch Bystander');
+    r = await call('DELETE', `/api/connections/${p.conn}`, await mkUser('Stranger'));
+    check('someone outside the chat -> 404 and nothing is touched', r.status === 404 && await intact(p) && (await dirs(blocker, p.victim)) === 'right,right', JSON.stringify(r));
+    r = await call('DELETE', `/api/connections/${p.conn}`);
+    check('signed out -> 401 and nothing is touched', r.status === 401 && await intact(p), JSON.stringify(r));
+    for (const [method, table] of [['GET', 'connections'], ['PATCH', 'swipes'], ['DELETE', 'messages'], ['DELETE', 'connections']]) {
+      failOn(method, table);
+      r = await call('DELETE', `/api/connections/${p.conn}`, blocker);
+      check(`${method} ${table} fails -> 500, and the connection is still there to retry`, r.status === 500 && r.body?.ok !== true && (await connRows(p)) === 1, JSON.stringify(r));
+      noFault();
+    }
+    r = await call('DELETE', `/api/connections/${p.conn}`, p.victim);
+    check('either of the two can unmatch: 200, connection and messages gone, both likes are now skips', r.status === 200 && await chatGone(p) && (await dirs(blocker, p.victim)) === 'left,left', JSON.stringify(r));
+    check('...nobody is blocked', (await blockRows(blocker, p.victim)) + (await blockRows(p.victim, blocker)) === 0, '');
+    check('...other chats of theirs are untouched', await intact(other) && (await dirs(blocker, other.victim)) === 'right,right', '');
+    r = await call('DELETE', `/api/connections/${p.conn}`, blocker);
+    check('again, from the other side -> 404', r.status === 404, JSON.stringify(r));
+
+    // ================= pictures =================
+    console.log('\n=== POST /api/messages/:id/picture ===');
+    p = await mkPair('Picture A');
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const uploads = path.join(path.dirname(SERVER_JS), 'public', 'uploads'), before = new Set(fs.existsSync(uploads) ? fs.readdirSync(uploads) : []);
+    const newFiles = () => (fs.existsSync(uploads) ? fs.readdirSync(uploads) : []).filter(f => !before.has(f));
+    const picture = async (as, name = 'desk.png', type = 'image/png') => { const fd = new FormData(); if (name) fd.append('picture', new Blob([PNG], { type }), name); const r = await fetch(`${base}/api/messages/${p.conn}/picture`, { method: 'POST', headers: { Authorization: `Bearer ${tok(as)}`, 'X-Forwarded-For': '10.99.0.1' }, body: fd }); return { status: r.status, body: await r.json().catch(() => null) }; };
+    try {
+      r = await picture(blocker);
+      check('before migration 033: 500, no message stored', r.status === 500 && await intact(p), JSON.stringify(r));
+      r = await call('POST', `/api/messages/${p.conn}`, blocker, { text: 'still works' });
+      check('...ordinary messages still work', r.status === 200 && r.body?.text === 'still works', JSON.stringify(r));
+      await q(fs.readFileSync(path.join(here, 'migrations', '033_message_pictures.sql'), 'utf8'));
+      const files = newFiles().length;
+      r = await picture(await mkUser('Picture Stranger'));
+      check('someone outside the chat -> 403 and no file is stored', r.status === 403 && newFiles().length === files, JSON.stringify(r));
+      r = await picture(blocker, null);
+      check('no file -> 400', r.status === 400, JSON.stringify(r));
+      r = await picture(blocker, 'x.svg', 'image/svg+xml');
+      check('not a JPEG, PNG or WebP -> refused, no file stored', r.status >= 400 && newFiles().length === files, JSON.stringify(r));
+      r = await picture(blocker);
+      check('a member sends one -> 200 with its address', r.status === 200 && r.body?.image === `/api/messages/${p.conn}/picture/${r.body?.id}` && r.body.from === blocker, JSON.stringify(r));
+      r = await call('GET', `/api/messages/${p.conn}`, p.victim);
+      check('...the other person gets it', r.status === 200 && r.body.some(m => m.image && m.text === '📷 Photo'), JSON.stringify(r));
+      check('...and where the file is stored is never told', !/uploads|cloudinary/.test(JSON.stringify(r.body)), '');
+      const address = r.body.find(m => m.image).image;
+      const look = async as => { const x = await fetch(base + address, { headers: as ? { Authorization: `Bearer ${tok(as)}` } : {} }); return { status: x.status, type: x.headers.get('content-type'), cache: x.headers.get('cache-control'), same: Buffer.from(await x.arrayBuffer()).equals(PNG) }; };
+      for (const [who, id] of [['the sender', blocker], ['the other person', p.victim]]) { r = await look(id); check(`${who} can open it, and only their own browser may keep it`, r.status === 200 && r.same && /^image\/png/.test(r.type) && /private/.test(r.cache), JSON.stringify(r)); }
+      r = await look(await mkUser('Picture Peeker')); check('another member who has the address -> 404', r.status === 404 && !r.same, JSON.stringify(r));
+      r = await look(null); check('signed out -> 401', r.status === 401 && !r.same, JSON.stringify(r));
+      r = await call('GET', '/api/me/export', p.victim);
+      check('a data export has the picture without where it is stored', r.status === 200 && r.body.messages_received.some(m => m.image) && !/uploads|cloudinary/.test(JSON.stringify(r.body.messages_received)), JSON.stringify(r.body?.messages_received));
+      failOn('POST', 'messages');
+      r = await call('POST', `/api/messages/${p.conn}`, blocker, { text: 'lost' });
+      check('a message that could not be stored -> 500, not "sent"', r.status === 500, JSON.stringify(r));
+      noFault();
+      r = await call('DELETE', `/api/connections/${p.conn}`, blocker);
+      check('unmatching removes the chat with its pictures', r.status === 200 && await chatGone(p), JSON.stringify(r));
+      r = await look(p.victim); check('...and its address no longer opens it', r.status === 404 && !r.same, JSON.stringify(r));
+    } finally { for (const f of newFiles()) fs.rmSync(path.join(uploads, f)); }
+
   } finally {
     const gone = new Promise(res => { if (exited !== null) res(); else child.once('exit', res); }); child.kill(); await Promise.race([gone, sleep(5000)]);
     try { await pool.end(); } catch {}

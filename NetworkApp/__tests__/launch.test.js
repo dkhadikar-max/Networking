@@ -192,7 +192,7 @@ describe('chat and safety', () => {
   });
   test('report and block send what the server expects; a blocked person leaves the app', async () => {
     await toChat({ 'POST /api/report': ok({ ok: true }), 'POST /api/block': ok({ ok: true }) });
-    await tap('More options: report or block'); await act(async () => { fireEvent.press(screen.getByText('Report')); }); await tap('Spam or scam'); await act(async () => { fireEvent.press(screen.getByText('Send report')); }); await settle();
+    await tap('More options: unmatch, report or block'); await act(async () => { fireEvent.press(screen.getByText('Report')); }); await tap('Spam or scam'); await act(async () => { fireEvent.press(screen.getByText('Send report')); }); await settle();
     expect(sent('POST /api/report')[0].body).toEqual({ targetId: 'ben', reason: 'Spam or scam' });
     await act(async () => { fireEvent.press(screen.getByText('Block')); }); await act(async () => { fireEvent.press(screen.getByText('Block')); }); await settle(); await settle();
     expect(sent('POST /api/block')[0].body).toEqual({ targetId: 'ben' }); expect(screen.queryByText('Ben Ode')).toBeNull();
@@ -270,6 +270,33 @@ describe('circles, likes, notifications and the profile', () => {
     await open(ME, { 'GET /api/contact-sharing/settings': ok({ mode: 'ask', phone: null, contact_email: null, auto_share_phone: false, auto_share_email: false, login_email: ME.email }), 'PUT /api/contact-sharing/settings': ok({ mode: 'ask', phone: '+919999999999', contact_email: null, auto_share_phone: false, auto_share_email: false }) });
     await tab('Profile'); await go('Contact sharing'); type('Phone number', '+919999999999'); await go('Save');
     expect(sent('PUT /api/contact-sharing/settings')[0].body).toEqual({ mode: 'ask', phone: '+919999999999', auto_share_phone: false, auto_share_email: false });
+  });
+  test('in a chat, the icons at the top ask for a phone number or email, then call once it is shared', async () => {
+    let list = [];
+    const { Linking } = require('react-native'), opened = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'GET /api/contact-requests/c1': () => ok(list), 'POST /api/contact-requests/c1': () => { list = [{ id: 'r1', direction: 'outgoing', status: 'auto_shared', want_phone: true, granted_phone: true, shared: { phone: '+49 30 555' }, created_at: new Date().toISOString() }]; return ok({ ok: true }); } });
+    await tab('Chats'); await act(async () => { fireEvent.press(screen.getByText('Ben Ode')); }); await settle();
+    await go('Ask for Ben’s email address'); expect(screen.getByLabelText('Email address').props.accessibilityState.checked).toBe(true); await go('Close');
+    await go('Ask for Ben’s phone number'); await go('Send request');
+    expect(sent('POST /api/contact-requests/c1')[0].body).toEqual({ fields: ['phone'] });
+    await go('Call Ben'); expect(opened).toHaveBeenCalledWith('tel:+4930555');
+    opened.mockRestore();
+  });
+  test('a picture is sent from the + menu, and a failed one can be sent again', async () => {
+    await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'POST /api/messages/c1/picture': no(500, { error: 'Internal server error' }) });
+    await tab('Chats'); await act(async () => { fireEvent.press(screen.getByText('Ben Ode')); }); await settle();
+    require('expo-image-picker').launchImageLibraryAsync.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///desk.jpg', mimeType: 'image/jpeg' }] });
+    await go('More to send'); await go('Send a picture'); await settle(); screen.getByLabelText('Picture you sent'); screen.getByText('Not sent. Tap to try again.');
+    answers['POST /api/messages/c1/picture'] = ok({ id: 'm9', text: '📷 Photo', image: 'https://img.test/desk.jpg' }); await go('Not sent. Try again');
+    expect(sent('POST /api/messages/c1/picture')).toHaveLength(2); expect(sent('POST /api/messages/c1')).toHaveLength(0); expect(screen.queryByText(/Not sent/)).toBeNull();
+    await go('Picture you sent'); await go('Close picture');
+  });
+  test('unmatching from a chat asks first, deletes it and goes back to the list', async () => {
+    await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'DELETE /api/connections/c1': ok({ ok: true }) });
+    await tab('Chats'); await act(async () => { fireEvent.press(screen.getByText('Ben Ode')); }); await settle();
+    await go('More options: unmatch, report or block'); await go('Unmatch and delete chat'); expect(sent('DELETE /api/connections/c1')).toHaveLength(0);
+    await go('Unmatch and delete'); expect(sent('DELETE /api/connections/c1')).toHaveLength(1);
+    expect(screen.queryByLabelText('More options: unmatch, report or block')).toBeNull();
   });
   test('in a chat, a request for contact details is answered from the card', async () => {
     let state = { id: 'r1', direction: 'incoming', status: 'pending', want_phone: true, want_email: true, created_at: new Date().toISOString() };

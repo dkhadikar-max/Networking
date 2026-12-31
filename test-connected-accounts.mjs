@@ -59,6 +59,7 @@ CREATE TABLE blocks (id text PRIMARY KEY DEFAULT gen_random_uuid()::text, from_u
 CREATE TABLE user_acquisition (user_id text PRIMARY KEY, source text, referral text, created_at timestamptz DEFAULT now());
 CREATE TABLE user_reviews (id text PRIMARY KEY, reviewer_id text NOT NULL, reviewed_id text NOT NULL, rating int, tags jsonb DEFAULT '[]', created_at timestamptz DEFAULT now());
 CREATE TABLE works (id text PRIMARY KEY, user_id text NOT NULL, title text, description text, url text, created_at timestamptz DEFAULT now());
+CREATE TABLE messages (id text PRIMARY KEY, connection_id text NOT NULL, sender_id text NOT NULL, text text NOT NULL, image text, created_at timestamptz DEFAULT now());
 CREATE TABLE audit_logs (id bigserial PRIMARY KEY, admin_id text NOT NULL, action text NOT NULL, target_id text, created_at timestamptz DEFAULT now());
 `;
 

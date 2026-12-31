@@ -3,6 +3,7 @@ import { Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-nati
 import api from '../utils/api';
 import { markBlocked } from '../utils/blocked';
 import { C, F } from '../utils/theme';
+import { say } from '../ui';
 import SafetyDialog, { DialogButton, DialogBullet, DialogError, DialogText } from './SafetyDialog';
 
 const OTHER = 'Something else';
@@ -10,10 +11,11 @@ const REASONS = ['Spam or scam', 'Fake profile or impersonation', 'Harassment or
 const MAX_DETAILS = 400; // the server keeps 500 characters of reason and details together
 
 // The "More options" button on another member's profile and in chat: report or block them.
+// connectionId: the chat it was opened in, which they can then also end here.
 // onBlocked: leave the screen, the profile and conversation no longer exist for this member.
-export default function MemberSafetyMenu({ memberId, memberName, onBlocked }) {
+export default function MemberSafetyMenu({ memberId, memberName, connectionId, onBlocked }) {
   const name = memberName || 'this member';
-  const [step,    setStep]    = useState(null); // 'menu' | 'report' | 'reported' | 'already' | 'block'
+  const [step,    setStep]    = useState(null); // 'menu' | 'report' | 'reported' | 'already' | 'unmatch' | 'block'
   const [reason,  setReason]  = useState('');
   const [details, setDetails] = useState('');
   const [busy,    setBusy]    = useState(false);
@@ -38,6 +40,23 @@ export default function MemberSafetyMenu({ memberId, memberName, onBlocked }) {
     } finally { setBusy(false); }
   }
 
+  async function unmatch() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      // 404: they ended it first, so there is nothing left to delete.
+      await api.delete(`/api/connections/${connectionId}`).catch(e => { if (e.response?.status !== 404) throw e; });
+      setBusy(false);
+      setStep(null);
+      say('Unmatched. The chat is deleted.');
+      onBlocked();
+    } catch {
+      setBusy(false);
+      setError('We could not unmatch you. Please try again.');
+    }
+  }
+
   async function block() {
     if (busy) return;
     setBusy(true);
@@ -59,14 +78,14 @@ export default function MemberSafetyMenu({ memberId, memberName, onBlocked }) {
 
   const titles = {
     menu: memberName || 'Member', report: `Report ${name}`, reported: 'Report sent',
-    already: 'Already reported', block: `Block ${name}?`,
+    already: 'Already reported', unmatch: `Unmatch ${name}?`, block: `Block ${name}?`,
   };
 
   return (
     <>
       <TouchableOpacity
         style={s.more} onPress={() => { setReason(''); setDetails(''); go('menu'); }}
-        accessibilityRole="button" accessibilityLabel="More options: report or block">
+        accessibilityRole="button" accessibilityLabel={connectionId ? 'More options: unmatch, report or block' : 'More options: report or block'}>
         <Text style={s.moreTxt}>⋯</Text>
       </TouchableOpacity>
 
@@ -74,6 +93,7 @@ export default function MemberSafetyMenu({ memberId, memberName, onBlocked }) {
         <SafetyDialog title={titles[step]} busy={busy} onClose={() => go(null)}>
           {step === 'menu' && (
             <>
+              {!!connectionId && <DialogButton label="Unmatch and delete chat" onPress={() => go('unmatch')} />}
               <DialogButton label="Report" onPress={() => go('report')} />
               <DialogButton label="Block" kind="danger" onPress={() => go('block')} />
               <DialogButton label="Cancel" onPress={() => go(null)} />
@@ -108,6 +128,17 @@ export default function MemberSafetyMenu({ memberId, memberName, onBlocked }) {
               </DialogText>
               <DialogButton label="Block" kind="danger" onPress={() => go('block')} />
               <DialogButton label="Done" onPress={() => go(null)} />
+            </>
+          )}
+
+          {step === 'unmatch' && (
+            <>
+              <DialogBullet>You will no longer be connected, and your whole conversation is deleted for both of you.</DialogBullet>
+              <DialogBullet>We do not tell them. You cannot undo this.</DialogBullet>
+              <DialogBullet>You may see each other again later. To stop that, block them instead.</DialogBullet>
+              {!!error && <DialogError>{error}</DialogError>}
+              <DialogButton label="Unmatch and delete" kind="dangerSolid" onPress={unmatch} busy={busy} />
+              <DialogButton label="Cancel" onPress={() => go(null)} disabled={busy} />
             </>
           )}
 
