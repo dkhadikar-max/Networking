@@ -12,7 +12,7 @@ Estimated time: 25–35 minutes total.
 **Tagline (55 chars):** Free networking for startup founders, globally.
 **Email:** support@buildyournetwork.online
 **Website:** https://buildyournetwork.online
-**Founded:** 2024
+**Founded:** 2026
 **Category:** Networking / Startup Tools / Business Networking
 **Logo URL:** https://buildyournetwork.online/assets/logo.png
 
@@ -79,7 +79,7 @@ Fields:
 - **Organization Name:** Build Your Network
 - **Short Description:** Free intent-based networking platform for startup founders
 - **Website:** https://buildyournetwork.online
-- **Founded Date:** 2024
+- **Founded Date:** 2026
 - **Headquarters:** India (or your actual location)
 - **Operating Status:** Active
 - **Company Type:** Private
@@ -196,7 +196,7 @@ Fields:
 - **URL:** https://buildyournetwork.online
 - **Description:** (use LONG DESCRIPTION above)
 - **Revenue:** not making money yet / bootstrapped
-- **Started:** 2024
+- **Started:** 2026
 
 After creating, post in the "Share Your Product" thread and the "Feedback" group.
 
@@ -213,7 +213,7 @@ Fields:
 - **One-liner:** (use SHORT DESCRIPTION above)
 - **Description:** (use LONG DESCRIPTION above)
 - **Industries:** SaaS, Networking, Startup Tools
-- **Founded:** 2024
+- **Founded:** 2026
 - **Team Size:** 1-5
 - **Country:** India (or your country)
 

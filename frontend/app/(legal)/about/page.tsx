@@ -3,14 +3,14 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'About | Build Your Network',
-  description: 'Build Your Network (BYN) is a free, intent-based professional networking platform founded in India in 2024, connecting founders, freelancers, and creators by what they’re looking for.',
+  description: 'Build Your Network (BYN) is a free, intent-based professional networking platform founded in India in 2026, connecting founders, freelancers, and creators by what they’re looking for.',
 };
 
 export default function AboutPage() {
   return (
     <article className="prose prose-sm max-w-none text-[var(--text)]">
       <h1 className="text-3xl font-bold text-[var(--text)] mb-2">About Build Your Network</h1>
-      <p className="text-[var(--muted)] text-sm mb-8">Founded 2024 &middot; India</p>
+      <p className="text-[var(--muted)] text-sm mb-8">Founded 2026 &middot; India</p>
 
       <Section title="Our mission">
         <p>Most professional networks show you who people are: their title, their company, their headline. Build Your Network (BYN) shows you what people want. People choose their goals when they join: looking for a co-founder, open to freelance work, available to mentor, raising or investing. We built BYN because the most useful professional connections start with a shared purpose, not a shared job title.</p>

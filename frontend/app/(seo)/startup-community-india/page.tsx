@@ -17,7 +17,7 @@ export const metadata: Metadata = buildMetadata({
 const faqs = [
   { q: "Which cities is BYN's startup community active in?", a: "You can join from any city in India. Nearby shows people within 200 km of the city on your profile. BYN is still young, so if you see few people near you, switch to Worldwide." },
   { q: "What kind of startups are on BYN?", a: "Any stage and sector can join, from an idea to a running business. People describe what they’re working on in their profile, so you can see that before you connect." },
-  { q: "Is BYN an Indian startup itself?", a: "Yes. Build Your Network was founded in India in 2024 and is open to people worldwide." },
+  { q: "Is BYN an Indian startup itself?", a: "Yes. Build Your Network was founded in India in 2026 and is open to people worldwide." },
   { q: "How do I find co-founders in India through BYN?", a: "Choose “Find Co-founder” as a goal, add your background and what you’re building, and look at people near you first. Chat opens when you both connect." },
   { q: "Is BYN free for startup community members?", a: "Yes. You can join, browse, send up to 30 connects a day and chat with your connections for free. There is an optional paid plan with extras." },
 ];
