@@ -52,10 +52,10 @@ const mkUser = id => ({
   onboarding_stage: 'complete', password_set: true, password_changed_at: null, last_active: null,
   created_at: '2026-01-01T00:00:00.000Z',
 });
-const USER_IDS = ['m_m', 'm_q', 'q_q', 'q_m', 'omit_m', 'omit_q', 'junk', 'wh_m', 'wh_q', 'vf_m', 'vf_q', 'replay', 'other_a', 'other_b', 'bystander'];
+const USER_IDS = ['m_m', 'm_q', 'q_q', 'y_y', 'q_m', 'omit_m', 'omit_q', 'junk', 'wh_m', 'wh_q', 'vf_m', 'vf_q', 'replay', 'other_a', 'other_b', 'bystander'];
 const tables = { users: USER_IDS.map(mkUser), payments: [] };
 
-const PLAN_PRICE = { monthly: 24900, quarterly: 59900 };
+const PLAN_PRICE = { monthly: 24900, quarterly: 59900, yearly: 199900 };
 let seq = 0;
 function addOrder(userId, plan, status = 'created') {
   const id = `order_${++seq}_${userId}`;
@@ -230,6 +230,13 @@ async function main() {
       check('200 ok', r.status === 200 && r.body?.ok === true, JSON.stringify(r));
       check('premium for ~90 days', isDays(user('q_q').premium_expires_at, 90), `days=${daysLeft(user('q_q').premium_expires_at)}`);
       check('users.premium_plan = "quarterly"', user('q_q').premium_plan === 'quarterly', user('q_q').premium_plan);
+    }
+
+    console.log('\n=== 3b. yearly payment -> a year of premium ===');
+    {
+      const o = addOrder('y_y', 'yearly');
+      const r = await verify('y_y', o, newPayId(), { plan: 'yearly' });
+      check('200, premium for ~365 days, premium_plan "yearly"', r.status === 200 && isDays(user('y_y').premium_expires_at, 365) && user('y_y').premium_plan === 'yearly', `days=${daysLeft(user('y_y').premium_expires_at)}`);
     }
 
     console.log('\n=== 4. quarterly payment + MANIPULATED monthly request -> quarterly entitlement (no downgrade either) ===');

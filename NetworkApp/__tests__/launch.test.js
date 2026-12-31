@@ -4,9 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react-native';
 
-const mockStore = new Map();
+const mockStore = new Map(), mockTap = { data: null }; // mockTap: a notification that was tapped while the app was closed
 jest.mock('expo-secure-store', () => ({ getItemAsync: async k => mockStore.get(k) ?? null, setItemAsync: async (k, v) => { mockStore.set(k, v); }, deleteItemAsync: async k => { mockStore.delete(k); } }));
-jest.mock('expo-notifications', () => ({ setNotificationHandler: () => {}, getPermissionsAsync: async () => ({ status: 'denied' }), requestPermissionsAsync: jest.fn(async () => ({ status: 'denied' })), addNotificationResponseReceivedListener: () => ({ remove() {} }) }));
+jest.mock('expo-notifications', () => ({ setNotificationHandler: () => {}, getPermissionsAsync: async () => ({ status: 'denied' }), requestPermissionsAsync: jest.fn(async () => ({ status: 'denied' })), addNotificationResponseReceivedListener: fn => { if (mockTap.data) { const { data } = mockTap; mockTap.data = null; fn({ notification: { request: { content: { data } } } }); } return { remove() {} }; } }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, loadAsync: async () => {} }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: require('react-native').View }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
@@ -290,6 +290,11 @@ describe('circles, likes, notifications and the profile', () => {
     answers['POST /api/messages/c1/picture'] = ok({ id: 'm9', text: '📷 Photo', image: 'https://img.test/desk.jpg' }); await go('Not sent. Try again');
     expect(sent('POST /api/messages/c1/picture')).toHaveLength(2); expect(sent('POST /api/messages/c1')).toHaveLength(0); expect(screen.queryByText(/Not sent/)).toBeNull();
     await go('Picture you sent'); await go('Close picture');
+  });
+  test('a notification tapped while the app was closed opens its chat', async () => {
+    mockTap.data = { screen: 'ChatDetail', connectionId: 'c1' };
+    await open(ME, { 'GET /api/connections/c1': ok({ connection: { id: 'c1' }, user: BEN, icebreakers: [] }), 'GET /api/messages/c1': ok([{ id: 'm1', from: 'ben', text: 'See you at ten', created_at: new Date().toISOString() }]) });
+    await settle(); expect(screen.getByText('See you at ten')).toBeTruthy();
   });
   test('a picture in the chat is asked for with the sign-in, small first and whole when opened', async () => {
     const image = '/api/messages/c1/picture/m5';

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import { isIP } from 'node:net';
 import dns from 'dns';
 import * as whyNow from './why-now.js';
 import { calcTrust, hasStartedProfile, trustSteps } from './trust.js';
@@ -33,7 +34,7 @@ const dotenv = optionalRequire('dotenv', { config: () => {} });
 dotenv.config();
 
 const helmet    = require('helmet');
-const rateLimit = require('express-rate-limit');
+const expressRateLimit = require('express-rate-limit');
 const express   = require('express');
 const bcrypt    = require('bcryptjs');
 const jwt       = require('jsonwebtoken');
@@ -307,10 +308,30 @@ app.options('*', cors(corsOptions));
 app.use(cookieParser());
 
 // ── RATE LIMITERS ──
+// Who a limit counts. req.ip is not the visitor here: it is the last machine in front of this server, so
+// strangers shared one budget (seen live 2026-12-31). Everything the app and the website send arrives through
+// Cloudflare, which writes the visitor's address in CF-Connecting-IP. Someone who calls Railway's own address
+// can make that header up, so it only ever decides a limit: limits per account and the total e-mail budget do
+// not depend on it. An IPv6 home gets a whole /64, so it counts as one visitor.
+function networkKey(req) {
+  const ip = [req.headers['cf-connecting-ip'], req.headers['x-real-ip']].find(x => typeof x === 'string' && isIP(x)) || req.ip || '';
+  if (isIP(ip) !== 6 || /^::ffff:/i.test(ip)) return ip;
+  const [head, tail = ''] = ip.split('::'), left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
+  return full.slice(0, 4).map(x => parseInt(x, 16).toString(16)).join(':') + '::/64';
+}
+// Signed-in members each have their own budget, wherever they are; everyone else counts by network.
+function personKey(req) {
+  try {
+    const token = req.cookies?.byn_token || (req.headers.authorization || '').split(' ')[1];
+    return `user:${jwt.verify(token, JWT_SECRET).id}`;
+  } catch { return networkKey(req); }
+}
+const rateLimit = options => expressRateLimit({ keyGenerator: personKey, ...options });
 const globalLimiter     = rateLimit({ windowMs: 60*1000, max: 120, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Too many requests, slow down' } });
-const authLimiter       = rateLimit({ windowMs: 15*60*1000, max: 50, skipSuccessfulRequests: true, message: { error: 'Too many login attempts, please wait 15 minutes' } });
-const adminLimiter      = rateLimit({ windowMs: 15*60*1000, max: 60, message: { error: 'Too many requests' } });
+const authLimiter       = rateLimit({ keyGenerator: networkKey, windowMs: 15*60*1000, max: 50, skipSuccessfulRequests: true, message: { error: 'Too many login attempts, please wait 15 minutes' } });
+const adminLimiter      = rateLimit({ keyGenerator: networkKey, windowMs: 15*60*1000, max: 60, message: { error: 'Too many requests' } });
 const uploadLimiter     = rateLimit({ windowMs: 60*1000, max: 10, message: { error: 'Upload limit reached' } });
 const eventsLimiter     = rateLimit({ windowMs: 60*1000, max: 60, message: { error: 'Too many events' } });
 const linkPreviewLimiter = rateLimit({ windowMs: 60*1000, max: 15, message: { error: 'Link preview limit reached, slow down' } });
@@ -320,12 +341,12 @@ const verifyLimiter     = rateLimit({ windowMs: 15*60*1000, max: 5, message: { e
       const token = req.cookies?.byn_token || (req.headers.authorization || '').split(' ')[1];
       const decoded = jwt.verify(token, JWT_SECRET);
       return `verify:${decoded.id}`;
-    } catch { return req.ip; }
+    } catch { return networkKey(req); }
   }
 });
 const msgLimiter        = rateLimit({ windowMs: 60*1000, max: 30, message: { error: 'Message rate limit reached' } });
 // BUG FIX 2: Bootstrap brute-force — strict limiter, independent of auth limiter
-const bootstrapLimiter  = rateLimit({ windowMs: 60*60*1000, max: 10, message: { error: 'Too many bootstrap attempts' } });
+const bootstrapLimiter  = rateLimit({ keyGenerator: networkKey, windowMs: 60*60*1000, max: 10, message: { error: 'Too many bootstrap attempts' } });
 // BUG FIX 4: OTP send — own strict limiter so it can't share quota with login
 const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { error: 'Too many OTP requests. Wait 15 minutes' },
   keyGenerator: (req) => {
@@ -333,24 +354,24 @@ const otpSendLimiter    = rateLimit({ windowMs: 15*60*1000, max: 5, message: { e
       const token = req.cookies?.byn_token || (req.headers.authorization || '').split(' ')[1];
       const decoded = jwt.verify(token, JWT_SECRET);
       return `otp-send:${decoded.id}`;
-    } catch { return req.ip; }
+    } catch { return networkKey(req); }
   }
 });
 // BUG FIX 3: Works creation — prevent spam
 const worksLimiter      = rateLimit({ windowMs: 60*1000, max: 5, message: { error: 'Works creation rate limit reached' } });
 // BUG FIX 9: Public profile scraping — per-IP cap
 const profileViewLimiter = rateLimit({ windowMs: 60*1000, max: 30, message: { error: 'Too many profile requests' } });
-const forgotPasswordLimiter = rateLimit({ windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again in an hour' } });
-const resetPasswordLimiter  = rateLimit({ windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts. Wait 15 minutes' } });
+const forgotPasswordLimiter = rateLimit({ keyGenerator: networkKey, windowMs: 60*60*1000, max: 3, message: { error: 'Too many reset requests. Try again in an hour' } });
+const resetPasswordLimiter  = rateLimit({ keyGenerator: networkKey, windowMs: 15*60*1000, max: 10, message: { error: 'Too many reset attempts. Wait 15 minutes' } });
 // Strict limiter for DSA illegal-content reports — prevents mass auto-ban abuse
-const dsaReportLimiter  = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' } });
+const dsaReportLimiter  = rateLimit({ keyGenerator: networkKey, windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' } });
 // A7: the ordinary report channel had no rate limit at all (unlike the DSA one above) — a single
 // account could fire unlimited reports against unlimited targets. Own separate quota, same shape, so
 // a burst on one channel never eats the other's budget. Keyed by the authenticated user id (auth()
 // already runs before this in POST /api/report's chain) rather than IP — a true per-user limit that
 // rotating X-Forwarded-For cannot bypass.
 const reportLimiter     = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Report limit reached. Try again in an hour' },
-  keyGenerator: (req) => req.user?.id || req.ip });
+  keyGenerator: (req) => req.user?.id || networkKey(req) });
 const feedbackLimiter   = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Feedback limit reached. Try again later' } });
 const circlePostLimiter = rateLimit({ windowMs: 5*60*1000,  max: 10, message: { error: 'You’re posting very quickly. Wait a few minutes' } });
 const circleGroupCreateLimiter = rateLimit({ windowMs: 60*60*1000, max: 5,  message: { error: 'Too many circles created. Try again in an hour' } });
@@ -381,7 +402,7 @@ const OTP_IP_ESCALATION_STEP_MS = 15 * 60 * 1000;
 const OTP_IP_ESCALATION_MAX_MS  = 24 * 60 * 60 * 1000;
 
 function otpIpBlockGate(req, res, next) {
-  const v = otpIpViolations.get(req.ip);
+  const v = otpIpViolations.get(networkKey(req));
   if (v && v.blockedUntil > Date.now()) {
     const waitMin = Math.ceil((v.blockedUntil - Date.now()) / 60000);
     return res.status(429).json({ error: `Too many attempts from this network. Try again in ${waitMin} minute(s)`, code: 'IP_BLOCKED' });
@@ -390,13 +411,13 @@ function otpIpBlockGate(req, res, next) {
 }
 
 const otpIpLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 6,
+  keyGenerator: networkKey, windowMs: 60 * 60 * 1000, max: 6,
   message: { error: 'Too many verification requests from this network. Please try again later' },
   handler: (req, res, _next, options) => {
-    const v = otpIpViolations.get(req.ip) || { count: 0, blockedUntil: 0 };
+    const v = otpIpViolations.get(networkKey(req)) || { count: 0, blockedUntil: 0 };
     v.count += 1;
     v.blockedUntil = Date.now() + Math.min(OTP_IP_ESCALATION_STEP_MS * v.count, OTP_IP_ESCALATION_MAX_MS);
-    otpIpViolations.set(req.ip, v);
+    otpIpViolations.set(networkKey(req), v);
     res.status(429).json(options.message);
   },
 });
@@ -3156,6 +3177,7 @@ app.get(['/download/android', '/apk/:filename'], (req, res) => res.redirect(302,
 
 // ── MULTER / STORAGE ──
 const ALLOWED_MIMETYPES = ['image/jpeg','image/png','image/webp'];
+const WRONG_FILE_TYPE = 'Only JPEG, PNG, and WebP images are allowed';
 
 const cloudinaryStorage = USE_CLOUDINARY ? new CloudinaryStorage({
   cloudinary,
@@ -3199,7 +3221,7 @@ const uploadTo = storage => multer({
     }
     const ext = path.extname(file.originalname).toLowerCase();
     if (!ALLOWED_MIMETYPES.includes(file.mimetype) || !ALLOWED_EXTENSIONS.has(ext)) {
-      return cb(new Error('Only JPEG, PNG, and WebP images are allowed'));
+      return cb(new Error(WRONG_FILE_TYPE));
     }
     cb(null, true);
   }
@@ -8252,9 +8274,10 @@ app.post('/api/connect', auth, activeGuard, profileGuard, trustGuard, async (req
 app.get('/api/connections', auth, async (req, res) => {
   try {
     const now = new Date();
-    const { data: conns } = await supabase.from('connections')
+    const { data: conns, error: connsErr } = await supabase.from('connections')
       .select('*')
       .or(`user1.eq.${req.user.id},user2.eq.${req.user.id}`);
+    if (connsErr) throw connsErr; // an outage is not "no chats yet"
 
     // Show connections that are active OR not yet expired
     const active = (conns || []).filter(c => c.active || new Date(c.expires_at) > now);
@@ -8378,8 +8401,9 @@ app.get('/api/connections', auth, async (req, res) => {
 app.get('/api/connections/:connId', auth, async (req, res) => {
   try {
     const now = new Date();
-    const { data: conn } = await supabase.from('connections')
+    const { data: conn, error: connErr } = await supabase.from('connections')
       .select('*').eq('id', req.params.connId).maybeSingle();
+    if (connErr) throw connErr;
     if (!conn || (conn.user1 !== req.user.id && conn.user2 !== req.user.id))
       return res.status(403).json({ error: 'Access denied' });
 
@@ -8391,7 +8415,7 @@ app.get('/api/connections/:connId', auth, async (req, res) => {
     // caller silently got the generic chips instead of the personalised ones - so fetch the current row
     // (alongside the other reads, so it adds no round trip) when the cache is warm.
     const meNeedsFetch = !req.userData || req.userData._cached;
-    const [{ data: other }, { data: lastMsgRow }, { data: priMsgs }, { count: unreadCount }, meResult] = await Promise.all([
+    const [{ data: other, error: otherErr }, { data: lastMsgRow },{ data: priMsgs }, { count: unreadCount }, meResult] = await Promise.all([
       supabase.from('users').select('*').eq('id', otherId).maybeSingle(),
       supabase.from('messages').select('*').eq('connection_id', conn.id)
         .order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -8404,6 +8428,7 @@ app.get('/api/connections/:connId', auth, async (req, res) => {
             .eq('id', req.user.id).maybeSingle()
         : Promise.resolve({ data: req.userData }),
     ]);
+    if (otherErr) throw otherErr;
     if (!other) return res.status(404).json({ error: 'User not found' });
     // The chips are decoration: if the caller's row cannot be read, say so and fall back to the generic
     // set (getIcebreakers' own answer for a missing caller) rather than failing the whole conversation view.
@@ -8629,13 +8654,18 @@ async function runWhyNowDaily() {
 // ── GET MESSAGES ──
 app.get('/api/messages/:connId', auth, async (req, res) => {
   try {
-    const { data: conn } = await supabase.from('connections')
+    const { data: conn, error: connErr } = await supabase.from('connections')
       .select('*').eq('id', req.params.connId).maybeSingle();
+    if (connErr) throw connErr;
     if (!conn || (conn.user1 !== req.user.id && conn.user2 !== req.user.id))
       return res.status(403).json({ error: 'Access denied' });
 
-    const { data: msgs } = await supabase.from('messages')
-      .select('*').eq('connection_id', req.params.connId).order('created_at', { ascending: true });
+    // The database hands out at most 1000 rows, so ask for the newest: oldest first, a long chat stopped
+    // showing anything new. A failed read is an error, never an empty chat.
+    const { data: msgs, error: msgsErr } = await supabase.from('messages')
+      .select('*').eq('connection_id', req.params.connId).order('created_at', { ascending: false }).limit(1000);
+    if (msgsErr) throw msgsErr;
+    msgs.reverse();
 
     // Viewing the thread clears its unread state for this user — previously
     // there was no "read" concept at all for regular messages, so the chat
@@ -8649,7 +8679,7 @@ app.get('/api/messages/:connId', auth, async (req, res) => {
       .update({ [readCol]: new Date().toISOString() }).eq('id', conn.id);
     if (readErr) console.error('[messages] failed to update last_read_at (has migration 014 run?):', readErr.message);
 
-    res.json((msgs || []).map(mapMessage));
+    res.json(msgs.map(mapMessage));
   } catch(e) {
     console.error('Get messages error:', e);
     res.status(500).json({ error: 'Internal server error' });
@@ -10335,7 +10365,14 @@ const PLANS = {
     USD: { amount: 3900,  label: '$39/quarter',  base: 39,  gst: 0, currency: 'USD' },
     days: 90,
   },
+  yearly: {
+    INR: { amount: 199900, label: '₹1,999/year', base: 1999, gst: 0, currency: 'INR' },
+    USD: { amount: 12900,  label: '$129/year',   base: 129,  gst: 0, currency: 'USD' },
+    days: 365,
+  },
 };
+const planPrice = (plan, currency) => (Object.hasOwn(PLANS, plan) ? PLANS[plan][currency] : undefined);
+const INVALID_PLAN = 'Invalid plan. Choose monthly, quarterly or yearly';
 
 // ── PAYMENT SESSION — issues a short-lived scoped token so the full JWT never touches a URL ──
 // Mobile app calls this, gets payment_token (15 min), opens upgrade?s=payment_token
@@ -10356,6 +10393,7 @@ app.get('/api/payments/config', (req, res) => {
     plans: {
       monthly:   { INR: PLANS.monthly.INR,   USD: PLANS.monthly.USD   },
       quarterly: { INR: PLANS.quarterly.INR, USD: PLANS.quarterly.USD },
+      yearly:    { INR: PLANS.yearly.INR,    USD: PLANS.yearly.USD    },
     },
   });
 });
@@ -10380,12 +10418,13 @@ app.get('/api/premium-interest', auth, async (req, res) => {
 app.post('/api/premium-interest', auth, eventsLimiter, async (req, res) => {
   try {
     const plan = req.body?.plan;
-    if (!Object.hasOwn(PLANS, plan)) return res.status(400).json({ error: 'Invalid plan. Choose monthly or quarterly' });
-    const cur = req.body.currency === 'USD' ? 'USD' : 'INR';
+    const cur = req.body?.currency === 'USD' ? 'USD' : 'INR';
+    const price = planPrice(plan, cur);
+    if (!price) return res.status(400).json({ error: INVALID_PLAN });
     if (!(await hasPremiumInterest(req.user.id))) {
       const { error } = await supabase.from('feedback').insert({
         user_id: req.user.id, category: PREMIUM_INTEREST_CATEGORY,
-        message: PLANS[plan][cur].label, created_at: new Date().toISOString(),
+        message: price.label, created_at: new Date().toISOString(),
       });
       if (error) throw new Error(error.message);
     }
@@ -10405,9 +10444,9 @@ app.post('/api/payments/create-order', auth, async (req, res) => {
     if (req.user.scope !== 'payment') return res.status(403).json({ error: 'Use a payment session token. Call POST /api/payments/session first' });
 
     const { plan, currency } = req.body;
-    if (!PLANS[plan]) return res.status(400).json({ error: 'Invalid plan. Choose monthly or quarterly' });
     const cur = (currency === 'USD') ? 'USD' : 'INR';
-    const planDetails = PLANS[plan][cur];
+    const planDetails = planPrice(plan, cur);
+    if (!planDetails) return res.status(400).json({ error: INVALID_PLAN });
 
     // Reuse a recent unpaid order for the same purchase instead of minting a duplicate. This used to
     // answer 409 "wait 15 minutes", which locked out anyone who closed the Razorpay window and came
@@ -10635,7 +10674,7 @@ app.post('/api/payments/verify', auth, async (req, res) => {
     const { data: u } = await supabase.from('users')
       .select('email, name').eq('id', req.user.id).maybeSingle();
     if (u && ResendClient) {
-      const planLabel = orderRec.plan === 'quarterly' ? 'Quarterly' : 'Monthly';
+      const planLabel = { quarterly: 'Quarterly', yearly: 'Yearly' }[orderRec.plan] || 'Monthly';
       ResendClient.emails.send({
         from: EMAIL_FROM,
         to:   u.email,
@@ -12705,6 +12744,9 @@ app.get('*', (req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((err, req, res, _next) => {
   console.error('[Unhandled]', err?.message || err);
   if (res.headersSent) return;
+  // A file we refuse is theirs to change, so say what is wrong with it.
+  if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'That picture is too large. Please choose one under 8 MB.' });
+  if (err?.message === WRONG_FILE_TYPE) return res.status(400).json({ error: WRONG_FILE_TYPE });
   res.status(500).json({ error: 'Internal server error' });
 });
 
@@ -12740,16 +12782,16 @@ async function sendExpiryWarnings() {
       const name1 = nameMap[conn.user1] || 'Someone';
       const name2 = nameMap[conn.user2] || 'Someone';
       sendPush([conn.user1], '⏰ Connection expiring soon',
-        `Your connection with ${name2} expires in 24 hours — start the conversation.`,
+        `Your connection with ${name2} expires in 24 hours. Start the conversation.`,
         { screen: 'Chat', connectionId: conn.id }).catch(() => {});
       sendPush([conn.user2], '⏰ Connection expiring soon',
-        `Your connection with ${name1} expires in 24 hours — start the conversation.`,
+        `Your connection with ${name1} expires in 24 hours. Start the conversation.`,
         { screen: 'Chat', connectionId: conn.id }).catch(() => {});
       sendWebPush([conn.user1], '⏰ Connection expiring soon',
-        `Your connection with ${name2} expires in 24 hours — start the conversation.`,
+        `Your connection with ${name2} expires in 24 hours. Start the conversation.`,
         { screen: 'Chat', connectionId: conn.id }).catch(() => {});
       sendWebPush([conn.user2], '⏰ Connection expiring soon',
-        `Your connection with ${name1} expires in 24 hours — start the conversation.`,
+        `Your connection with ${name1} expires in 24 hours. Start the conversation.`,
         { screen: 'Chat', connectionId: conn.id }).catch(() => {});
       warned++;
     }
@@ -12873,11 +12915,11 @@ async function sendConversationNudges() {
       _conversationNudgeMap.set(conn.id, now);
       sendPush([senderId],
         '💬 Don\'t let it go cold',
-        `Continue your conversation with ${recipientName} — keep the momentum going.`,
+        `Continue your conversation with ${recipientName}.`,
         { screen: 'ChatDetail', connectionId: conn.id }).catch(() => {});
       sendWebPush([senderId],
         '💬 Don\'t let it go cold',
-        `Continue your conversation with ${recipientName} — keep the momentum going.`,
+        `Continue your conversation with ${recipientName}.`,
         { screen: 'ChatDetail', connectionId: conn.id }).catch(() => {});
       nudged++;
     }

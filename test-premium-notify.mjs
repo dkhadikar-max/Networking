@@ -124,8 +124,21 @@ try {
 
   const anon = await paused('POST', '/api/premium-interest', null, { plan: 'monthly' });
   check('signed-out visitors are refused', anon.s === 401 && db.feedback.length === 0, anon);
-  const bad = await Promise.all(['yearly', 'constructor', undefined].map(plan => paused('POST', '/api/premium-interest', login('u1'), { plan })));
+  const bad = await Promise.all(['weekly', 'constructor', undefined].map(plan => paused('POST', '/api/premium-interest', login('u1'), { plan })));
   check('unknown plans are refused', bad.every(r => r.s === 400) && db.feedback.length === 0, bad);
+
+  // Yearly: Rs 1,999 in India, $129 everywhere else.
+  const order = async (id, plan, currency) => {
+    const s = await open('POST', '/api/payments/session', login(id), {});
+    return open('POST', '/api/payments/create-order', s.b.payment_token, { plan, currency });
+  };
+  const yearly = await order('u2', 'yearly', 'INR');
+  const dollars = await order('u2', 'yearly', 'USD');
+  check('yearly: the config offers both prices', cfgOpen.b.plans.yearly.INR.amount === 199900 && cfgOpen.b.plans.yearly.USD.amount === 12900, cfgOpen.b.plans.yearly);
+  check('yearly: the dollar order is for $129', dollars.s === 200 && dollars.b.amount === 12900 && dollars.b.currency === 'USD', dollars);
+  check('yearly: the order is for Rs 1,999', yearly.s === 200 && yearly.b.amount === 199900 && yearly.b.currency === 'INR' && db.payments.filter(p => p.plan === 'yearly').length === 2, yearly);
+  const refused = await order('u2', 'constructor', 'INR');
+  check('an unknown plan gets no order', refused.s === 400 && db.payments.length === 3, refused);
 
   const before = await paused('GET', '/api/premium-interest', login('u1'));
   const first = await paused('POST', '/api/premium-interest', login('u1'), { plan: 'quarterly', currency: 'INR' });

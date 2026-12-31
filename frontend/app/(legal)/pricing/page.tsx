@@ -12,6 +12,7 @@ const SUPPORT_EMAIL = 'support@buildyournetwork.online';
 const PLANS = [
   { name: 'Monthly', days: 30, inr: 249, usd: 19 },
   { name: 'Quarterly', days: 90, inr: 599, usd: 39 },
+  { name: 'Yearly', days: 365, inr: 1999, usd: 129 },
 ];
 
 const COMPARE = [
@@ -46,7 +47,7 @@ export default function PricingPage() {
               <tr key={p.name} className="border-b border-[var(--line)]">
                 <th scope="row" className={cell}>{p.name}</th>
                 <td className={cell}>{p.days} days</td>
-                <td className={cell}><strong>₹{p.inr}</strong></td>
+                <td className={cell}><strong>₹{p.inr.toLocaleString('en-IN')}</strong></td>
                 <td className={cell}><strong>${p.usd}</strong></td>
               </tr>
             ))}

@@ -10,7 +10,7 @@ const server = read('./server.js');
 const page = read('./frontend/app/(legal)/pricing/page.tsx');
 const plans = server.match(/^const PLANS = \{[\s\S]*?^\};/m)?.[0] ?? '';
 
-for (const plan of ['monthly', 'quarterly']) {
+for (const plan of ['monthly', 'quarterly', 'yearly']) {
   const block = plans.match(new RegExp(`^  ${plan}: \\{([\\s\\S]*?)^  \\}`, 'm'))?.[1] ?? '';
   const amount = c => Number(block.match(new RegExp(`${c}: \\{ amount: (\\d+)`))?.[1]) / 100;
   const days = Number(block.match(/days: (\d+)/)?.[1]);
