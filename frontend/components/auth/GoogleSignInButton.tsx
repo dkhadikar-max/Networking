@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { safeNext, withNext } from '@/lib/authRedirect';
+import { withNext, goNext } from '@/lib/authRedirect';
 import { track } from '@/lib/analytics';
 import type { User } from '@/lib/types';
 
@@ -119,7 +119,7 @@ export default function GoogleSignInButton({
             });
             setUser(r.user);
             track(r.is_new ? 'sign_up' : 'login', { method: 'google' });
-            if (r.user.onboarding_stage === 'complete') router.replace(safeNext(p.next ?? null));
+            if (r.user.onboarding_stage === 'complete') goNext(router, p.next ?? null);
             else router.replace(withNext('/onboarding', p.next ?? null));
           } catch (err) {
             const code = (err as { code?: string })?.code;

@@ -43,3 +43,18 @@ export function withNext(path: string, next: string | null | undefined): string 
 }
 
 export { DEFAULT_NEXT };
+
+// A few destinations are not Next.js pages at all: the backend sends them itself (today only the admin page, which
+// server.js hands out to signed-in admins only). The client router can't render those and would leave the visitor
+// on a blank screen or back at sign-in, so they get a full page load. Everything else stays a client navigation.
+const SERVER_PAGES = ['/admin'];
+export function isServerPage(path: string): boolean {
+  return SERVER_PAGES.some(p => path === p || path.startsWith(p + '.') || path.startsWith(p + '/') || path.startsWith(p + '?'));
+}
+
+// Sends a signed-in visitor on to their validated `next`.
+export function goNext(router: { replace: (href: string) => void }, next: string | null | undefined): void {
+  const dest = safeNext(next);
+  if (isServerPage(dest) && typeof window !== 'undefined') { window.location.assign(dest); return; }
+  router.replace(dest);
+}

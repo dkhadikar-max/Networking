@@ -331,7 +331,15 @@ const rateLimit = options => expressRateLimit({ keyGenerator: personKey, ...opti
 const globalLimiter     = rateLimit({ windowMs: 60*1000, max: 120, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Too many requests, slow down' } });
 const authLimiter       = rateLimit({ keyGenerator: networkKey, windowMs: 15*60*1000, max: 50, skipSuccessfulRequests: true, message: { error: 'Too many login attempts, please wait 15 minutes' } });
-const adminLimiter      = rateLimit({ keyGenerator: networkKey, windowMs: 15*60*1000, max: 60, message: { error: 'Too many requests' } });
+// Admin API. One visit to the admin page makes about a dozen calls, so the old budget of 60 per 15 minutes, counted
+// per network, ran out after a handful of refreshes and the page showed "Failed: Too many requests" (reported
+// 2027-01-01). A signed-in account now gets its own, larger budget; anyone without a valid session still gets a
+// small one, so guessing at these routes stays slow. adminAuth still decides who is an admin on every call.
+const ADMIN_SIGNED_IN_MAX = 600, ADMIN_ANON_MAX = 30;
+const adminLimiter      = rateLimit({ keyGenerator: personKey, windowMs: 15*60*1000,
+  max: req => (personKey(req).startsWith('user:') ? ADMIN_SIGNED_IN_MAX : ADMIN_ANON_MAX),
+  standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many admin requests. Wait a few minutes and refresh' } });
 const uploadLimiter     = rateLimit({ windowMs: 60*1000, max: 10, message: { error: 'Upload limit reached' } });
 const eventsLimiter     = rateLimit({ windowMs: 60*1000, max: 60, message: { error: 'Too many events' } });
 const linkPreviewLimiter = rateLimit({ windowMs: 60*1000, max: 15, message: { error: 'Link preview limit reached, slow down' } });
@@ -656,6 +664,51 @@ app.use('/js', express.static(path.join(__dirname, 'public/js')));
 app.use(['/api', '/app', '/admin', '/upgrade'], (req, res, next) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   next();
+});
+
+// ── ADMIN PAGE: only ever sent to a signed-in admin ─────────────────────────
+// The admin page used to be a static file in the website's public folder, so anyone could download it and it
+// carried its own password form. Now it lives only here and the server checks the session cookie (the same one the
+// website's own sign-in sets) before sending a single byte of it. No session: off to the normal sign-in page, which
+// brings them back. Signed in but not an admin: an ordinary 404, so the page's existence isn't confirmed.
+// Every /api/admin route still runs adminAuth on its own; this gate is on top of that, not instead of it.
+const ADMIN_PAGE_CSP = [
+  "default-src 'self'",
+  // The page's script is inline (it builds its tables with onclick handlers). It is only ever sent to an admin and
+  // talks to this origin only, so connect-src is 'self' and nothing can be posted anywhere else.
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https://res.cloudinary.com https://*.cloudinary.com",
+  "connect-src 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+].join('; ');
+async function adminPageGate(req, res, next) {
+  const toLogin = () => res.redirect(302, '/login?next=' + encodeURIComponent('/admin'));
+  const token = req.cookies?.byn_token;
+  if (!token) return toLogin();
+  let decoded;
+  try { decoded = jwt.verify(token, JWT_SECRET); } catch { return toLogin(); }
+  try {
+    const { data: user, error } = await supabase.from('users')
+      .select('id, role, banned, deleted_at, password_changed_at').eq('id', decoded.id).maybeSingle();
+    if (error) return res.status(503).type('text').send('Service temporarily unavailable. Please retry');
+    if (!user || user.deleted_at) return toLogin();
+    if (user.password_changed_at && decoded.iat * 1000 < new Date(user.password_changed_at).getTime()) return toLogin();
+    if (user.banned || user.role !== 'admin') return res.status(404).type('text').send('Not found');
+    next();
+  } catch (e) {
+    console.error('adminPageGate error:', e.message);
+    res.status(503).type('text').send('Service temporarily unavailable. Please retry');
+  }
+}
+app.get(['/admin', '/admin.html'], adminLimiter, adminPageGate, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Security-Policy', ADMIN_PAGE_CSP);
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
 // ── PHASE 6 — SEO Measurement: in-memory page view + signup attribution ──────
@@ -9441,6 +9494,35 @@ app.get('/api/conversation-starters/:connId', auth, async (req, res) => {
 
 // ── FIXED: ADMIN ROUTES ──
 app.use('/api/admin', adminLimiter);
+
+// Cross-site request guard for admin changes. The admin page now signs in with the session cookie, so a change
+// (POST/PUT/PATCH/DELETE) must also carry the page's own X-BYN-Admin header, which another website's form or
+// script cannot add without a CORS preflight that this server refuses, and, when the browser sends an Origin, that
+// origin must be one of ours. /api/admin/bootstrap is left out: it is called with ADMIN_SECRET, not a cookie.
+const ADMIN_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+app.use('/api/admin', (req, res, next) => {
+  if (!ADMIN_WRITE_METHODS.has(req.method) || req.path === '/bootstrap') return next();
+  // A request that carries its own Bearer token can't be forged by another site (a browser never adds one by
+  // itself), so only cookie-authenticated changes need the page header.
+  if (/^Bearer\s+\S/i.test(req.headers.authorization || '')) return next();
+  const origin = req.headers.origin;
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) return res.status(403).json({ error: 'Cross-site admin request refused' });
+  if (req.headers['x-byn-admin'] !== '1') return res.status(403).json({ error: 'Admin request missing its page header' });
+  next();
+});
+
+// Every admin change leaves a row in audit_logs. ban/verify/upgrade/delete already write their own row with the
+// target; this covers every other admin change (agent tasks, workflows, memory, LangGraph runs) by method and path.
+const SELF_AUDITED_ADMIN_PATHS = new Set(['/ban', '/verify', '/upgrade', '/bootstrap']);
+app.use('/api/admin', (req, res, next) => {
+  if (!ADMIN_WRITE_METHODS.has(req.method)) return next();
+  if (SELF_AUDITED_ADMIN_PATHS.has(req.path) || (req.method === 'DELETE' && /^\/users\/[^/]+$/.test(req.path))) return next();
+  res.on('finish', () => {
+    if (req.user?.id && res.statusCode < 400) auditLog(req.user.id, `${req.method} ${req.path}`.slice(0, 200), null);
+  });
+  next();
+});
+
 app.get('/api/admin/users', adminAuth, async (req, res) => {
   try {
     const { data: allUsers } = await supabase.from('users').select('*').order('created_at', { ascending: false }).limit(1000);
@@ -9605,6 +9687,33 @@ app.get('/api/admin/analytics', adminAuth, async (req, res) => {
     const { count: reportCount } = await supabase.from('reports').select('*', { count: 'exact', head: true });
     const { count: blockCount }  = await supabase.from('blocks').select('*', { count: 'exact', head: true });
 
+    // Extra numbers for the admin overview (2027-01-01). All read-only, from tables the app already keeps.
+    // A failure here leaves that number out (null) rather than failing the whole overview.
+    const startOfToday = new Date(new Date(now).setUTCHours(0, 0, 0, 0)).toISOString();
+    const thirtyDaysAgo = new Date(now - 30 * 24 * 3600 * 1000).toISOString();
+    const countOrNull = r => (r && !r.error ? (r.count || 0) : null);
+    const [signupsToday, signups7d, signups30d, reports7d, paidRows] = await Promise.all([
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', startOfToday),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', oneWeekAgo),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', thirtyDaysAgo),
+      supabase.from('reports').select('*', { count: 'exact', head: true }).gte('created_at', oneWeekAgo),
+      supabase.from('payments').select('plan, currency, amount, refunded_amount, created_at').eq('status', 'paid').limit(100000),
+    ]);
+    // Revenue per currency in whole units (paise/cents / 100), net of refunds, plus paid orders per plan.
+    let revenue = null, paidByPlan = null, paidCount = null, revenue30d = null;
+    if (paidRows && !paidRows.error) {
+      revenue = {}; revenue30d = {}; paidByPlan = {}; paidCount = 0;
+      for (const p of paidRows.data || []) {
+        const net = Math.max(0, (Number(p.amount) || 0) - (Number(p.refunded_amount) || 0)) / 100;
+        const cur = p.currency || '?';
+        revenue[cur] = (revenue[cur] || 0) + net;
+        if (p.created_at >= thirtyDaysAgo) revenue30d[cur] = (revenue30d[cur] || 0) + net;
+        const key = `${p.plan || '?'} ${cur}`;
+        paidByPlan[key] = (paidByPlan[key] || 0) + 1;
+        paidCount += 1;
+      }
+    }
+
     res.json({
       users:                    totalUsers || 0,
       dau: dau || 0,
@@ -9618,6 +9727,14 @@ app.get('/api/admin/analytics', adminAuth, async (req, res) => {
       messages:  msgCount    || 0,
       reports:   reportCount || 0,
       blocks:    blockCount  || 0,
+      signups_today: countOrNull(signupsToday),
+      signups_7d:    countOrNull(signups7d),
+      signups_30d:   countOrNull(signups30d),
+      reports_7d:    countOrNull(reports7d),
+      paid_orders:   paidCount,
+      paid_by_plan:  paidByPlan,
+      revenue,
+      revenue_30d:   revenue30d,
     });
   } catch(e) {
     console.error('Admin analytics error:', e);

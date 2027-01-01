@@ -60,7 +60,7 @@ const texts = (code, kind) => {
   })(src);
   return found;
 };
-const admin = ['public/admin.html', 'frontend/public/admin.html'].flatMap(f => {
+const admin = ['public/admin.html'].flatMap(f => {
   const html = fs.readFileSync(path.join(root, f), 'utf8');
   const markup = html.replace(/<!--[\s\S]*?-->|<(style|script)[\s\S]*?<\/\1>/g, '');
   const scripts = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].flatMap(m => texts(m[1], ts.ScriptKind.JS));

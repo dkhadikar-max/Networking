@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import type { User } from '@/lib/types';
-import { safeNext, withNext } from '@/lib/authRedirect';
+import { withNext, goNext } from '@/lib/authRedirect';
 
 const OTP_COOLDOWN_S = 60;
 
@@ -36,7 +36,7 @@ function routeAfterAuth(router: ReturnType<typeof useRouter>, user: User, next: 
   // at every branch so the CTA that brought this visitor in (e.g. a Circles
   // post) survives set-password and onboarding too, not just a direct login.
   if (user.password_set === false) { router.replace(withNext('/set-password', next)); return; }
-  if (user.onboarding_stage === 'complete') router.replace(safeNext(next));
+  if (user.onboarding_stage === 'complete') goNext(router, next);
   else router.replace(withNext('/onboarding', next));
 }
 

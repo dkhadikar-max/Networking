@@ -25,12 +25,15 @@ function ShellDrawer() {
 }
 
 function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, authError, retryAuth } = useAuth();
   const router = useRouter();
   const path = usePathname();
 
   useEffect(() => {
     if (loading) return;
+    // Couldn't reach the account for a passing reason: stay here and offer a retry (below) rather than bounce a
+    // signed-in member to /login, which just sends them round in a circle.
+    if (!user && authError) return;
     // Preserve where the user was actually trying to go (e.g. a Circles
     // post CTA landing on /circles?post=:id) across the whole auth chain —
     // without this, a logged-out visitor bounces through login/onboarding
@@ -52,12 +55,23 @@ function AppShell({ children }: { children: React.ReactNode }) {
     if (user.onboarding_stage !== 'complete' && !path.startsWith('/onboarding')) {
       router.replace(withNext('/onboarding', here)); return;
     }
-  }, [user, loading, router, path]);
+  }, [user, loading, authError, router, path]);
 
   useEffect(() => {
     if (!user || user.onboarding_stage !== 'complete') return;
     registerWebPush();
   }, [user?.id]);
+
+  if (!loading && !user && authError) {
+    return (
+      <div className="app-wrap">
+        <div className="loading-center" role="alert" style={{ flexDirection: 'column', gap: 12, textAlign: 'center', padding: 24 }}>
+          <p>{authError}</p>
+          <button type="button" className="auth-submit" onClick={retryAuth}>Try again</button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !user) {
     return (

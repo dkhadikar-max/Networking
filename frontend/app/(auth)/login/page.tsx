@@ -9,7 +9,7 @@ import { track } from '@/lib/analytics';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import ContinueWithButton from '@/components/auth/ContinueWithButton';
 import { signInTripMessage } from '@/lib/connect';
-import { safeNext, withNext } from '@/lib/authRedirect';
+import { withNext, goNext } from '@/lib/authRedirect';
 
 function LoginInner() {
   const { login } = useAuth();
@@ -35,7 +35,7 @@ function LoginInner() {
         return;
       }
       if (user.onboarding_stage !== 'complete') { router.replace(withNext('/onboarding', next)); return; }
-      router.replace(safeNext(next));
+      goNext(router, next);
     } catch (err) {
       // Someone who joined with a button never chose a password. Said to everyone, so it gives nothing away.
       setError((err as { status?: number })?.status === 401

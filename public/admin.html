@@ -7,9 +7,9 @@
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#0d1117;--surface:#161b22;--card:#1c2128;--border:#30363d;--teal:#0f766e;--teal-lt:#14b8a6;--red:#ef4444;--amber:#f59e0b;--green:#22c55e;--blue:#3b82f6;--purple:#a855f7;--text:#e6edf3;--muted:#8b949e;--r:10px}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;min-height:100vh}
-#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh}
-.login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px 36px;width:380px}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;min-height:100vh;overflow-x:hidden}
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px 36px;width:380px;max-width:100%}
 .logo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
 .logo svg{width:32px;height:32px}
 .logo span{font-size:20px;font-weight:700;color:var(--teal-lt)}
@@ -33,8 +33,8 @@ header{background:var(--surface);border-bottom:1px solid var(--border);padding:0
 .btn-rf{background:var(--teal);border:none;color:#fff;padding:5px 14px;border-radius:6px;cursor:pointer;font-size:13px}
 .btn-rf:hover{background:var(--teal-lt)}
 main{flex:1;padding:24px;max-width:1400px;width:100%;margin:0 auto}
-.tabs{display:flex;gap:4px;margin-bottom:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px;width:fit-content}
-.tab{padding:8px 18px;border-radius:7px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;font-weight:500;transition:all .2s}
+.tabs{display:flex;gap:4px;margin-bottom:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px;width:fit-content;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab{padding:8px 18px;border-radius:7px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;font-weight:500;transition:all .2s;flex-shrink:0}
 .tab.active{background:var(--teal);color:#fff}
 .tab:hover:not(.active){color:var(--text)}
 .tab-panel{display:none}
@@ -45,11 +45,11 @@ main{flex:1;padding:24px;max-width:1400px;width:100%;margin:0 auto}
 .stat-card .val{font-size:28px;font-weight:700;line-height:1}
 .stat-card .sub{font-size:12px;color:var(--muted);margin-top:4px}
 .ct{color:var(--teal-lt)}.cg{color:var(--green)}.cb{color:var(--blue)}.ca{color:var(--amber)}.cp{color:var(--purple)}.cr{color:var(--red)}.cw{color:var(--text)}
-.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .st{font-size:15px;font-weight:600}
-.sb{background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px 12px;font-size:13px;width:240px;outline:none}
+.sb{background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px 12px;font-size:13px;width:240px;max-width:100%;outline:none}
 .sb:focus{border-color:var(--teal)}
-.tw{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.tw{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse}
 thead th{background:var(--card);padding:11px 14px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap}
 tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
@@ -64,6 +64,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
 .bp{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
 .bv{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.3)}
 .bb{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.bi{background:rgba(59,130,246,.15);color:var(--blue);border:1px solid rgba(59,130,246,.3)}
 .tb{width:80px;background:var(--border);border-radius:20px;height:6px;overflow:hidden}
 .tf{height:100%;border-radius:20px;background:var(--teal-lt)}
 .tv{font-size:11px;color:var(--muted);margin-top:3px}
@@ -100,37 +101,48 @@ tbody td{padding:11px 14px;vertical-align:middle}
 #toast{position:fixed;bottom:28px;right:28px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 18px;font-size:13px;color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:9999;display:none;max-width:320px}
 #toast.ok{border-color:var(--teal)}
 #toast.err{border-color:var(--red);color:var(--red)}
+/* ── Mobile responsiveness fix (Admin Users page P0) ──
+   Root causes: no @media rules existed anywhere in this file; the login
+   card, header and tab bar used fixed widths with no shrink/scroll path,
+   and the users table clipped (overflow:hidden) instead of scrolling —
+   so content past the viewport edge was simply unreachable, not just
+   visually tight. Fixed above (login-box/tabs/.sh/.sb/.tw) for widths
+   down to ~360px; this block trims header chrome further at <=480px. */
+/* Overview groups (2027-01-01) */
+.og{margin-bottom:26px}
+.og-h{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:0 0 10px}
+.og .stat-grid{margin-bottom:0;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.og .stat-card{padding:14px 16px}
+.og .stat-card .val{font-size:24px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:3px 10px;color:var(--text)}
+#updated{font-size:12px;color:var(--muted)}
+.ps{font-size:12px}
+@media (max-width:720px){
+  .og .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  td,th{padding:10px 10px!important;font-size:13px}
+}
+@media (max-width:480px){
+  header{padding:0 14px}
+  .hl span{display:none}
+  #admin-name{display:none}
+  .hr{gap:8px}
+  .btn-lo,.btn-rf{padding:5px 10px;font-size:12px}
+  main{padding:14px}
+  .login-box{padding:28px 20px}
+}
 </style>
 </head>
 <body>
 <div id="login-screen">
   <div class="login-box">
     <div class="logo">
-      <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#0f766e"/><circle cx="16" cy="10" r="3" fill="#fff"/><circle cx="8" cy="22" r="2.5" fill="#fff"/><circle cx="24" cy="22" r="2.5" fill="#fff"/><line x1="16" y1="10" x2="8" y2="22" stroke="#fff" stroke-width="1.5" stroke-opacity=".7"/><line x1="16" y1="10" x2="24" y2="22" stroke="#fff" stroke-width="1.5" stroke-opacity=".7"/><line x1="8" y1="22" x2="24" y2="22" stroke="#fff" stroke-width="1.5" stroke-opacity=".7"/></svg>
       <span>BYN Admin</span>
     </div>
-    <div id="bkst" style="display:flex;align-items:center;gap:8px;margin-bottom:20px;padding:10px 12px;background:rgba(139,148,158,.1);border-radius:8px;font-size:12px;">
+    <div id="bkst" style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(139,148,158,.1);border-radius:8px;font-size:12px;">
       <span id="sdot" style="width:8px;height:8px;border-radius:50%;background:#8b949e;flex-shrink:0;transition:background .3s"></span>
-      <span id="stxt" style="color:#8b949e">Checking backend…</span>
+      <span id="stxt" style="color:#8b949e">Checking your session…</span>
     </div>
-    <div style="display:flex;margin-bottom:20px;background:#1c2128;border-radius:8px;padding:3px">
-      <button id="t-si" onclick="showTab('si')" style="flex:1;padding:7px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;background:#0f766e;color:#fff;transition:all .2s">Sign In</button>
-      <button id="t-ca" onclick="showTab('ca')" style="flex:1;padding:7px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:#8b949e;transition:all .2s">Create Account</button>
-    </div>
-    <div id="p-si">
-      <div class="field"><label>Email</label><input type="email" id="li-em" placeholder="admin@example.com" autocomplete="username"></div>
-      <div class="field"><label>Password</label><input type="password" id="li-pw" placeholder="••••••••" autocomplete="current-password"></div>
-      <button class="btn-login" id="li-btn" onclick="doLogin()">Sign In</button>
-    </div>
-    <div id="p-ca" style="display:none">
-      <p style="font-size:12px;color:#8b949e;margin-bottom:16px;line-height:1.5">First time? Create your account. Admin access is granted only to pre-approved emails.</p>
-      <div class="field"><label>Full Name</label><input type="text" id="su-nm" placeholder="Your name" autocomplete="name"></div>
-      <div class="field"><label>Email</label><input type="email" id="su-em" placeholder="admin@example.com" autocomplete="username"></div>
-      <div class="field"><label>Password</label><input type="password" id="su-pw" placeholder="Min 6 characters" autocomplete="new-password"></div>
-      <button class="btn-login" id="su-btn" onclick="doSignup()">Create Account</button>
-    </div>
-    <div id="l-err" style="display:none;margin-top:14px;padding:12px 14px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);border-radius:8px;color:#ef4444;font-size:13px;line-height:1.5"></div>
-    <div id="l-ok"  style="display:none;margin-top:14px;padding:12px 14px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);border-radius:8px;color:#22c55e;font-size:13px;line-height:1.5"></div>
   </div>
 </div>
 
@@ -141,6 +153,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
       <span>BuildYourNetwork</span><small>ADMIN</small>
     </div>
     <div class="hr">
+      <span id="updated"></span>
       <span id="admin-name"></span>
       <button class="btn-rf" onclick="refreshAll()">↻ Refresh</button>
       <button class="btn-lo" onclick="doLogout()">Sign Out</button>
@@ -148,8 +161,10 @@ tbody td{padding:11px 14px;vertical-align:middle}
   </header>
   <main>
     <div class="tabs">
-      <button class="tab active" onclick="switchTab('analytics',this)">📊 Analytics</button>
+      <button class="tab active" onclick="switchTab('analytics',this)">📊 Overview</button>
       <button class="tab" onclick="switchTab('users',this)">👥 Users</button>
+      <button class="tab" onclick="switchTab('reports',this)">🚩 Reports</button>
+      <button class="tab" onclick="switchTab('payments',this)">💳 Payments</button>
       <button class="tab" onclick="switchTab('seo',this)">🔍 SEO</button>
       <button class="tab" onclick="switchTab('audit',this)">📋 Audit Log</button>
       <button class="tab" onclick="switchTab('agents',this)">🤖 Agents</button>
@@ -163,10 +178,25 @@ tbody td{padding:11px 14px;vertical-align:middle}
       </div>
     </div>
     <div id="tab-users" class="tab-panel">
-      <div class="sh"><span class="st">All Users</span><input class="sb" id="user-search" placeholder="Search by name or email…" oninput="filterUsers(this.value)"></div>
+      <div class="sh"><span class="st">Members <span id="users-count" class="ue"></span></span><input class="sb" id="user-search" placeholder="Search by name or email…" oninput="filterUsers(this.value)"></div>
       <div class="tw"><table>
         <thead><tr><th>User</th><th>Role/Status</th><th>Trust</th><th>Last Active</th><th>Actions</th></tr></thead>
         <tbody id="users-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
+      </table></div>
+    </div>
+    <div id="tab-reports" class="tab-panel">
+      <div class="sh"><span class="st">Reports From Members</span><span id="reports-note" class="ue"></span></div>
+      <div class="tw"><table>
+        <thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>Reported By</th><th>Actions</th></tr></thead>
+        <tbody id="reports-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
+      </table></div>
+    </div>
+    <div id="tab-payments" class="tab-panel">
+      <div class="sh"><span class="st">Payments</span><input class="sb" id="pay-search" placeholder="Search by member, plan or status…" oninput="filterPayments(this.value)"></div>
+      <div id="pay-summary" class="chips" style="margin:-4px 0 14px"></div>
+      <div class="tw"><table>
+        <thead><tr><th>When</th><th>Member</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead>
+        <tbody id="pay-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
       </table></div>
     </div>
     <div id="tab-seo" class="tab-panel">
@@ -192,6 +222,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
             <textarea id="run-msg" rows="4" placeholder="What do you want this agent to do?" style="width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;resize:vertical;font-family:inherit"></textarea>
           </div>
           <button class="btn-rf" id="run-btn" onclick="doRunDirect()" style="width:100%;padding:10px">Run Agent</button>
+          <button class="btn-rf" id="snap-btn" onclick="doGrowthSnapshot()" style="width:100%;padding:10px;margin-top:8px">Show revenue snapshot (no AI)</button>
           <div id="run-result" style="margin-top:14px;display:none;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;font-size:13px;white-space:pre-wrap;max-height:320px;overflow-y:auto;line-height:1.6"></div>
         </div>
         <div class="al" style="padding:20px">
@@ -290,109 +321,57 @@ tbody td{padding:11px 14px;vertical-align:middle}
 <div id="toast"></div>
 
 <script>
-// API targets Railway backend directly.
-// Once DNS propagates for buildyournetwork.online, update this to that domain.
-const API = (location.hostname==='localhost'||location.hostname==='127.0.0.1')
-  ? 'http://localhost:3000'
-  : 'https://buildyournetwork.online';
-
-let TOKEN='', ADMIN=null, allUsers=[];
+// The server only sends this page to a signed-in admin (see adminPageGate in server.js), and every call below
+// goes to this same site with the httpOnly session cookie. No password or token is ever handled in this page.
+const API='';
+let ADMIN=null, allUsers=[];
 
 // ── TOAST
 let tt;
 function toast(m,t='ok'){const e=document.getElementById('toast');e.textContent=m;e.className=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',3200)}
 
 // ── UTILS
-function showErr(m){const e=document.getElementById('l-err');e.textContent=m;e.style.display='block'}
-function hideMsgs(){document.getElementById('l-err').style.display='none';document.getElementById('l-ok').style.display='none'}
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function timeAgo(iso){if(!iso)return'n/a';const d=Date.now()-new Date(iso).getTime(),m=Math.floor(d/6e4);if(m<1)return'just now';if(m<60)return m+'m ago';const h=Math.floor(m/60);if(h<24)return h+'h ago';return Math.floor(h/24)+'d ago'}
+function toLogin(){location.replace('/login?next='+encodeURIComponent('/admin'))}
+function setStatus(msg,color){const dot=document.getElementById('sdot'),txt=document.getElementById('stxt');dot.style.background=color;txt.style.color=color;txt.textContent=msg}
 
-// ── BACKEND CHECK — GET /api/health returns {ok:true} only from real Railway backend
+// ── START: who is signed in?
 (async()=>{
-  const dot=document.getElementById('sdot'),txt=document.getElementById('stxt');
   try{
-    const r=await fetch(API+'/api/health');
-    const d=await r.json();
-    if(d&&d.ok===true){dot.style.background='#22c55e';txt.style.color='#22c55e';txt.textContent='Backend online'}
-    else throw 0;
-  }catch(e){dot.style.background='#ef4444';txt.style.color='#ef4444';txt.textContent='Backend unreachable. Check Railway'}
+    const r=await fetch('/api/me',{credentials:'same-origin'});
+    if(r.status===401||r.status===403){toLogin();return}
+    if(!r.ok){setStatus(r.status===429?'Too many requests. Wait a minute and refresh':'Could not load your account. Refresh to try again','#ef4444');return}
+    const me=await r.json();
+    if(me.role!=='admin'){setStatus('This account is not an admin','#ef4444');return}
+    enterApp(me);
+  }catch(e){setStatus('Could not reach the server. Refresh to try again','#ef4444')}
 })();
 
-// ── LOGIN TAB TOGGLE
-function showTab(n){
-  const si=n==='si';
-  document.getElementById('p-si').style.display=si?'block':'none';
-  document.getElementById('p-ca').style.display=si?'none':'block';
-  document.getElementById('t-si').style.background=si?'#0f766e':'transparent';
-  document.getElementById('t-si').style.color=si?'#fff':'#8b949e';
-  document.getElementById('t-ca').style.background=si?'transparent':'#0f766e';
-  document.getElementById('t-ca').style.color=si?'#8b949e':'#fff';
-  hideMsgs();
-}
-
-// ── SIGN IN
-async function doLogin(){
-  hideMsgs();
-  const email=document.getElementById('li-em').value.trim(),pass=document.getElementById('li-pw').value,btn=document.getElementById('li-btn');
-  if(!email||!pass){showErr('Enter email and password.');return}
-  btn.textContent='Signing in…';btn.disabled=true;
-  try{
-    const r=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
-    const d=await r.json();
-    if(!r.ok){showErr(d.error||'Login failed.');return}
-    if(d.user&&d.user.role!=='admin'){showErr('Access denied: admin only.');return}
-    enterApp(d.token,d.user);
-  }catch(e){showErr('Network error: '+e.message)}
-  finally{btn.textContent='Sign In';btn.disabled=false}
-}
-
-// ── CREATE ACCOUNT
-async function doSignup(){
-  hideMsgs();
-  const name=document.getElementById('su-nm').value.trim(),email=document.getElementById('su-em').value.trim(),pass=document.getElementById('su-pw').value,btn=document.getElementById('su-btn');
-  if(!name){showErr('Enter your full name.');return}
-  if(!email){showErr('Enter your email address.');return}
-  if(pass.length<6){showErr('Password must be at least 6 characters.');return}
-  btn.textContent='Creating account…';btn.disabled=true;
-  try{
-    const r=await fetch(API+'/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password:pass})});
-    const d=await r.json();
-    if(!r.ok){showErr(d.error||'Signup failed.');return}
-    const ok=document.getElementById('l-ok');ok.textContent='Account created! Signing you in…';ok.style.display='block';
-    setTimeout(async()=>{
-      try{
-        const lr=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
-        const ld=await lr.json();
-        if(!lr.ok){showErr(ld.error||'Auto-login failed. Use Sign In tab.');ok.style.display='none';return}
-        if(ld.user&&ld.user.role!=='admin'){showErr('Account created but this email is not on the admin whitelist.');ok.style.display='none';return}
-        enterApp(ld.token,ld.user);
-      }catch(e){showErr('Auto-login error: '+e.message);document.getElementById('l-ok').style.display='none'}
-    },800);
-  }catch(e){showErr('Network error: '+e.message)}
-  finally{btn.textContent='Create Account';btn.disabled=false}
-}
-
 // ── ENTER APP
-function enterApp(token,user){
-  TOKEN=token;ADMIN=user;
+function enterApp(user){
+  ADMIN=user;
   document.getElementById('admin-name').textContent=ADMIN.name||ADMIN.email;
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='flex';
-  loadAnalytics();loadUsers();loadAudit();loadSeo();loadAgents();
+  loadAnalytics();loadUsers();loadReports();loadPayments();loadAudit();loadSeo();loadAgents();
+  stampUpdated();startIdleTimer();
+}
+function stampUpdated(){document.getElementById('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+
+// ── IDLE SIGN-OUT: an admin tab left open signs itself out after 30 minutes without use
+const IDLE_MS=30*60*1000;let idleT;
+function startIdleTimer(){
+  const reset=()=>{clearTimeout(idleT);idleT=setTimeout(()=>{toast('Signed out after 30 minutes without activity','err');doLogout()},IDLE_MS)};
+  ['click','keydown','mousemove','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,reset,{passive:true}));
+  reset();
 }
 
-// ── LOGOUT
-function doLogout(){
-  TOKEN='';ADMIN=null;allUsers=[];
-  document.getElementById('app').style.display='none';
-  document.getElementById('login-screen').style.display='flex';
-  document.getElementById('li-pw').value='';hideMsgs();
+// ── SIGN OUT: ends the session on the server too, not only in this tab
+async function doLogout(){
+  try{await fetch('/api/logout',{method:'POST',credentials:'same-origin'})}catch(e){}
+  location.replace('/login');
 }
-
-// Enter key support
-document.getElementById('li-pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
-document.getElementById('su-pw').addEventListener('keydown',e=>{if(e.key==='Enter')doSignup()});
 
 // ── APP TABS
 function switchTab(n,el){
@@ -402,16 +381,17 @@ function switchTab(n,el){
   document.getElementById('tab-'+n).classList.add('active');
   if(n==='langgraph')loadLangGraph();
 }
-function refreshAll(){loadAnalytics();loadUsers();loadAudit();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
+function refreshAll(){loadAnalytics();loadUsers();loadReports();loadPayments();loadAudit();stampUpdated();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
 // loadFunnel is called by loadAnalytics — no separate call needed here
 
 // ── API HELPER
 async function apiCall(method,path,body){
-  const opts={method,headers:{'Authorization':'Bearer '+TOKEN,'Content-Type':'application/json'}};
+  const opts={method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-BYN-Admin':'1'}};
   if(body)opts.body=JSON.stringify(body);
   const r=await fetch(API+path,opts);
-  const d=await r.json();
-  if(!r.ok)throw new Error(d.error||r.status);
+  if(r.status===401){toLogin();throw new Error('Signed out')}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||('Error '+r.status));
   return d;
 }
 
@@ -421,16 +401,36 @@ async function loadAnalytics(){
   g.innerHTML='<div class="stat-card"><div class="lbl">Loading…</div><div class="val ct"><span class="spinner"></span></div></div>';
   try{
     const d=await apiCall('GET','/api/admin/analytics');
-    g.innerHTML=`
-      <div class="stat-card"><div class="lbl">Total Users</div><div class="val ct">${d.users}</div><div class="sub">${d.premium} premium · ${d.verified} verified</div></div>
-      <div class="stat-card"><div class="lbl">Daily Active (24h)</div><div class="val cg">${d.dau}</div><div class="sub">${d.wau} weekly active</div></div>
-      <div class="stat-card"><div class="lbl">Premium Users</div><div class="val ca">${d.premium}</div><div class="sub">${d.users?Math.round(d.premium/d.users*100):0}% of total</div></div>
-      <div class="stat-card"><div class="lbl">Verified Users</div><div class="val cb">${d.verified}</div><div class="sub">&nbsp;</div></div>
-      <div class="stat-card"><div class="lbl">Profile Completion</div><div class="val cp">${d.profile_completion_rate}</div><div class="sub">completed profiles</div></div>
-      <div class="stat-card"><div class="lbl">Connections</div><div class="val ct">${d.connections}</div><div class="sub">${d.active_connections} active</div></div>
-      <div class="stat-card"><div class="lbl">Chat Conversion</div><div class="val cg">${d.match_to_conversation_rate}</div><div class="sub">matches → messages</div></div>
-      <div class="stat-card"><div class="lbl">Messages Sent</div><div class="val cw">${(d.messages||0).toLocaleString()}</div><div class="sub">&nbsp;</div></div>
-      <div class="stat-card"><div class="lbl">Reports</div><div class="val ca">${d.reports||0}</div><div class="sub">${d.blocks||0} blocks</div></div>`;
+    const n=v=>(v===null||v===undefined)?'n/a':Number(v).toLocaleString();
+    const money=o=>{if(!o)return'n/a';const k=Object.keys(o);if(!k.length)return'0';return k.map(c=>(c==='INR'?'₹':c==='USD'?'$':c+' ')+Math.round(o[c]).toLocaleString()).join(' · ')};
+    const card=(lbl,val,sub,cls)=>`<div class="stat-card"><div class="lbl">${esc(lbl)}</div><div class="val ${cls||'ct'}">${val}</div><div class="sub">${sub||'&nbsp;'}</div></div>`;
+    const group=(title,cards,extra)=>`<div class="og"><div class="og-h">${esc(title)}</div><div class="stat-grid">${cards.join('')}</div>${extra||''}</div>`;
+    const plans=d.paid_by_plan?Object.entries(d.paid_by_plan).sort((a,b)=>b[1]-a[1]):[];
+    const planChips=plans.length?`<div class="chips">${plans.map(([k,v])=>`<span class="chip">${esc(k)}: ${v}</span>`).join('')}</div>`:'';
+    g.style.display='block';
+    g.innerHTML=
+      group('Members',[
+        card('Total members',n(d.users),`${n(d.verified)} verified`),
+        card('New today',n(d.signups_today),'since midnight UTC','cg'),
+        card('New in 7 days',n(d.signups_7d),`${n(d.signups_30d)} in 30 days`,'cg'),
+        card('Active (24h)',n(d.dau),`${n(d.wau)} in 7 days`,'cb'),
+        card('Profiles complete',esc(d.profile_completion_rate),'of all members','cp'),
+      ])+
+      group('Money',[
+        card('Premium now',n(d.premium),`${d.users?Math.round(d.premium/d.users*100):0}% of members`,'ca'),
+        card('Paid orders',n(d.paid_orders),'all time','ca'),
+        card('Revenue (all time)',money(d.revenue),'after refunds','cg'),
+        card('Revenue (30 days)',money(d.revenue_30d),'after refunds','cg'),
+      ],planChips?`<div class="og-h" style="margin-top:12px">Paid orders by plan</div>${planChips}`:'')+
+      group('Safety',[
+        card('Reports (7 days)',n(d.reports_7d),`${n(d.reports)} all time`,'ca'),
+        card('Blocks',n(d.blocks),'all time','cw'),
+      ])+
+      group('Activity',[
+        card('Connections',n(d.connections),`${n(d.active_connections)} active`),
+        card('Chat conversion',esc(d.match_to_conversation_rate),'matches that led to messages','cg'),
+        card('Messages sent',n(d.messages),'all time','cw'),
+      ]);
   }catch(e){g.innerHTML=`<div class="empty" style="grid-column:1/-1">Failed: ${e.message}</div>`}
   loadFunnel();
 }
@@ -543,9 +543,10 @@ async function loadUsers(){
   try{allUsers=await apiCall('GET','/api/admin/users');renderUsers(allUsers)}
   catch(e){document.getElementById('users-tbody').innerHTML=`<tr><td colspan="5" class="empty">Failed: ${e.message}</td></tr>`}
 }
-function filterUsers(q){q=q.toLowerCase();renderUsers(q?allUsers.filter(u=>(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q)):allUsers)}
+function filterUsers(q){q=q.toLowerCase();renderUsers(q?allUsers.filter(u=>(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q)||String(u.id||'').toLowerCase().includes(q)):allUsers)}
 function renderUsers(users){
   const tb=document.getElementById('users-tbody');
+  document.getElementById('users-count').textContent='('+users.length+(users.length!==allUsers.length?' of '+allUsers.length:'')+')';
   if(!users.length){tb.innerHTML='<tr><td colspan="5" class="empty">No users found.</td></tr>';return}
   tb.innerHTML=users.map(u=>{
     const isSelf=ADMIN&&u.id===ADMIN.id,isAdmin=u.role==='admin';
@@ -553,7 +554,14 @@ function renderUsers(users){
       `<span class="badge ${isAdmin?'ba':'bu'}">${u.role||'user'}</span>`,
       u.premium?'<span class="badge bp">Premium</span>':'',
       u.verification&&u.verification.status==='verified'?'<span class="badge bv">Verified</span>':'',
-      u.banned?'<span class="badge bb">Banned</span>':''
+      u.banned?'<span class="badge bb">Banned</span>':'',
+      // Locked spec: active = email_verified && onboarding_stage==='complete'
+      // (computed server-side as u.is_active). Shown, not hidden — admin
+      // still needs visibility into abandoned/incomplete registrations.
+      // A banned or deleted account is never is_active, but it is not "Incomplete" either: it
+      // already has its own badge (Banned / Deleted), so only label the genuinely unfinished ones.
+      u.deleted_at?'<span class="badge bb">Deleted</span>':'',
+      !u.is_active&&!u.banned&&!u.deleted_at?'<span class="badge bi">Incomplete</span>':''
     ].filter(Boolean).join(' ');
     const tr=u.trust_score||0;
     return`<tr id="row-${u.id}">
@@ -571,6 +579,37 @@ function renderUsers(users){
   }).join('');
 }
 
+// ── REPORTS
+// Members typed everything shown here: esc() all of it, and pass ids through data-uid, never into code.
+function reportPerson(p){
+  if(!p)return'<div class="ue">Account not found</div>';
+  return`<div class="un">${esc(p.name||'Unnamed')}</div>${p.email?`<div class="ue">${esc(p.email)}</div>`:''}${p.deleted?'<span class="badge bu">Deleted</span>':p.banned?'<span class="badge bb">Banned</span>':''}`;
+}
+async function loadReports(){
+  const tb=document.getElementById('reports-tbody'),note=document.getElementById('reports-note');
+  try{
+    const d=await apiCall('GET','/api/admin/reports');
+    note.textContent=d.truncated?'Showing the newest reports only':'';
+    if(!d.reports.length){tb.innerHTML='<tr><td colspan="5" class="empty">No reports yet.</td></tr>';return}
+    const wrap='min-width:220px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere';
+    const kinds={illegal_content:'<span class="badge bb">Illegal content</span>',post:'<span class="badge bi">Circle post</span>',member:'<span class="badge bu">Member</span>'};
+    tb.innerHTML=d.reports.map(r=>{
+      const p=r.reported;
+      const post=r.kind==='post'?`<div class="ue" style="${wrap}">Post: ${r.post_text==null?'no longer exists':esc(r.post_text)}</div>`:'';
+      const btn=!p||p.deleted||p.is_admin?'':p.banned
+        ?`<button class="ab a-unb" data-uid="${esc(p.id)}" onclick="act('unban',this.dataset.uid,this)">Unban</button>`
+        :`<button class="ab a-ban" data-uid="${esc(p.id)}" onclick="act('ban',this.dataset.uid,this)">Ban</button>`;
+      return`<tr>
+        <td style="white-space:nowrap" title="${esc(new Date(r.created_at).toLocaleString())}">${timeAgo(r.created_at)}</td>
+        <td>${reportPerson(p)}</td>
+        <td>${kinds[r.kind]||''}<div style="${wrap};margin-top:4px">${esc(r.reason||'No reason given')}</div>${post}</td>
+        <td>${reportPerson(r.reporter)}</td>
+        <td><div class="actions">${btn}</div></td>
+      </tr>`;
+    }).join('');
+  }catch(e){note.textContent='';tb.innerHTML=`<tr><td colspan="5" class="empty">Failed to load reports: ${esc(e.message)}</td></tr>`}
+}
+
 // ── USER ACTIONS
 async function act(action,uid,btn){
   btn.disabled=true;
@@ -578,19 +617,19 @@ async function act(action,uid,btn){
     if(action==='ban'||action==='unban'){await apiCall('POST','/api/admin/ban',{targetId:uid,banned:action==='ban'});toast(action==='ban'?'User banned':'User unbanned')}
     else if(action==='verify'){await apiCall('POST','/api/admin/verify',{targetId:uid});toast('User verified')}
     else if(action==='upgrade'||action==='downgrade'){await apiCall('POST','/api/admin/upgrade',{targetId:uid,premium:action==='upgrade'});toast(action==='upgrade'?'Premium granted':'Premium revoked')}
-    await loadUsers();
+    await Promise.all([loadUsers(),loadReports(),loadAudit()]);
   }catch(e){toast('Error: '+e.message,'err');btn.disabled=false}
 }
 
 // ── DELETE USER
 async function delUser(uid,btn){
   btn.disabled=true;
-  if(!confirm('Permanently delete this user?\n\nRemoves account, connections, messages, reports and blocks. Cannot be undone.')){btn.disabled=false;return}
+  if(!confirm('Permanently delete this user?\n\nRemoves their profile, messages, Circle posts and blocks. Reports are kept. Cannot be undone.')){btn.disabled=false;return}
   try{
     await apiCall('DELETE','/api/admin/users/'+uid);
     const row=document.getElementById('row-'+uid);if(row)row.remove();
     allUsers=allUsers.filter(u=>u.id!==uid);
-    toast('User deleted');loadAudit();
+    toast('User deleted');loadAudit();loadReports();
   }catch(e){alert('Delete failed: '+e.message);btn.disabled=false}
 }
 
@@ -627,8 +666,7 @@ async function loadSeo(){
       <div class="stat-grid" style="margin-bottom:28px">
         <div class="stat-card"><div class="lbl">Static Landing</div><div class="val cb">${seg.static_landing_pages||0}</div><div class="sub">comparison + intent pages</div></div>
         <div class="stat-card"><div class="lbl">City Pages</div><div class="val ct">${seg.city_pages||0}</div><div class="sub">networking-in-:city</div></div>
-        <div class="stat-card"><div class="lbl">Intent Pages</div><div class="val cp">${seg.intent_pages||0}</div><div class="sub">6 patterns × ${seg.city_pages||0} cities</div></div>
-        <div class="stat-card"><div class="lbl">Category Pages</div><div class="val" style="color:var(--purple)">${seg.category_pages||0}</div><div class="sub">7 intents × ${seg.city_pages||0} cities</div></div>
+        <div class="stat-card"><div class="lbl">Intent Pages</div><div class="val cp">${seg.intent_pages||0}</div><div class="sub">4 patterns × 12 cities</div></div>
         <div class="stat-card"><div class="lbl">Blog Articles</div><div class="val ca">${seg.blog_pages||0}</div><div class="sub">${(seg.blog_views||0).toLocaleString()} views · ${seg.blog_signups||0} signups</div></div>
       </div>`;
 
@@ -688,24 +726,6 @@ async function loadSeo(){
         <tbody>${blogRows}</tbody>
       </table></div>`;
 
-    // ── Top Category Pages ──
-    const catPages=(d.pages||[]).filter(p=>p.slug&&/^(founder|entrepreneur|cofounder-(?:matching|search)|freelancer|creator|investor|startup-ecosystem)-networking-|^(founder|entrepreneur|cofounder-(?:matching|search)|freelancer|creator|investor-networking|startup-ecosystem)-/.test(p.slug)&&p.views>0).slice(0,10);
-    const catMax=Math.max(...catPages.map(p=>p.views),1);
-    const catRows=catPages.length?catPages.map(p=>`
-      <tr>
-        <td><a href="${esc(p.url)}" target="_blank" style="color:var(--blue);text-decoration:none;font-size:12px">${esc(p.label)}</a></td>
-        <td>${seoBar(p.views,catMax,'var(--purple)')}</td>
-        <td style="text-align:right;font-size:12px">${p.signups}</td>
-        <td style="text-align:right;font-size:12px;font-weight:600;color:${p.views>0?'var(--green)':'var(--muted)'}">${p.cvr}</td>
-      </tr>`).join('')
-    :'<tr><td colspan="4" class="empty" style="padding:20px">No category page traffic yet</td></tr>';
-    const catSection=`
-      <div class="sh"><span class="st">Top Category Pages</span></div>
-      <div class="tw" style="margin-bottom:24px"><table>
-        <thead><tr><th>Page</th><th>Views</th><th style="text-align:right">Signups</th><th style="text-align:right">CVR</th></tr></thead>
-        <tbody>${catRows}</tbody>
-      </table></div>`;
-
     // ── Schema Coverage ──
     const sc=d.schema_coverage||{};
     const scEntries=Object.entries(sc).sort((a,b)=>b[1]-a[1]);
@@ -723,29 +743,28 @@ async function loadSeo(){
         <tbody>${schemaRows||'<tr><td colspan="3" class="empty">No schema data</td></tr>'}</tbody>
       </table></div>`;
 
-    // ── Top Pages with traffic (filter out zero-view rows for readability) ──
-    const withTraffic=pages.filter(p=>p.views>0);
-    const allMax=Math.max(...withTraffic.map(p=>p.views),1);
-    const allRows=withTraffic.map(p=>`
+    // ── All Pages (full list, sorted by views) ──
+    const allMax=Math.max(...pages.map(p=>p.views),1);
+    const allRows=pages.map(p=>`
       <tr>
         <td><a href="${esc(p.url)}" target="_blank" style="color:var(--blue);text-decoration:none;font-size:12px">${esc(p.label)}</a></td>
         <td style="font-size:11px;color:var(--muted);text-align:center">${esc(p.priority)}</td>
         <td>${seoBar(p.views,allMax)}</td>
         <td style="text-align:right;font-size:12px">${p.signups}</td>
-        <td style="text-align:right;font-size:12px;font-weight:600;color:var(--green)">${p.cvr}</td>
+        <td style="text-align:right;font-size:12px;font-weight:600;color:${p.views>0?'var(--green)':'var(--muted)'}">${p.cvr}</td>
         <td style="font-size:10px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.schema)}</td>
       </tr>`).join('');
     const allSection=`
-      <div class="sh"><span class="st">Pages with Traffic <span style="font-size:12px;font-weight:400;color:var(--muted)">${withTraffic.length} of ${pages.length} total · sorted by views</span></span></div>
+      <div class="sh"><span class="st">All Pages <span style="font-size:12px;font-weight:400;color:var(--muted)">${pages.length} total · sorted by views</span></span></div>
       <div class="tw"><table>
         <thead><tr><th>Page</th><th style="text-align:center">Priority</th><th>Views</th><th style="text-align:right">Signups</th><th style="text-align:right">CVR</th><th>Schema</th></tr></thead>
-        <tbody>${allRows||'<tr><td colspan="6" class="empty" style="padding:20px">No page traffic recorded yet. Counts reset on each deploy</td></tr>'}</tbody>
+        <tbody>${allRows||'<tr><td colspan="6" class="empty">No pages found</td></tr>'}</tbody>
       </table></div>`;
 
     const ts=d.as_of?new Date(d.as_of).toLocaleTimeString():'unknown';
     const note=`<div style="margin-top:16px;font-size:11px;color:var(--muted);padding:0 4px">Refreshed at ${ts} · ${esc(d.note||'')}</div>`;
 
-    wrap.innerHTML=coreCards+segCards+citiesSection+intentsSection+blogSection+catSection+schemaSection+allSection+note;
+    wrap.innerHTML=coreCards+segCards+citiesSection+intentsSection+blogSection+schemaSection+allSection+note;
   }catch(e){wrap.innerHTML=`<div class="empty">Failed to load SEO data: ${esc(e.message)}</div>`}
 }
 
@@ -811,6 +830,17 @@ async function doRunDirect(){
     out.textContent='Error: '+e.message;out.style.display='block';out.style.color='var(--red)';
     toast(e.message,'err');
   }finally{btn.disabled=false;btn.textContent='Run Agent'}
+}
+
+async function doGrowthSnapshot(){
+  const btn=document.getElementById('snap-btn'),out=document.getElementById('run-result');
+  btn.disabled=true;
+  try{
+    const d=await apiCall('GET','/api/admin/growth/snapshot');
+    out.textContent=`Bottleneck: ${d.diagnosis.bottleneck}\n${d.diagnosis.why}\nNext move: ${d.diagnosis.move}\n\nWrite to these members first (${d.waiting.length}):\n${d.waiting.map(w=>`${w.name||'No name'} <${w.email}>, ${w.location||'no city'}, ${w.likes_waiting} waiting, last active ${(w.last_active||'never').slice(0,10)}`).join('\n')||'nobody'}\n\nAsked to be told when Premium opens (${d.interested?d.interested.length:'unknown'}):\n${d.interested?(d.interested.map(i=>`${i.name||'No name'} <${i.email}>, ${i.plan}, asked ${(i.asked_at||'').slice(0,10)}`).join('\n')||'nobody yet'):'could not load the list'}\n\n${JSON.stringify(d.snapshot,null,2)}`;
+    out.style.color='var(--text)';
+  }catch(e){out.textContent='Error: '+e.message;out.style.color='var(--red)'}
+  finally{out.style.display='block';btn.disabled=false}
 }
 
 async function doCreateTask(){
@@ -1142,6 +1172,35 @@ async function viewLgExecution(id){
 }
 
 // ── AUDIT LOG
+// ── PAYMENTS (read-only)
+let allPayments=[];
+function memberOf(id){const u=allUsers.find(x=>x.id===id);return u?{name:u.name||'Unnamed',email:u.email||''}:null}
+function fmtAmount(p){const sym=p.currency==='INR'?'₹':p.currency==='USD'?'$':(p.currency||'')+' ';return sym+((Number(p.amount)||0)/100).toLocaleString()}
+async function loadPayments(){
+  const tb=document.getElementById('pay-tbody');
+  tb.innerHTML='<tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr>';
+  try{const d=await apiCall('GET','/api/admin/payments');allPayments=d.payments||[];renderPayments(allPayments)}
+  catch(e){tb.innerHTML=`<tr><td colspan="5" class="empty">Failed: ${esc(e.message)}</td></tr>`}
+}
+function filterPayments(q){q=q.toLowerCase();renderPayments(q?allPayments.filter(p=>{const m=memberOf(p.user_id);return[p.plan,p.status,p.currency,p.user_id,m&&m.name,m&&m.email].some(v=>String(v||'').toLowerCase().includes(q))}):allPayments)}
+function renderPayments(list){
+  const tb=document.getElementById('pay-tbody'),sum=document.getElementById('pay-summary');
+  const byStatus={};allPayments.forEach(p=>{byStatus[p.status]=(byStatus[p.status]||0)+1});
+  sum.innerHTML=Object.entries(byStatus).map(([k,v])=>`<span class="chip">${esc(k)}: ${v}</span>`).join('')+(allPayments.length>=500?'<span class="chip">Showing the newest 500</span>':'');
+  if(!list.length){tb.innerHTML='<tr><td colspan="5" class="empty">No payments found.</td></tr>';return}
+  tb.innerHTML=list.map(p=>{
+    const m=memberOf(p.user_id);
+    const refunded=Number(p.refunded_amount)||0;
+    const cls=p.status==='paid'?'bv':p.status==='created'?'bi':'bb';
+    return`<tr>
+      <td>${esc(p.created_at?new Date(p.created_at).toLocaleString():'')}<div class="ue">${timeAgo(p.created_at)}</div></td>
+      <td>${m?`<div class="un">${esc(m.name)}</div><div class="ue">${esc(m.email)}</div>`:`<div class="ue">${esc(p.user_id||'')}</div>`}</td>
+      <td>${esc(p.plan||'')}</td>
+      <td>${esc(fmtAmount(p))}${refunded?`<div class="ue">refunded ${esc(fmtAmount({currency:p.currency,amount:refunded}))}</div>`:''}</td>
+      <td><span class="badge ${cls}">${esc(p.status||'')}</span>${p.status==='created'?'<div class="ue ps">started, not paid</div>':''}</td>
+    </tr>`}).join('');
+}
+
 async function loadAudit(){
   const el=document.getElementById('audit-list');
   el.innerHTML='<div class="empty"><span class="spinner"></span></div>';
@@ -1150,8 +1209,8 @@ async function loadAudit(){
     if(!entries.length){el.innerHTML='<div class="empty">No admin actions yet.</div>';return}
     el.innerHTML=entries.map(e=>`
       <div class="ar">
-        <span class="aa act-${e.action}">${{ban:'🚫 Ban',unban:'✅ Unban',verify:'✔️ Verify',grant_premium:'⭐ Grant Premium',revoke_premium:'↩️ Revoke Premium',delete_user:'🗑️ Delete User'}[e.action]||e.action}</span>
-        <span class="at">${e.targetId}</span>
+        <span class="aa act-${esc(e.action)}">${{ban:'🚫 Ban',unban:'✅ Unban',verify:'✔️ Verify',grant_premium:'⭐ Grant Premium',revoke_premium:'↩️ Revoke Premium',delete_user:'🗑️ Delete User'}[e.action]||esc(e.action)}</span>
+        <span class="at">${esc(e.targetId||'')}</span>
         <span class="atm">${timeAgo(e.at)}</span>
       </div>`).join('');
   }catch(e){el.innerHTML=`<div class="empty">Failed: ${e.message}</div>`}
