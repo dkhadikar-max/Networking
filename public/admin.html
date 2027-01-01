@@ -108,6 +108,20 @@ tbody td{padding:11px 14px;vertical-align:middle}
    so content past the viewport edge was simply unreachable, not just
    visually tight. Fixed above (login-box/tabs/.sh/.sb/.tw) for widths
    down to ~360px; this block trims header chrome further at <=480px. */
+/* Overview groups (2027-01-01) */
+.og{margin-bottom:26px}
+.og-h{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:0 0 10px}
+.og .stat-grid{margin-bottom:0;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.og .stat-card{padding:14px 16px}
+.og .stat-card .val{font-size:24px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:3px 10px;color:var(--text)}
+#updated{font-size:12px;color:var(--muted)}
+.ps{font-size:12px}
+@media (max-width:720px){
+  .og .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  td,th{padding:10px 10px!important;font-size:13px}
+}
 @media (max-width:480px){
   header{padding:0 14px}
   .hl span{display:none}
@@ -139,6 +153,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
       <span>BuildYourNetwork</span><small>ADMIN</small>
     </div>
     <div class="hr">
+      <span id="updated"></span>
       <span id="admin-name"></span>
       <button class="btn-rf" onclick="refreshAll()">↻ Refresh</button>
       <button class="btn-lo" onclick="doLogout()">Sign Out</button>
@@ -146,9 +161,10 @@ tbody td{padding:11px 14px;vertical-align:middle}
   </header>
   <main>
     <div class="tabs">
-      <button class="tab active" onclick="switchTab('analytics',this)">📊 Analytics</button>
+      <button class="tab active" onclick="switchTab('analytics',this)">📊 Overview</button>
       <button class="tab" onclick="switchTab('users',this)">👥 Users</button>
       <button class="tab" onclick="switchTab('reports',this)">🚩 Reports</button>
+      <button class="tab" onclick="switchTab('payments',this)">💳 Payments</button>
       <button class="tab" onclick="switchTab('seo',this)">🔍 SEO</button>
       <button class="tab" onclick="switchTab('audit',this)">📋 Audit Log</button>
       <button class="tab" onclick="switchTab('agents',this)">🤖 Agents</button>
@@ -162,7 +178,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
       </div>
     </div>
     <div id="tab-users" class="tab-panel">
-      <div class="sh"><span class="st">All Users</span><input class="sb" id="user-search" placeholder="Search by name or email…" oninput="filterUsers(this.value)"></div>
+      <div class="sh"><span class="st">Members <span id="users-count" class="ue"></span></span><input class="sb" id="user-search" placeholder="Search by name or email…" oninput="filterUsers(this.value)"></div>
       <div class="tw"><table>
         <thead><tr><th>User</th><th>Role/Status</th><th>Trust</th><th>Last Active</th><th>Actions</th></tr></thead>
         <tbody id="users-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
@@ -173,6 +189,14 @@ tbody td{padding:11px 14px;vertical-align:middle}
       <div class="tw"><table>
         <thead><tr><th>When</th><th>Reported</th><th>Reason</th><th>Reported By</th><th>Actions</th></tr></thead>
         <tbody id="reports-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
+      </table></div>
+    </div>
+    <div id="tab-payments" class="tab-panel">
+      <div class="sh"><span class="st">Payments</span><input class="sb" id="pay-search" placeholder="Search by member, plan or status…" oninput="filterPayments(this.value)"></div>
+      <div id="pay-summary" class="chips" style="margin:-4px 0 14px"></div>
+      <div class="tw"><table>
+        <thead><tr><th>When</th><th>Member</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead>
+        <tbody id="pay-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
       </table></div>
     </div>
     <div id="tab-seo" class="tab-panel">
@@ -330,7 +354,17 @@ function enterApp(user){
   document.getElementById('admin-name').textContent=ADMIN.name||ADMIN.email;
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='flex';
-  loadAnalytics();loadUsers();loadReports();loadAudit();loadSeo();loadAgents();
+  loadAnalytics();loadUsers();loadReports();loadPayments();loadAudit();loadSeo();loadAgents();
+  stampUpdated();startIdleTimer();
+}
+function stampUpdated(){document.getElementById('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+
+// ── IDLE SIGN-OUT: an admin tab left open signs itself out after 30 minutes without use
+const IDLE_MS=30*60*1000;let idleT;
+function startIdleTimer(){
+  const reset=()=>{clearTimeout(idleT);idleT=setTimeout(()=>{toast('Signed out after 30 minutes without activity','err');doLogout()},IDLE_MS)};
+  ['click','keydown','mousemove','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,reset,{passive:true}));
+  reset();
 }
 
 // ── SIGN OUT: ends the session on the server too, not only in this tab
@@ -347,12 +381,12 @@ function switchTab(n,el){
   document.getElementById('tab-'+n).classList.add('active');
   if(n==='langgraph')loadLangGraph();
 }
-function refreshAll(){loadAnalytics();loadUsers();loadReports();loadAudit();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
+function refreshAll(){loadAnalytics();loadUsers();loadReports();loadPayments();loadAudit();stampUpdated();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
 // loadFunnel is called by loadAnalytics — no separate call needed here
 
 // ── API HELPER
 async function apiCall(method,path,body){
-  const opts={method,credentials:'same-origin',headers:{'Content-Type':'application/json'}};
+  const opts={method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-BYN-Admin':'1'}};
   if(body)opts.body=JSON.stringify(body);
   const r=await fetch(API+path,opts);
   if(r.status===401){toLogin();throw new Error('Signed out')}
@@ -367,16 +401,36 @@ async function loadAnalytics(){
   g.innerHTML='<div class="stat-card"><div class="lbl">Loading…</div><div class="val ct"><span class="spinner"></span></div></div>';
   try{
     const d=await apiCall('GET','/api/admin/analytics');
-    g.innerHTML=`
-      <div class="stat-card"><div class="lbl">Total Users</div><div class="val ct">${d.users}</div><div class="sub">${d.premium} premium · ${d.verified} verified</div></div>
-      <div class="stat-card"><div class="lbl">Daily Active (24h)</div><div class="val cg">${d.dau}</div><div class="sub">${d.wau} weekly active</div></div>
-      <div class="stat-card"><div class="lbl">Premium Users</div><div class="val ca">${d.premium}</div><div class="sub">${d.users?Math.round(d.premium/d.users*100):0}% of total</div></div>
-      <div class="stat-card"><div class="lbl">Verified Users</div><div class="val cb">${d.verified}</div><div class="sub">&nbsp;</div></div>
-      <div class="stat-card"><div class="lbl">Profile Completion</div><div class="val cp">${d.profile_completion_rate}</div><div class="sub">completed profiles</div></div>
-      <div class="stat-card"><div class="lbl">Connections</div><div class="val ct">${d.connections}</div><div class="sub">${d.active_connections} active</div></div>
-      <div class="stat-card"><div class="lbl">Chat Conversion</div><div class="val cg">${d.match_to_conversation_rate}</div><div class="sub">matches → messages</div></div>
-      <div class="stat-card"><div class="lbl">Messages Sent</div><div class="val cw">${(d.messages||0).toLocaleString()}</div><div class="sub">&nbsp;</div></div>
-      <div class="stat-card"><div class="lbl">Reports</div><div class="val ca">${d.reports||0}</div><div class="sub">${d.blocks||0} blocks</div></div>`;
+    const n=v=>(v===null||v===undefined)?'n/a':Number(v).toLocaleString();
+    const money=o=>{if(!o)return'n/a';const k=Object.keys(o);if(!k.length)return'0';return k.map(c=>(c==='INR'?'₹':c==='USD'?'$':c+' ')+Math.round(o[c]).toLocaleString()).join(' · ')};
+    const card=(lbl,val,sub,cls)=>`<div class="stat-card"><div class="lbl">${esc(lbl)}</div><div class="val ${cls||'ct'}">${val}</div><div class="sub">${sub||'&nbsp;'}</div></div>`;
+    const group=(title,cards,extra)=>`<div class="og"><div class="og-h">${esc(title)}</div><div class="stat-grid">${cards.join('')}</div>${extra||''}</div>`;
+    const plans=d.paid_by_plan?Object.entries(d.paid_by_plan).sort((a,b)=>b[1]-a[1]):[];
+    const planChips=plans.length?`<div class="chips">${plans.map(([k,v])=>`<span class="chip">${esc(k)}: ${v}</span>`).join('')}</div>`:'';
+    g.style.display='block';
+    g.innerHTML=
+      group('Members',[
+        card('Total members',n(d.users),`${n(d.verified)} verified`),
+        card('New today',n(d.signups_today),'since midnight UTC','cg'),
+        card('New in 7 days',n(d.signups_7d),`${n(d.signups_30d)} in 30 days`,'cg'),
+        card('Active (24h)',n(d.dau),`${n(d.wau)} in 7 days`,'cb'),
+        card('Profiles complete',esc(d.profile_completion_rate),'of all members','cp'),
+      ])+
+      group('Money',[
+        card('Premium now',n(d.premium),`${d.users?Math.round(d.premium/d.users*100):0}% of members`,'ca'),
+        card('Paid orders',n(d.paid_orders),'all time','ca'),
+        card('Revenue (all time)',money(d.revenue),'after refunds','cg'),
+        card('Revenue (30 days)',money(d.revenue_30d),'after refunds','cg'),
+      ],planChips?`<div class="og-h" style="margin-top:12px">Paid orders by plan</div>${planChips}`:'')+
+      group('Safety',[
+        card('Reports (7 days)',n(d.reports_7d),`${n(d.reports)} all time`,'ca'),
+        card('Blocks',n(d.blocks),'all time','cw'),
+      ])+
+      group('Activity',[
+        card('Connections',n(d.connections),`${n(d.active_connections)} active`),
+        card('Chat conversion',esc(d.match_to_conversation_rate),'matches that led to messages','cg'),
+        card('Messages sent',n(d.messages),'all time','cw'),
+      ]);
   }catch(e){g.innerHTML=`<div class="empty" style="grid-column:1/-1">Failed: ${e.message}</div>`}
   loadFunnel();
 }
@@ -489,9 +543,10 @@ async function loadUsers(){
   try{allUsers=await apiCall('GET','/api/admin/users');renderUsers(allUsers)}
   catch(e){document.getElementById('users-tbody').innerHTML=`<tr><td colspan="5" class="empty">Failed: ${e.message}</td></tr>`}
 }
-function filterUsers(q){q=q.toLowerCase();renderUsers(q?allUsers.filter(u=>(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q)):allUsers)}
+function filterUsers(q){q=q.toLowerCase();renderUsers(q?allUsers.filter(u=>(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q)||String(u.id||'').toLowerCase().includes(q)):allUsers)}
 function renderUsers(users){
   const tb=document.getElementById('users-tbody');
+  document.getElementById('users-count').textContent='('+users.length+(users.length!==allUsers.length?' of '+allUsers.length:'')+')';
   if(!users.length){tb.innerHTML='<tr><td colspan="5" class="empty">No users found.</td></tr>';return}
   tb.innerHTML=users.map(u=>{
     const isSelf=ADMIN&&u.id===ADMIN.id,isAdmin=u.role==='admin';
@@ -1117,6 +1172,35 @@ async function viewLgExecution(id){
 }
 
 // ── AUDIT LOG
+// ── PAYMENTS (read-only)
+let allPayments=[];
+function memberOf(id){const u=allUsers.find(x=>x.id===id);return u?{name:u.name||'Unnamed',email:u.email||''}:null}
+function fmtAmount(p){const sym=p.currency==='INR'?'₹':p.currency==='USD'?'$':(p.currency||'')+' ';return sym+((Number(p.amount)||0)/100).toLocaleString()}
+async function loadPayments(){
+  const tb=document.getElementById('pay-tbody');
+  tb.innerHTML='<tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr>';
+  try{const d=await apiCall('GET','/api/admin/payments');allPayments=d.payments||[];renderPayments(allPayments)}
+  catch(e){tb.innerHTML=`<tr><td colspan="5" class="empty">Failed: ${esc(e.message)}</td></tr>`}
+}
+function filterPayments(q){q=q.toLowerCase();renderPayments(q?allPayments.filter(p=>{const m=memberOf(p.user_id);return[p.plan,p.status,p.currency,p.user_id,m&&m.name,m&&m.email].some(v=>String(v||'').toLowerCase().includes(q))}):allPayments)}
+function renderPayments(list){
+  const tb=document.getElementById('pay-tbody'),sum=document.getElementById('pay-summary');
+  const byStatus={};allPayments.forEach(p=>{byStatus[p.status]=(byStatus[p.status]||0)+1});
+  sum.innerHTML=Object.entries(byStatus).map(([k,v])=>`<span class="chip">${esc(k)}: ${v}</span>`).join('')+(allPayments.length>=500?'<span class="chip">Showing the newest 500</span>':'');
+  if(!list.length){tb.innerHTML='<tr><td colspan="5" class="empty">No payments found.</td></tr>';return}
+  tb.innerHTML=list.map(p=>{
+    const m=memberOf(p.user_id);
+    const refunded=Number(p.refunded_amount)||0;
+    const cls=p.status==='paid'?'bv':p.status==='created'?'bi':'bb';
+    return`<tr>
+      <td>${esc(p.created_at?new Date(p.created_at).toLocaleString():'')}<div class="ue">${timeAgo(p.created_at)}</div></td>
+      <td>${m?`<div class="un">${esc(m.name)}</div><div class="ue">${esc(m.email)}</div>`:`<div class="ue">${esc(p.user_id||'')}</div>`}</td>
+      <td>${esc(p.plan||'')}</td>
+      <td>${esc(fmtAmount(p))}${refunded?`<div class="ue">refunded ${esc(fmtAmount({currency:p.currency,amount:refunded}))}</div>`:''}</td>
+      <td><span class="badge ${cls}">${esc(p.status||'')}</span>${p.status==='created'?'<div class="ue ps">started, not paid</div>':''}</td>
+    </tr>`}).join('');
+}
+
 async function loadAudit(){
   const el=document.getElementById('audit-list');
   el.innerHTML='<div class="empty"><span class="spinner"></span></div>';
@@ -1125,8 +1209,8 @@ async function loadAudit(){
     if(!entries.length){el.innerHTML='<div class="empty">No admin actions yet.</div>';return}
     el.innerHTML=entries.map(e=>`
       <div class="ar">
-        <span class="aa act-${e.action}">${{ban:'🚫 Ban',unban:'✅ Unban',verify:'✔️ Verify',grant_premium:'⭐ Grant Premium',revoke_premium:'↩️ Revoke Premium',delete_user:'🗑️ Delete User'}[e.action]||e.action}</span>
-        <span class="at">${e.targetId}</span>
+        <span class="aa act-${esc(e.action)}">${{ban:'🚫 Ban',unban:'✅ Unban',verify:'✔️ Verify',grant_premium:'⭐ Grant Premium',revoke_premium:'↩️ Revoke Premium',delete_user:'🗑️ Delete User'}[e.action]||esc(e.action)}</span>
+        <span class="at">${esc(e.targetId||'')}</span>
         <span class="atm">${timeAgo(e.at)}</span>
       </div>`).join('');
   }catch(e){el.innerHTML=`<div class="empty">Failed: ${e.message}</div>`}

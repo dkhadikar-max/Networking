@@ -9494,6 +9494,35 @@ app.get('/api/conversation-starters/:connId', auth, async (req, res) => {
 
 // ── FIXED: ADMIN ROUTES ──
 app.use('/api/admin', adminLimiter);
+
+// Cross-site request guard for admin changes. The admin page now signs in with the session cookie, so a change
+// (POST/PUT/PATCH/DELETE) must also carry the page's own X-BYN-Admin header, which another website's form or
+// script cannot add without a CORS preflight that this server refuses, and, when the browser sends an Origin, that
+// origin must be one of ours. /api/admin/bootstrap is left out: it is called with ADMIN_SECRET, not a cookie.
+const ADMIN_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+app.use('/api/admin', (req, res, next) => {
+  if (!ADMIN_WRITE_METHODS.has(req.method) || req.path === '/bootstrap') return next();
+  // A request that carries its own Bearer token can't be forged by another site (a browser never adds one by
+  // itself), so only cookie-authenticated changes need the page header.
+  if (/^Bearer\s+\S/i.test(req.headers.authorization || '')) return next();
+  const origin = req.headers.origin;
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) return res.status(403).json({ error: 'Cross-site admin request refused' });
+  if (req.headers['x-byn-admin'] !== '1') return res.status(403).json({ error: 'Admin request missing its page header' });
+  next();
+});
+
+// Every admin change leaves a row in audit_logs. ban/verify/upgrade/delete already write their own row with the
+// target; this covers every other admin change (agent tasks, workflows, memory, LangGraph runs) by method and path.
+const SELF_AUDITED_ADMIN_PATHS = new Set(['/ban', '/verify', '/upgrade', '/bootstrap']);
+app.use('/api/admin', (req, res, next) => {
+  if (!ADMIN_WRITE_METHODS.has(req.method)) return next();
+  if (SELF_AUDITED_ADMIN_PATHS.has(req.path) || (req.method === 'DELETE' && /^\/users\/[^/]+$/.test(req.path))) return next();
+  res.on('finish', () => {
+    if (req.user?.id && res.statusCode < 400) auditLog(req.user.id, `${req.method} ${req.path}`.slice(0, 200), null);
+  });
+  next();
+});
+
 app.get('/api/admin/users', adminAuth, async (req, res) => {
   try {
     const { data: allUsers } = await supabase.from('users').select('*').order('created_at', { ascending: false }).limit(1000);
@@ -9658,6 +9687,33 @@ app.get('/api/admin/analytics', adminAuth, async (req, res) => {
     const { count: reportCount } = await supabase.from('reports').select('*', { count: 'exact', head: true });
     const { count: blockCount }  = await supabase.from('blocks').select('*', { count: 'exact', head: true });
 
+    // Extra numbers for the admin overview (2027-01-01). All read-only, from tables the app already keeps.
+    // A failure here leaves that number out (null) rather than failing the whole overview.
+    const startOfToday = new Date(new Date(now).setUTCHours(0, 0, 0, 0)).toISOString();
+    const thirtyDaysAgo = new Date(now - 30 * 24 * 3600 * 1000).toISOString();
+    const countOrNull = r => (r && !r.error ? (r.count || 0) : null);
+    const [signupsToday, signups7d, signups30d, reports7d, paidRows] = await Promise.all([
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', startOfToday),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', oneWeekAgo),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', thirtyDaysAgo),
+      supabase.from('reports').select('*', { count: 'exact', head: true }).gte('created_at', oneWeekAgo),
+      supabase.from('payments').select('plan, currency, amount, refunded_amount, created_at').eq('status', 'paid').limit(100000),
+    ]);
+    // Revenue per currency in whole units (paise/cents / 100), net of refunds, plus paid orders per plan.
+    let revenue = null, paidByPlan = null, paidCount = null, revenue30d = null;
+    if (paidRows && !paidRows.error) {
+      revenue = {}; revenue30d = {}; paidByPlan = {}; paidCount = 0;
+      for (const p of paidRows.data || []) {
+        const net = Math.max(0, (Number(p.amount) || 0) - (Number(p.refunded_amount) || 0)) / 100;
+        const cur = p.currency || '?';
+        revenue[cur] = (revenue[cur] || 0) + net;
+        if (p.created_at >= thirtyDaysAgo) revenue30d[cur] = (revenue30d[cur] || 0) + net;
+        const key = `${p.plan || '?'} ${cur}`;
+        paidByPlan[key] = (paidByPlan[key] || 0) + 1;
+        paidCount += 1;
+      }
+    }
+
     res.json({
       users:                    totalUsers || 0,
       dau: dau || 0,
@@ -9671,6 +9727,14 @@ app.get('/api/admin/analytics', adminAuth, async (req, res) => {
       messages:  msgCount    || 0,
       reports:   reportCount || 0,
       blocks:    blockCount  || 0,
+      signups_today: countOrNull(signupsToday),
+      signups_7d:    countOrNull(signups7d),
+      signups_30d:   countOrNull(signups30d),
+      reports_7d:    countOrNull(reports7d),
+      paid_orders:   paidCount,
+      paid_by_plan:  paidByPlan,
+      revenue,
+      revenue_30d:   revenue30d,
     });
   } catch(e) {
     console.error('Admin analytics error:', e);
