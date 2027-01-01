@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
-import { safeNext, withNext } from '@/lib/authRedirect';
+import { withNext, goNext } from '@/lib/authRedirect';
 
 const RESEND_COOLDOWN_S = 60;
 
@@ -59,7 +59,7 @@ function VerifyForm() {
       await apiPost('/api/auth/verify-otp', { code: otp });
       const updated = await refreshUser();
       if (updated?.onboarding_stage === 'complete') {
-        router.replace(safeNext(next));
+        goNext(router, next);
       } else {
         router.replace(withNext('/onboarding', next));
       }
@@ -101,7 +101,7 @@ function VerifyForm() {
       <div className="auth-stack">
         <h1 className="auth-title">Your email is already verified</h1>
         <p className="auth-intro">There&apos;s nothing left to confirm here.</p>
-        <button type="button" onClick={() => router.replace(safeNext(next))} className="auth-submit">Continue</button>
+        <button type="button" onClick={() => goNext(router, next)} className="auth-submit">Continue</button>
       </div>
     );
   }

@@ -13,22 +13,64 @@ type AuthCtx = {
   logout: () => void;
   refreshUser: () => Promise<User | undefined>;
   setUser: (u: User | null) => void;
+  // Set when the account couldn't be loaded for a reason other than being signed out (busy server, too many
+  // requests, no connection). The app shows a retry message then, instead of sending a signed-in member back to
+  // the sign-in page, which is how "the sign-in page keeps coming back" happened.
+  authError: string | null;
+  retryAuth: () => void;
 };
+
+// Only these answers mean "not signed in". Anything else (429, 5xx, a dropped connection) is a passing problem.
+const SIGNED_OUT = new Set([401, 403, 404]);
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// /api/me with a few short retries for passing problems, so one busy moment doesn't end a session.
+async function loadMe(): Promise<User> {
+  let lastErr: unknown;
+  for (const delay of [0, 1000, 2500, 5000]) {
+    if (delay) await wait(delay);
+    try {
+      return await apiGet<User>('/api/me');
+    } catch (e) {
+      lastErr = e;
+      const status = (e as { status?: number })?.status;
+      if (status && SIGNED_OUT.has(status)) throw e;
+    }
+  }
+  throw lastErr;
+}
 
 const AuthContext = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const refreshUser = useCallback(async () => {
     try {
-      const data = await apiGet<User>('/api/me');
+      const data = await loadMe();
       setUser(data);
+      setAuthError(null);
       return data;
-    } catch {
-      setUser(null);
+    } catch (e) {
+      const status = (e as { status?: number })?.status;
+      // Signed out for real: clear. A passing problem: keep the member as they were rather than sign them out.
+      if (status && SIGNED_OUT.has(status)) setUser(null);
     }
+  }, []);
+
+  const retryAuth = useCallback(() => {
+    setAuthError(null);
+    setLoading(true);
+    loadMe()
+      .then(u => setUser(u))
+      .catch((e) => {
+        const status = (e as { status?: number })?.status;
+        if (status && SIGNED_OUT.has(status)) { setUser(null); return; }
+        setAuthError('We still could not load your account. Try again in a minute.');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -36,9 +78,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // One-time purge of a token a pre-fix browser may still have in
     // localStorage -- auth now runs solely on the httpOnly cookie.
     clearToken();
-    apiGet<User>('/api/me')
-      .then(setUser)
-      .catch(() => {
+    loadMe()
+      .then(u => { setUser(u); setAuthError(null); })
+      .catch((e) => {
+        const status = (e as { status?: number })?.status;
+        if (!status || !SIGNED_OUT.has(status)) {
+          setAuthError(status === 429
+            ? 'BYN is getting a lot of requests right now. Wait a moment and try again.'
+            : 'We could not load your account. Check your connection and try again.');
+        }
         if (process.env.NODE_ENV === 'development') {
           setUser({
             id: 'user-founder-1',
@@ -87,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(email: string, password: string) {
     const r = await apiPost<{ token: string; user: User }>('/api/login', { email, password });
     setUser(r.user);
+    setAuthError(null);
     return r;
   }
 
@@ -105,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, setUser, authError, retryAuth }}>
       {children}
     </AuthContext.Provider>
   );

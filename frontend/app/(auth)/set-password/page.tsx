@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
-import { safeNext, withNext } from '@/lib/authRedirect';
+import { withNext, goNext } from '@/lib/authRedirect';
 
 // Mandatory step after a magic-link signup, before onboarding continues —
 // magic link is scoped to signup only; every login after this uses the
@@ -31,7 +31,7 @@ function SetPasswordInner() {
     try {
       await apiPost('/api/auth/set-password', { password });
       if (user) setUser({ ...user, password_set: true });
-      if (user?.onboarding_stage === 'complete') router.replace(safeNext(next));
+      if (user?.onboarding_stage === 'complete') goNext(router, next);
       else router.replace(withNext('/onboarding', next));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to set password');

@@ -65,8 +65,6 @@ const nextConfig: NextConfig = {
       { source: '/cofounder-matching-:city', destination: '/cofounder-search-:city', permanent: true }, // renamed 2026-12-30
       { source: '/webapp', destination: '/signup', permanent: true },
       { source: '/webapp.html', destination: '/signup', permanent: true },
-      // Short address for the owner's admin page (public/admin.html)
-      { source: '/admin', destination: '/admin.html', permanent: false },
     ];
   },
   async headers() {
@@ -167,6 +165,9 @@ const nextConfig: NextConfig = {
         { source: '/blog/:slug*',  destination: `${backend}/blog/:slug*` },
 
         // -- Admin + utility --
+        // The admin page is no longer a public file here: the backend sends it only to a signed-in admin
+        // (adminPageGate in server.js) and sends everyone else to /login.
+        { source: '/admin',        destination: `${backend}/admin` },
         { source: '/admin.html',   destination: `${backend}/admin.html` },
         { source: '/terms',        destination: `${backend}/terms` },
         { source: '/privacy',      destination: `${backend}/privacy` },
