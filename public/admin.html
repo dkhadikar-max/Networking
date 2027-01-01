@@ -180,7 +180,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
     <div id="tab-users" class="tab-panel">
       <div class="sh"><span class="st">Members <span id="users-count" class="ue"></span></span><input class="sb" id="user-search" placeholder="Search by name or email…" oninput="filterUsers(this.value)"></div>
       <div class="tw"><table>
-        <thead><tr><th>User</th><th>Role/Status</th><th>Trust</th><th>Last Active</th><th>Actions</th></tr></thead>
+        <thead><tr><th>User</th><th>Status and where they stopped</th><th>Trust score</th><th>Last Active</th><th>Actions</th></tr></thead>
         <tbody id="users-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
       </table></div>
     </div>
@@ -563,10 +563,16 @@ function renderUsers(users){
       u.deleted_at?'<span class="badge bb">Deleted</span>':'',
       !u.is_active&&!u.banned&&!u.deleted_at?'<span class="badge bi">Incomplete</span>':''
     ].filter(Boolean).join(' ');
+    // Where an unfinished sign-up stopped, from onboarding_stage (2027-01-02). The trust number doesn't say this:
+    // a member who only confirmed their email already shows 15 (email 10 + the default goal 5).
+    const stoppedAt=u.is_active||u.banned||u.deleted_at?'':
+      !u.email_verified?'Stopped before confirming email':
+      (!u.onboarding_stage||u.onboarding_stage==='acquisition'||u.onboarding_stage==='intent')?'Stopped at step 1: goal':
+      u.onboarding_stage==='profile'?`Stopped at profile step${(u.photos||[]).length?'':' (no photo yet)'}`:'';
     const tr=u.trust_score||0;
     return`<tr id="row-${u.id}">
       <td><div class="un">${esc(u.name||'Unnamed')}</div><div class="ue">${esc(u.email||'')}</div></td>
-      <td>${badges}</td>
+      <td>${badges}${stoppedAt?`<div class="ue" style="margin-top:4px">${esc(stoppedAt)}</div>`:''}</td>
       <td><div class="tb"><div class="tf" style="width:${Math.min(tr,100)}%"></div></div><div class="tv">${tr}/100</div></td>
       <td>${timeAgo(u.last_active)}</td>
       <td><div class="actions">
