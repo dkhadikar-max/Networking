@@ -108,6 +108,20 @@ tbody td{padding:11px 14px;vertical-align:middle}
    so content past the viewport edge was simply unreachable, not just
    visually tight. Fixed above (login-box/tabs/.sh/.sb/.tw) for widths
    down to ~360px; this block trims header chrome further at <=480px. */
+/* Charts (2027-01-02) */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:26px}
+.chart{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px}
+.chart h3{font-size:13px;font-weight:600;margin:0 0 2px;color:var(--text)}
+.chart .cs{font-size:12px;color:var(--muted);margin-bottom:10px}
+.chart svg{display:block;width:100%;height:auto}
+.chart .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:8px}
+.chart .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.range{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:3px}
+.range button{background:transparent;border:none;color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12px}
+.range button.on{background:var(--teal);color:#fff}
+.tab.more-toggle{color:var(--muted);font-size:13px}
+.tab.extra{display:none}
+.tabs.show-extra .tab.extra{display:inline-block}
 /* Overview groups (2027-01-01) */
 .og{margin-bottom:26px}
 .og-h{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:0 0 10px}
@@ -161,19 +175,24 @@ tbody td{padding:11px 14px;vertical-align:middle}
   </header>
   <main>
     <div class="tabs">
-      <button class="tab active" onclick="switchTab('analytics',this)">📊 Overview</button>
-      <button class="tab" onclick="switchTab('users',this)">👥 Users</button>
-      <button class="tab" onclick="switchTab('reports',this)">🚩 Reports</button>
-      <button class="tab" onclick="switchTab('payments',this)">💳 Payments</button>
-      <button class="tab" onclick="switchTab('seo',this)">🔍 SEO</button>
-      <button class="tab" onclick="switchTab('audit',this)">📋 Audit Log</button>
-      <button class="tab" onclick="switchTab('agents',this)">🤖 Agents</button>
-      <button class="tab" onclick="switchTab('langgraph',this)">🧠 LangGraph</button>
+      <button class="tab active" onclick="switchTab('analytics',this)">Overview</button>
+      <button class="tab" onclick="switchTab('users',this)">Members</button>
+      <button class="tab" onclick="switchTab('reports',this)">Reports</button>
+      <button class="tab" onclick="switchTab('payments',this)">Payments</button>
+      <button class="tab extra" onclick="switchTab('seo',this)">SEO</button>
+      <button class="tab" onclick="switchTab('audit',this)">Audit log</button>
+      <button class="tab extra" onclick="switchTab('agents',this)">Agents</button>
+      <button class="tab extra" onclick="switchTab('langgraph',this)">LangGraph</button>
+      <button class="tab more-toggle" id="more-toggle" onclick="toggleMore()">More tools ▾</button>
     </div>
     <div id="tab-analytics" class="tab-panel active">
+      <div class="sh"><span class="st">Trends</span>
+        <div class="range" id="range"><button onclick="setRange(7,this)">7 days</button><button class="on" onclick="setRange(30,this)">30 days</button><button onclick="setRange(90,this)">90 days</button></div>
+      </div>
+      <div class="charts" id="charts"><div class="chart"><div class="empty"><span class="spinner"></span></div></div></div>
       <div class="stat-grid" id="stat-grid"><div class="stat-card"><div class="lbl">Loading…</div><div class="val ct"><span class="spinner"></span></div></div></div>
       <div style="margin-top:24px">
-        <div class="sh"><span class="st">Onboarding Funnel</span></div>
+        <div class="sh"><span class="st">Where sign-ups drop off</span></div>
         <div id="funnel-wrap" class="al" style="padding:20px 24px"><div class="empty"><span class="spinner"></span></div></div>
       </div>
     </div>
@@ -354,7 +373,7 @@ function enterApp(user){
   document.getElementById('admin-name').textContent=ADMIN.name||ADMIN.email;
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='flex';
-  loadAnalytics();loadUsers();loadReports();loadPayments();loadAudit();loadSeo();loadAgents();
+  loadAnalytics();loadTrends();loadUsers();loadReports();loadPayments();loadAudit();
   stampUpdated();startIdleTimer();
 }
 function stampUpdated(){document.getElementById('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
@@ -380,8 +399,13 @@ function switchTab(n,el){
   el.classList.add('active');
   document.getElementById('tab-'+n).classList.add('active');
   if(n==='langgraph')loadLangGraph();
+  // SEO and Agents load the first time they're opened, so an ordinary visit makes fewer calls.
+  if(n==='seo'&&!loaded.seo){loaded.seo=true;loadSeo()}
+  if(n==='agents'&&!loaded.agents){loaded.agents=true;loadAgents()}
 }
-function refreshAll(){loadAnalytics();loadUsers();loadReports();loadPayments();loadAudit();stampUpdated();loadSeo();loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
+const loaded={seo:false,agents:false};
+function toggleMore(){const t=document.querySelector('.tabs');const on=t.classList.toggle('show-extra');document.getElementById('more-toggle').textContent=on?'Fewer tools ▴':'More tools ▾'}
+function refreshAll(){loadAnalytics();loadTrends();loadUsers();loadReports();loadPayments();loadAudit();stampUpdated();if(loaded.seo)loadSeo();if(loaded.agents)loadAgents();if(document.getElementById('tab-langgraph').classList.contains('active'))loadLangGraph();toast('Refreshed')}
 // loadFunnel is called by loadAnalytics — no separate call needed here
 
 // ── API HELPER
@@ -426,11 +450,7 @@ async function loadAnalytics(){
         card('Reports (7 days)',n(d.reports_7d),`${n(d.reports)} all time`,'ca'),
         card('Blocks',n(d.blocks),'all time','cw'),
       ])+
-      group('Activity',[
-        card('Connections',n(d.connections),`${n(d.active_connections)} active`),
-        card('Chat conversion',esc(d.match_to_conversation_rate),'matches that led to messages','cg'),
-        card('Messages sent',n(d.messages),'all time','cw'),
-      ]);
+      `<div class="og"><div class="og-h">Activity</div><div class="chips"><span class="chip">Connections: ${n(d.connections)} (${n(d.active_connections)} active)</span><span class="chip">Chats started: ${esc(d.match_to_conversation_rate)} of matches</span><span class="chip">Messages sent: ${n(d.messages)}</span></div></div>`;
   }catch(e){g.innerHTML=`<div class="empty" style="grid-column:1/-1">Failed: ${e.message}</div>`}
   loadFunnel();
 }
@@ -1178,6 +1198,50 @@ async function viewLgExecution(id){
 }
 
 // ── AUDIT LOG
+// ── CHARTS (plain SVG, drawn here: no outside scripts)
+let RANGE=30;
+function setRange(d,el){RANGE=d;document.querySelectorAll('#range button').forEach(b=>b.classList.remove('on'));el.classList.add('on');loadTrends()}
+const C={teal:'#14b8a6',blue:'#3b82f6',amber:'#f59e0b',green:'#22c55e',purple:'#a855f7',muted:'#30363d',grid:'#30363d',text:'#8b949e'};
+function shortDay(k){const d=new Date(k+'T00:00:00Z');return d.toLocaleDateString([], {day:'numeric',month:'short',timeZone:'UTC'})}
+// Bars per day; `series` = [{name,color,values}], drawn side by side when there are two.
+function barChart(days,series,fmt){
+  const W=600,H=180,L=34,B=22,T=8,R=6,w=W-L-R,h=H-T-B;
+  const max=Math.max(1,...series.flatMap(s=>s.values));
+  const step=w/days.length,gap=Math.max(1,step*0.2),bw=(step-gap)/series.length;
+  const ticks=[0,Math.round(max/2),max];
+  let g=ticks.map(t=>{const y=T+h-(t/max)*h;return`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${C.grid}" stroke-width="1"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="${C.text}">${esc(fmt?fmt(t):t)}</text>`}).join('');
+  days.forEach((k,i)=>{series.forEach((s,j)=>{const v=s.values[i]||0,bh=(v/max)*h,x=L+i*step+gap/2+j*bw;
+    if(v>0)g+=`<rect x="${x.toFixed(1)}" y="${(T+h-bh).toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${s.color}"><title>${esc(shortDay(k))}: ${esc(s.name)} ${esc(fmt?fmt(v):v)}</title></rect>`})});
+  const every=Math.ceil(days.length/6);
+  days.forEach((k,i)=>{if(i%every===0||i===days.length-1)g+=`<text x="${(L+i*step+step/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="11" fill="${C.text}">${esc(shortDay(k))}</text>`});
+  return`<svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+}
+// One stacked bar of parts that add up to a whole.
+function stackBar(parts){
+  const total=parts.reduce((a,p)=>a+p.value,0)||1;let x=0;
+  const seg=parts.map(p=>{const w=p.value/total*100;const r=`<rect x="${x}%" y="0" width="${w}%" height="26" fill="${p.color}"><title>${esc(p.name)}: ${p.value}</title></rect>`;x+=w;return r}).join('');
+  return`<svg viewBox="0 0 100 26" preserveAspectRatio="none" style="height:26px;border-radius:6px">${seg}</svg>`;
+}
+const legend=items=>`<div class="legend">${items.map(i=>`<span><i style="background:${i.color}"></i>${esc(i.label)}</span>`).join('')}</div>`;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+async function loadTrends(){
+  const el=document.getElementById('charts');
+  el.innerHTML='<div class="chart"><div class="empty"><span class="spinner"></span></div></div>';
+  try{
+    const t=await apiCall('GET','/api/admin/trends?days='+RANGE);
+    const cards=[];
+    cards.push(`<div class="chart"><h3>Sign-ups per day</h3><div class="cs">${sum(t.signups)} joined, ${sum(t.finished)} finished signing up in the last ${RANGE} days</div>${barChart(t.days,[{name:'joined',color:C.teal,values:t.signups},{name:'finished sign-up',color:C.purple,values:t.finished}])}${legend([{color:C.teal,label:'Joined'},{color:C.purple,label:'Finished sign-up'}])}</div>`);
+    const curs=Object.keys(t.revenue||{});
+    if(curs.length){curs.forEach(c=>{const sym=c==='INR'?'₹':c==='USD'?'$':c+' ';const v=t.revenue[c];
+      cards.push(`<div class="chart"><h3>Revenue per day (${esc(c)})</h3><div class="cs">${esc(sym)}${Math.round(sum(v)).toLocaleString()} after refunds in the last ${RANGE} days</div>${barChart(t.days,[{name:c,color:C.green,values:v}],x=>sym+Math.round(x).toLocaleString())}</div>`)})}
+    else cards.push(`<div class="chart"><h3>Revenue per day</h3><div class="cs">No paid orders in the last ${RANGE} days</div></div>`);
+    cards.push(`<div class="chart"><h3>Paid orders per day</h3><div class="cs">${sum(t.paid_orders)} in the last ${RANGE} days</div>${barChart(t.days,[{name:'orders',color:C.amber,values:t.paid_orders}])}</div>`);
+    const ls=t.last_seen||{};const parts=[{name:'Today',value:ls.today||0,color:C.green},{name:'This week',value:ls.week||0,color:C.teal},{name:'This month',value:ls.month||0,color:C.blue},{name:'Longer ago',value:ls.older||0,color:C.muted}];
+    cards.push(`<div class="chart"><h3>When members were last seen</h3><div class="cs">All ${ls.total||0} members, right now</div>${stackBar(parts)}${legend(parts.map(p=>({color:p.color,label:`${p.name}: ${p.value}`})))}</div>`);
+    el.innerHTML=cards.join('');
+  }catch(e){el.innerHTML=`<div class="chart"><div class="empty">Charts failed: ${esc(e.message)}</div></div>`}
+}
+
 // ── PAYMENTS (read-only)
 let allPayments=[];
 function memberOf(id){const u=allUsers.find(x=>x.id===id);return u?{name:u.name||'Unnamed',email:u.email||''}:null}
