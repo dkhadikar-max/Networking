@@ -108,6 +108,10 @@ tbody td{padding:11px 14px;vertical-align:middle}
    so content past the viewport edge was simply unreachable, not just
    visually tight. Fixed above (login-box/tabs/.sh/.sb/.tw) for widths
    down to ~360px; this block trims header chrome further at <=480px. */
+/* Filters (2027-01-02) */
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px}
+.filters select{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 10px;font-size:13px;outline:none}
+.filters .clear{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
 /* Charts (2027-01-02) */
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:26px}
 .chart{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px}
@@ -197,7 +201,15 @@ tbody td{padding:11px 14px;vertical-align:middle}
       </div>
     </div>
     <div id="tab-users" class="tab-panel">
-      <div class="sh"><span class="st">Members <span id="users-count" class="ue"></span></span><input class="sb" id="user-search" placeholder="Search by name or email…" oninput="filterUsers(this.value)"></div>
+      <div class="sh"><span class="st">Members <span id="users-count" class="ue"></span></span><input class="sb" id="user-search" placeholder="Search name, email or location…" oninput="applyUserFilters()"></div>
+      <div class="filters" id="user-filters">
+        <select id="f-status" onchange="applyUserFilters()" aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="incomplete">Sign-up not finished</option><option value="banned">Banned</option><option value="deleted">Deleted</option></select>
+        <select id="f-stopped" onchange="applyUserFilters()" aria-label="Where they stopped"><option value="">Any step</option><option value="email">Before confirming email</option><option value="goal">At step 1: goal</option><option value="profile">At profile step</option><option value="nophoto">At profile step, no photo</option></select>
+        <select id="f-plan" onchange="applyUserFilters()" aria-label="Plan"><option value="">Free and Premium</option><option value="premium">Premium</option><option value="free">Free</option></select>
+        <select id="f-joined" onchange="applyUserFilters()" aria-label="Joined"><option value="">Joined any time</option><option value="1">Joined today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+        <select id="f-verified" onchange="applyUserFilters()" aria-label="Checked by BYN"><option value="">Checked or not</option><option value="yes">Checked by BYN</option><option value="no">Not checked</option></select>
+        <button class="clear" onclick="clearUserFilters()">Clear filters</button>
+      </div>
       <div class="tw"><table>
         <thead><tr><th>User</th><th>Status and where they stopped</th><th>Trust score</th><th>Last Active</th><th>Actions</th></tr></thead>
         <tbody id="users-tbody"><tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr></tbody>
@@ -211,7 +223,14 @@ tbody td{padding:11px 14px;vertical-align:middle}
       </table></div>
     </div>
     <div id="tab-payments" class="tab-panel">
-      <div class="sh"><span class="st">Payments</span><input class="sb" id="pay-search" placeholder="Search by member, plan or status…" oninput="filterPayments(this.value)"></div>
+      <div class="sh"><span class="st">Payments</span><input class="sb" id="pay-search" placeholder="Search by member or plan…" oninput="applyPayFilters()"></div>
+      <div class="filters">
+        <select id="pf-status" onchange="applyPayFilters()" aria-label="Status"><option value="">Any status</option><option value="paid">Paid</option><option value="created">Started, not paid</option><option value="refunded">Refunded (any amount)</option></select>
+        <select id="pf-plan" onchange="applyPayFilters()" aria-label="Plan"><option value="">Any plan</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select>
+        <select id="pf-cur" onchange="applyPayFilters()" aria-label="Currency"><option value="">Any currency</option><option value="INR">INR</option><option value="USD">USD</option></select>
+        <select id="pf-when" onchange="applyPayFilters()" aria-label="When"><option value="">Any time</option><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+        <button class="clear" onclick="clearPayFilters()">Clear filters</button>
+      </div>
       <div id="pay-summary" class="chips" style="margin:-4px 0 14px"></div>
       <div class="tw"><table>
         <thead><tr><th>When</th><th>Member</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead>
@@ -560,10 +579,40 @@ async function loadFunnel(){
 // ── USERS
 async function loadUsers(){
   document.getElementById('users-tbody').innerHTML='<tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr>';
-  try{allUsers=await apiCall('GET','/api/admin/users');renderUsers(allUsers)}
+  try{allUsers=await apiCall('GET','/api/admin/users');applyUserFilters()}
   catch(e){document.getElementById('users-tbody').innerHTML=`<tr><td colspan="5" class="empty">Failed: ${e.message}</td></tr>`}
 }
-function filterUsers(q){q=q.toLowerCase();renderUsers(q?allUsers.filter(u=>(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q)||String(u.id||'').toLowerCase().includes(q)):allUsers)}
+// Where an unfinished sign-up stopped: one rule for the label and the filter.
+function stopStep(u){
+  if(u.is_active||u.banned||u.deleted_at)return'';
+  if(!u.email_verified)return'email';
+  if(!u.onboarding_stage||u.onboarding_stage==='acquisition'||u.onboarding_stage==='intent')return'goal';
+  if(u.onboarding_stage==='profile')return(u.photos||[]).length?'profile':'nophoto';
+  return'';
+}
+const daysAgo=n=>Date.now()-n*864e5;
+function withinDays(iso,n){if(!n)return true;if(!iso)return false;const t=new Date(iso).getTime();return n==='1'?new Date(iso).toDateString()===new Date().toDateString():t>=daysAgo(Number(n))}
+function val(id){return document.getElementById(id).value}
+function applyUserFilters(){
+  const q=val('user-search').toLowerCase().trim(),st=val('f-status'),sp=val('f-stopped'),pl=val('f-plan'),jn=val('f-joined'),vf=val('f-verified');
+  renderUsers(allUsers.filter(u=>{
+    if(q&&![u.name,u.email,u.id,u.location].some(v=>String(v||'').toLowerCase().includes(q)))return false;
+    if(st==='active'&&!u.is_active)return false;
+    if(st==='incomplete'&&(u.is_active||u.banned||u.deleted_at))return false;
+    if(st==='banned'&&!u.banned)return false;
+    if(st==='deleted'&&!u.deleted_at)return false;
+    if(sp){const k=stopStep(u);if(sp==='profile'?!(k==='profile'||k==='nophoto'):k!==sp)return false}
+    if(pl==='premium'&&!u.premium)return false;
+    if(pl==='free'&&u.premium)return false;
+    if(!withinDays(u.created_at,jn))return false;
+    const checked=!!(u.verification&&u.verification.status==='verified');
+    if(vf==='yes'&&!checked)return false;
+    if(vf==='no'&&checked)return false;
+    return true;
+  }));
+}
+function clearUserFilters(){['user-search','f-status','f-stopped','f-plan','f-joined','f-verified'].forEach(id=>document.getElementById(id).value='');applyUserFilters()}
+function filterUsers(){applyUserFilters()}
 function renderUsers(users){
   const tb=document.getElementById('users-tbody');
   document.getElementById('users-count').textContent='('+users.length+(users.length!==allUsers.length?' of '+allUsers.length:'')+')';
@@ -585,10 +634,7 @@ function renderUsers(users){
     ].filter(Boolean).join(' ');
     // Where an unfinished sign-up stopped, from onboarding_stage (2027-01-02). The trust number doesn't say this:
     // a member who only confirmed their email already shows 15 (email 10 + the default goal 5).
-    const stoppedAt=u.is_active||u.banned||u.deleted_at?'':
-      !u.email_verified?'Stopped before confirming email':
-      (!u.onboarding_stage||u.onboarding_stage==='acquisition'||u.onboarding_stage==='intent')?'Stopped at step 1: goal':
-      u.onboarding_stage==='profile'?`Stopped at profile step${(u.photos||[]).length?'':' (no photo yet)'}`:'';
+    const stoppedAt={email:'Stopped before confirming email',goal:'Stopped at step 1: goal',profile:'Stopped at profile step',nophoto:'Stopped at profile step (no photo yet)'}[stopStep(u)]||'';
     const tr=u.trust_score||0;
     return`<tr id="row-${u.id}">
       <td><div class="un">${esc(u.name||'Unnamed')}</div><div class="ue">${esc(u.email||'')}</div></td>
@@ -1249,10 +1295,22 @@ function fmtAmount(p){const sym=p.currency==='INR'?'₹':p.currency==='USD'?'$':
 async function loadPayments(){
   const tb=document.getElementById('pay-tbody');
   tb.innerHTML='<tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr>';
-  try{const d=await apiCall('GET','/api/admin/payments');allPayments=d.payments||[];renderPayments(allPayments)}
+  try{const d=await apiCall('GET','/api/admin/payments');allPayments=d.payments||[];applyPayFilters()}
   catch(e){tb.innerHTML=`<tr><td colspan="5" class="empty">Failed: ${esc(e.message)}</td></tr>`}
 }
-function filterPayments(q){q=q.toLowerCase();renderPayments(q?allPayments.filter(p=>{const m=memberOf(p.user_id);return[p.plan,p.status,p.currency,p.user_id,m&&m.name,m&&m.email].some(v=>String(v||'').toLowerCase().includes(q))}):allPayments)}
+function applyPayFilters(){
+  const q=val('pay-search').toLowerCase().trim(),st=val('pf-status'),pl=val('pf-plan'),cu=val('pf-cur'),wh=val('pf-when');
+  renderPayments(allPayments.filter(p=>{
+    if(q){const m=memberOf(p.user_id);if(![p.plan,p.status,p.currency,p.user_id,m&&m.name,m&&m.email].some(v=>String(v||'').toLowerCase().includes(q)))return false}
+    if(st==='refunded'){if(!(Number(p.refunded_amount)>0))return false}else if(st&&p.status!==st)return false;
+    if(pl&&p.plan!==pl)return false;
+    if(cu&&p.currency!==cu)return false;
+    if(!withinDays(p.created_at,wh))return false;
+    return true;
+  }));
+}
+function clearPayFilters(){['pay-search','pf-status','pf-plan','pf-cur','pf-when'].forEach(id=>document.getElementById(id).value='');applyPayFilters()}
+function filterPayments(){applyPayFilters()}
 function renderPayments(list){
   const tb=document.getElementById('pay-tbody'),sum=document.getElementById('pay-summary');
   const byStatus={};allPayments.forEach(p=>{byStatus[p.status]=(byStatus[p.status]||0)+1});
