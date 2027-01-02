@@ -207,6 +207,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
         <select id="f-stopped" onchange="applyUserFilters()" aria-label="Where they stopped"><option value="">Any step</option><option value="email">Before confirming email</option><option value="goal">At step 1: goal</option><option value="profile">At profile step</option><option value="nophoto">At profile step, no photo</option></select>
         <select id="f-plan" onchange="applyUserFilters()" aria-label="Plan"><option value="">Free and Premium</option><option value="premium">Premium</option><option value="free">Free</option></select>
         <select id="f-joined" onchange="applyUserFilters()" aria-label="Joined"><option value="">Joined any time</option><option value="1">Joined today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+        <select id="f-place" onchange="applyUserFilters()" aria-label="Location"><option value="">Anywhere</option></select>
         <select id="f-verified" onchange="applyUserFilters()" aria-label="Checked by BYN"><option value="">Checked or not</option><option value="yes">Checked by BYN</option><option value="no">Not checked</option></select>
         <button class="clear" onclick="clearUserFilters()">Clear filters</button>
       </div>
@@ -579,9 +580,81 @@ async function loadFunnel(){
 // ── USERS
 async function loadUsers(){
   document.getElementById('users-tbody').innerHTML='<tr class="lr"><td colspan="5"><span class="spinner"></span></td></tr>';
-  try{allUsers=await apiCall('GET','/api/admin/users');applyUserFilters()}
+  try{allUsers=await apiCall('GET','/api/admin/users');buildLocationFilter();applyUserFilters()}
   catch(e){document.getElementById('users-tbody').innerHTML=`<tr><td colspan="5" class="empty">Failed: ${e.message}</td></tr>`}
 }
+// ── LOCATION, GPS first (2027-01-02). A member's device location (lat/lng, rounded to about 1 km) is matched to the
+// nearest city in this list, worked out here in the page, so nothing is sent anywhere. Members who never shared it
+// fall back to the city they typed, which can be anything (some type two cities).
+const PLACES=[
+ ['Hyderabad','India',17.39,78.49],['Bengaluru','India',12.97,77.59],['Mumbai','India',19.08,72.88],['Delhi','India',28.61,77.21],
+ ['Gurugram','India',28.46,77.03],['Noida','India',28.54,77.39],['Pune','India',18.52,73.86],['Chennai','India',13.08,80.27],
+ ['Kolkata','India',22.57,88.36],['Ahmedabad','India',23.02,72.57],['Jaipur','India',26.91,75.79],['Kochi','India',9.93,76.27],
+ ['Lucknow','India',26.85,80.95],['Chandigarh','India',30.73,76.78],['Bhopal','India',23.26,77.41],['Indore','India',22.72,75.86],
+ ['Nagpur','India',21.15,79.09],['Coimbatore','India',11.02,76.96],['Visakhapatnam','India',17.69,83.22],['Patna','India',25.59,85.14],
+ ['Surat','India',21.17,72.83],['Vadodara','India',22.31,73.18],['Nashik','India',20.00,73.79],['Guwahati','India',26.14,91.74],
+ ['Bhubaneswar','India',20.30,85.82],['Thiruvananthapuram','India',8.52,76.94],['Mysuru','India',12.30,76.64],['Ranchi','India',23.34,85.31],
+ ['Kanpur','India',26.45,80.33],['Amritsar','India',31.63,74.87],['Ludhiana','India',30.90,75.86],['Jodhpur','India',26.24,73.02],
+ ['Dehradun','India',30.32,78.03],['Rajkot','India',22.30,70.80],['Udaipur','India',24.59,73.71],['Kota','India',25.21,75.86],
+ ['Madurai','India',9.93,78.12],['Vijayawada','India',16.51,80.65],['Mangaluru','India',12.91,74.86],['Agra','India',27.18,78.01],
+ ['Varanasi','India',25.32,82.97],['Raipur','India',21.25,81.63],['Tiruchirappalli','India',10.79,78.70],['Goa','India',15.49,73.83],
+ ['Warangal','India',17.97,79.59],
+ ['Dubai','United Arab Emirates',25.20,55.27],['Abu Dhabi','United Arab Emirates',24.45,54.38],['Doha','Qatar',25.29,51.53],
+ ['Riyadh','Saudi Arabia',24.71,46.68],['Singapore','Singapore',1.35,103.82],['Kuala Lumpur','Malaysia',3.14,101.69],
+ ['Bangkok','Thailand',13.76,100.50],['Dhaka','Bangladesh',23.81,90.41],['Kathmandu','Nepal',27.72,85.32],['Colombo','Sri Lanka',6.93,79.86],
+ ['London','United Kingdom',51.51,-0.13],['Dublin','Ireland',53.35,-6.26],['Paris','France',48.86,2.35],['Berlin','Germany',52.52,13.40],
+ ['Amsterdam','Netherlands',52.37,4.90],['Stockholm','Sweden',59.33,18.07],['Istanbul','Turkey',41.01,28.98],
+ ['Nairobi','Kenya',-1.29,36.82],['Lagos','Nigeria',6.52,3.38],['Johannesburg','South Africa',-26.20,28.05],
+ ['New York','United States',40.71,-74.01],['San Francisco','United States',37.77,-122.42],['Los Angeles','United States',34.05,-118.24],
+ ['Seattle','United States',47.61,-122.33],['Austin','United States',30.27,-97.74],['Boston','United States',42.36,-71.06],
+ ['Chicago','United States',41.88,-87.63],['Toronto','Canada',43.65,-79.38],['Sydney','Australia',-33.87,151.21],['Melbourne','Australia',-37.81,144.96],
+];
+// Other spellings people type, for the typed-city fallback.
+const ALIASES={bangalore:'Bengaluru',bengaluru:'Bengaluru',bombay:'Mumbai','new delhi':'Delhi',delhi:'Delhi',ncr:'Delhi',gurgaon:'Gurugram',gurugram:'Gurugram',
+ calcutta:'Kolkata',madras:'Chennai',trivandrum:'Thiruvananthapuram',mysore:'Mysuru',vizag:'Visakhapatnam',cochin:'Kochi',ernakulam:'Kochi',
+ mangalore:'Mangaluru',trichy:'Tiruchirappalli',secunderabad:'Hyderabad',panaji:'Goa',nyc:'New York',sf:'San Francisco','bay area':'San Francisco'};
+function kmBetween(a1,o1,a2,o2){const r=Math.PI/180,dA=(a2-a1)*r,dO=(o2-o1)*r,x=Math.sin(dA/2)**2+Math.cos(a1*r)*Math.cos(a2*r)*Math.sin(dO/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+// {city,country,km,source} from GPS when the member shared it, else from the typed city, else null.
+function placeOf(u){
+  if(u._place!==undefined)return u._place;
+  const lat=parseFloat(u.lat),lng=parseFloat(u.lng);let p=null;
+  if(Number.isFinite(lat)&&Number.isFinite(lng)){
+    let best=null;for(const [c,k,a,o] of PLACES){const d=kmBetween(lat,lng,a,o);if(!best||d<best.km)best={city:c,country:k,km:d}}
+    p=best.km<=60?{...best,source:'gps'}:best.km<=400?{city:'',country:best.country,km:best.km,source:'gps'}:{city:'',country:'',km:best.km,source:'gps'};
+  }else if(u.location){
+    const t=String(u.location).toLowerCase();const hits=new Set();
+    for(const [c,k] of PLACES)if(t.includes(c.toLowerCase()))hits.add(c);
+    for(const [a,c] of Object.entries(ALIASES))if(new RegExp('\\b'+a+'\\b').test(t))hits.add(c);
+    const list=[...hits];const first=list.length?PLACES.find(x=>x[0]===list[0]):null;
+    p={city:list.length===1?list[0]:'',cities:list,country:first?first[1]:'',source:'typed'};
+  }
+  u._place=p;return p;
+}
+function placeLabel(u){
+  const p=placeOf(u);if(!p)return'';
+  if(p.source==='gps')return p.city?`Near ${p.city}, ${p.country} (device location)`:p.country?`${p.country} (device location)`:'Device location, far from listed cities';
+  return `Typed: ${u.location}${p.cities&&p.cities.length>1?' (more than one city)':''}`;
+}
+function buildLocationFilter(){
+  const sel=document.getElementById('f-place');if(!sel)return;const keep=sel.value;
+  const countries={},cities={};
+  allUsers.forEach(u=>{const p=placeOf(u);if(!p)return;if(p.country)countries[p.country]=(countries[p.country]||0)+1;(p.source==='gps'?(p.city?[p.city]:[]):(p.cities||[])).forEach(c=>cities[c]=(cities[c]||0)+1)});
+  const opt=(v,l)=>`<option value="${esc(v)}">${esc(l)}</option>`;
+  sel.innerHTML=opt('','Anywhere')+opt('gps','Shared device location')+opt('nogps','No device location')+
+    Object.entries(countries).sort((a,b)=>b[1]-a[1]).map(([k,v])=>opt('country:'+k,`${k} (${v})`)).join('')+
+    Object.entries(cities).sort((a,b)=>b[1]-a[1]).map(([k,v])=>opt('city:'+k,`${k} (${v})`)).join('');
+  sel.value=[...sel.options].some(o=>o.value===keep)?keep:'';
+}
+function matchesPlace(u,f){
+  if(!f)return true;const p=placeOf(u);
+  if(f==='gps')return!!(p&&p.source==='gps');
+  if(f==='nogps')return!(p&&p.source==='gps');
+  if(!p)return false;
+  if(f.startsWith('country:'))return p.country===f.slice(8);
+  if(f.startsWith('city:')){const c=f.slice(5);return p.source==='gps'?p.city===c:(p.cities||[]).includes(c)}
+  return true;
+}
+
 // Where an unfinished sign-up stopped: one rule for the label and the filter.
 function stopStep(u){
   if(u.is_active||u.banned||u.deleted_at)return'';
@@ -594,7 +667,7 @@ const daysAgo=n=>Date.now()-n*864e5;
 function withinDays(iso,n){if(!n)return true;if(!iso)return false;const t=new Date(iso).getTime();return n==='1'?new Date(iso).toDateString()===new Date().toDateString():t>=daysAgo(Number(n))}
 function val(id){return document.getElementById(id).value}
 function applyUserFilters(){
-  const q=val('user-search').toLowerCase().trim(),st=val('f-status'),sp=val('f-stopped'),pl=val('f-plan'),jn=val('f-joined'),vf=val('f-verified');
+  const q=val('user-search').toLowerCase().trim(),st=val('f-status'),sp=val('f-stopped'),pl=val('f-plan'),jn=val('f-joined'),vf=val('f-verified'),pf=val('f-place');
   renderUsers(allUsers.filter(u=>{
     if(q&&![u.name,u.email,u.id,u.location].some(v=>String(v||'').toLowerCase().includes(q)))return false;
     if(st==='active'&&!u.is_active)return false;
@@ -608,10 +681,11 @@ function applyUserFilters(){
     const checked=!!(u.verification&&u.verification.status==='verified');
     if(vf==='yes'&&!checked)return false;
     if(vf==='no'&&checked)return false;
+    if(!matchesPlace(u,pf))return false;
     return true;
   }));
 }
-function clearUserFilters(){['user-search','f-status','f-stopped','f-plan','f-joined','f-verified'].forEach(id=>document.getElementById(id).value='');applyUserFilters()}
+function clearUserFilters(){['user-search','f-status','f-stopped','f-plan','f-joined','f-verified','f-place'].forEach(id=>document.getElementById(id).value='');applyUserFilters()}
 function filterUsers(){applyUserFilters()}
 function renderUsers(users){
   const tb=document.getElementById('users-tbody');
@@ -637,7 +711,7 @@ function renderUsers(users){
     const stoppedAt={email:'Stopped before confirming email',goal:'Stopped at step 1: goal',profile:'Stopped at profile step',nophoto:'Stopped at profile step (no photo yet)'}[stopStep(u)]||'';
     const tr=u.trust_score||0;
     return`<tr id="row-${u.id}">
-      <td><div class="un">${esc(u.name||'Unnamed')}</div><div class="ue">${esc(u.email||'')}</div></td>
+      <td><div class="un">${esc(u.name||'Unnamed')}</div><div class="ue">${esc(u.email||'')}</div>${placeLabel(u)?`<div class="ue">${esc(placeLabel(u))}</div>`:''}</td>
       <td>${badges}${stoppedAt?`<div class="ue" style="margin-top:4px">${esc(stoppedAt)}</div>`:''}</td>
       <td><div class="tb"><div class="tf" style="width:${Math.min(tr,100)}%"></div></div><div class="tv">${tr}/100</div></td>
       <td>${timeAgo(u.last_active)}</td>
