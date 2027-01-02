@@ -60,6 +60,8 @@ export type User = {
   company_website?: string | null;
   careers_url?: string | null;
   company_update?: { text: string; source_url: string; date: string } | null;
+  // The weekly company news reminder (migration 034). Missing means on.
+  news_reminders?: boolean;
 };
 
 export type HelpMode = 'decide' | 'introduce' | 'advise';

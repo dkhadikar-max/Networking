@@ -7301,9 +7301,9 @@ function ageOn(birthDate, now) {
 async function saveWithoutMissing(updates, save) {
   const r = await save(updates);
   if (!isMissingSchema(r.error)) return r;
-  const { birth_date, gender, company_public, ...rest } = updates;
+  const { birth_date, gender, company_public, news_reminders, ...rest } = updates;
   if (Object.keys(rest).length === Object.keys(updates).length) return r; // something else is missing
-  console.error('[profile] columns missing, apply migrations 031 and 032:', r.error.message);
+  console.error('[profile] columns missing, apply migrations 031, 032 and 034:', r.error.message);
   return save(rest);
 }
 
@@ -7394,6 +7394,12 @@ app.put('/api/me', auth, async (req, res) => {
     }
     // Showing one company is no permission to show the next one typed after it was cleared.
     if (updates.company_name === null) updates.company_public = false;
+
+    // The weekly company news reminder (migration 034). Off stays off until the member turns it back on.
+    if (req.body.news_reminders !== undefined) {
+      if (typeof req.body.news_reminders !== 'boolean') return res.status(400).json({ error: 'news_reminders must be true or false' });
+      updates.news_reminders = req.body.news_reminders;
+    }
 
     if (whyNowOnFor(user)) {
       const checked = whyNow.validateProfileFields(req.body, user, Date.now());
@@ -13097,6 +13103,56 @@ async function sendConversationNudges() {
   }
 }
 
+// ── COMPANY NEWS REMINDER (weekly) ──
+// Runs hourly, but sends only in the Indian daytime. Each member with a company gets at most one reminder a week
+// (why-now.js newsReminderDue), by app push and browser push, and none while they have it switched off in their
+// profile. news_reminded_at is claimed before sending, so a restart or a second server never sends it twice.
+let _newsReminderSchemaWarned = false;
+async function sendNewsReminders() {
+  if (!WHY_NOW_ENABLED) return;
+  try {
+    const now = Date.now();
+    const istHour = new Date(now + 5.5 * 3600000).getUTCHours();
+    if (istHour < 10 || istHour >= 19) return; // no pings at night
+    const weekAgo = new Date(now - whyNow.NEWS_REMINDER_DAYS * 24 * 3600000).toISOString();
+    const { data: users, error } = await supabase.from('users')
+      .select('id, email, created_at, onboarding_stage, deleted_at, banned, company_name, company_update, news_reminders, news_reminded_at')
+      .eq('onboarding_stage', 'complete')
+      .eq('news_reminders', true)
+      .not('company_name', 'is', null)
+      .is('deleted_at', null)
+      .lt('created_at', weekAgo)
+      .or(`news_reminded_at.is.null,news_reminded_at.lt.${weekAgo}`)
+      .limit(500);
+    if (error) {
+      if (isMissingSchema(error)) {
+        if (!_newsReminderSchemaWarned) console.error('[NewsReminder] apply migrations/034_news_reminders.sql; no reminders sent until then');
+        _newsReminderSchemaWarned = true;
+        return;
+      }
+      throw error;
+    }
+    let sent = 0;
+    for (const u of users || []) {
+      if (!whyNowOnFor(u) || !whyNow.newsReminderDue(u, now)) continue;
+      // Claim it first. If another run got there since the read, nothing comes back and nothing is sent.
+      const { data: claimed, error: claimErr } = await supabase.from('users')
+        .update({ news_reminded_at: new Date(now).toISOString() })
+        .eq('id', u.id)
+        .or(`news_reminded_at.is.null,news_reminded_at.lt.${weekAgo}`)
+        .select('id');
+      if (claimErr || !claimed?.length) continue;
+      const { title, body } = whyNow.newsReminderText(u);
+      sendPush([u.id], title, body, { screen: 'Profile' }).catch(() => {});
+      sendWebPush([u.id], title, body, { screen: 'Profile' }).catch(() => {});
+      sent++;
+    }
+    if (sent) console.log(`[NewsReminder] Sent the weekly company news reminder to ${sent} member(s)`);
+  } catch (e) {
+    console.error('[NewsReminder] Error:', e.message);
+  }
+}
+
 // ── START SERVER ──
 app.listen(PORT, () => {
   console.log(`[${new Date().toISOString()}] Server on port ${PORT}`);
@@ -13234,6 +13290,10 @@ app.listen(PORT, () => {
     runConnectedReconcile();
     setInterval(runConnectedReconcile, contactReconcileMs);
   }
+
+  // Weekly company news reminder: checked hourly, sent in the daytime, once a week per member.
+  sendNewsReminders();
+  setInterval(sendNewsReminders, 60 * 60 * 1000);
 
   // Conversation nudge: run daily
   sendConversationNudges();

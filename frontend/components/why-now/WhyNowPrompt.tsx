@@ -3,16 +3,14 @@
 import { useId, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiPut } from '@/lib/api';
-import { companyNewsWanted, promptDraft, promptDue, snoozePrompt } from '@/lib/whyNow';
+import { promptDraft, promptDue, snoozePrompt } from '@/lib/whyNow';
 import type { User } from '@/lib/types';
 
-// Asked right after a match, when it pays off: one line about now, and optionally some company news.
-// The server validates all of it (why-now.js validateProfileFields).
+// Asked right after a match, when it pays off: one line about now. Company news is asked for when joining
+// (onboarding) and in Edit profile, not here. The server validates it (why-now.js validateProfileFields).
 
 const quiet = 'text-[13px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer py-2 px-1';
 const primary = 'px-4 py-2 rounded-xl bg-[#157A6E] hover:bg-[#0D6E63] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-
-const withScheme = (url: string) => (!url || /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
 
 type Props = {
   /** The match's first name. */
@@ -37,20 +35,16 @@ function Prompt({ user, name, collapsed, onOpen }: Props & { user: User }) {
   const current = user.right_now ?? '';
   // Someone who has already written a line is only asked whether it still holds.
   const [editing, setEditing] = useState(!current);
-  const [askNews] = useState(() => companyNewsWanted(user));
-  const [askCompany] = useState(!user.company_name);
-  const [newsOpen, setNewsOpen] = useState(() => !!promptDraft.get(user.id)?.newsOpen);
-  const [form, setForm] = useState(() => promptDraft.get(user.id)?.form ?? { now: current, company: '', news: '', link: '', date: '' });
+  const [form, setForm] = useState(() => promptDraft.get(user.id)?.form ?? { now: current });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Kept while they move from the match screen to the chat, so a half-written answer isn't lost.
-  function keep(next: typeof form, news = newsOpen) {
+  function keep(next: typeof form) {
     setForm(next);
-    promptDraft.set(user.id, { form: next, newsOpen: news });
+    promptDraft.set(user.id, { form: next });
   }
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => keep({ ...form, [key]: e.target.value });
 
   function close(days: number) {
     snoozePrompt(user.id, days);
@@ -59,19 +53,14 @@ function Prompt({ user, name, collapsed, onOpen }: Props & { user: User }) {
   }
 
   const nowChanged = form.now.trim() !== current;
-  const hasNews = newsOpen && !!(form.news.trim() || form.link.trim());
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || (!nowChanged && !hasNews)) return;
+    if (saving || !nowChanged) return;
     setSaving(true);
     setError(null);
     try {
-      const updated = await apiPut<User>('/api/me', {
-        ...(nowChanged ? { right_now: form.now.trim() } : {}),
-        ...(hasNews && askCompany ? { company_name: form.company.trim() } : {}),
-        ...(hasNews ? { company_update: { text: form.news.trim(), source_url: withScheme(form.link.trim()), date: form.date } } : {}),
-      });
+      const updated = await apiPut<User>('/api/me', { right_now: form.now.trim() });
       snoozePrompt(user.id, 30);
       promptDraft.delete(user.id);
       setSaved(true);
@@ -116,37 +105,11 @@ function Prompt({ user, name, collapsed, onOpen }: Props & { user: User }) {
       <p className="m-0 mt-0.5 mb-3 text-[13px] text-slate-500">Everyone you connect with sees this for seven days.</p>
 
       <label className="pe-label" htmlFor={`${id}-now`}>Right now I&rsquo;m…</label>
-      <input id={`${id}-now`} type="text" className="pe-input" maxLength={140} value={form.now} onChange={set('now')} placeholder="preparing our launch in Germany" />
-
-      {askNews && !newsOpen && (
-        <button type="button" className={quiet} onClick={() => { setNewsOpen(true); keep(form, true); }}>+ Add company news</button>
-      )}
-      {askNews && newsOpen && (
-        <div className="mt-3 flex flex-col gap-2">
-          {askCompany && (
-            <div>
-              <label className="pe-label" htmlFor={`${id}-company`}>Company</label>
-              <input id={`${id}-company`} type="text" className="pe-input" maxLength={80} value={form.company} onChange={set('company')} />
-            </div>
-          )}
-          <div>
-            <label className="pe-label" htmlFor={`${id}-news`}>What&rsquo;s new{user.company_name ? ` at ${user.company_name}` : ''}?</label>
-            <input id={`${id}-news`} type="text" className="pe-input" maxLength={120} value={form.news} onChange={set('news')} placeholder="Opening in Germany" />
-          </div>
-          <div>
-            <label className="pe-label" htmlFor={`${id}-link`}>Link to the news</label>
-            <input id={`${id}-link`} type="text" inputMode="url" autoCapitalize="none" className="pe-input" maxLength={500} value={form.link} onChange={set('link')} placeholder="A LinkedIn post or web page" />
-          </div>
-          <div>
-            <label className="pe-label" htmlFor={`${id}-date`}>When was it announced?</label>
-            <input id={`${id}-date`} type="date" className="pe-input" value={form.date} onChange={set('date')} />
-          </div>
-        </div>
-      )}
+      <input id={`${id}-now`} type="text" className="pe-input" maxLength={140} value={form.now} onChange={e => keep({ now: e.target.value })} placeholder="preparing our launch in Germany" />
 
       {error && <p role="alert" className="m-0 mt-2 text-[13px] font-semibold text-red-700">{error}</p>}
       <div className="flex items-center gap-3 mt-3">
-        <button type="submit" className={primary} disabled={saving || (!nowChanged && !hasNews)}>{saving ? 'Saving…' : 'Save'}</button>
+        <button type="submit" className={primary} disabled={saving || !nowChanged}>{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" className={quiet} onClick={() => close(7)}>Skip</button>
       </div>
     </form>

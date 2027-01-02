@@ -430,3 +430,27 @@ export function matchScore(me, them, { goalsFit = null, km = null } = {}) {
   const place = Math.max(near, c.remote ? 10 : 0);
   return Math.min(5 + goals + interests + work + place, 99);
 }
+
+// ── WEEKLY COMPANY NEWS REMINDER ──
+// A push once a week asking members with a company for news, so their matches have something current to read.
+// Pure rules here; server.js picks the members and sends.
+export const NEWS_REMINDER_DAYS = 7;
+// Whether this member is owed a reminder now. Only members who finished joining and have a company get one, and never
+// while reminders are off, within a week of the last one (or of joining), or within a week of their own latest news.
+export function newsReminderDue(user, now) {
+  if (!user || user.news_reminders === false) return false;
+  if (user.onboarding_stage !== 'complete' || user.deleted_at || user.banned) return false;
+  if (!tidy(user.company_name, 80)) return false;
+  const week = NEWS_REMINDER_DAYS * DAY_MS;
+  const last = Date.parse(user.news_reminded_at ?? user.created_at ?? '');
+  if (Number.isNaN(last) || now - last < week) return false;
+  const age = updateAgeDays(user.company_update?.date, now);
+  return age === null || age >= NEWS_REMINDER_DAYS;
+}
+export function newsReminderText(user) {
+  const company = tidy(user?.company_name, 80) || 'your company';
+  return {
+    title: `Any news at ${company} this week?`,
+    body: 'Add it to your profile so the people you connect with see what’s new. You can turn this reminder off in your profile.',
+  };
+}

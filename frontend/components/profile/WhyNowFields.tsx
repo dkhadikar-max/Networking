@@ -16,6 +16,7 @@ export type WhyNowForm = {
   update_text: string;
   update_url: string;
   update_date: string;
+  news_reminders: boolean;
 };
 
 export function whyNowFormOf(user: User): WhyNowForm {
@@ -29,6 +30,7 @@ export function whyNowFormOf(user: User): WhyNowForm {
     update_text: user.company_update?.text ?? '',
     update_url: user.company_update?.source_url ?? '',
     update_date: user.company_update?.date ?? '',
+    news_reminders: user.news_reminders !== false,
   };
 }
 
@@ -40,6 +42,7 @@ export function whyNowPayload(f: WhyNowForm) {
     company_website: f.company_website,
     careers_url: f.careers_url,
     company_update: { text: f.update_text, source_url: f.update_url, date: f.update_date },
+    news_reminders: f.news_reminders,
   };
 }
 
@@ -112,6 +115,13 @@ export default function WhyNowFields({ form, onChange }: { form: WhyNowForm; onC
         <p id={`${id}-update-note`} style={{ fontSize: 12, color: 'var(--sub)', margin: '6px 0 0', lineHeight: 1.5 }}>
           Something public from the last 90 days, with a link and date. Leave out salaries, layoffs and percentages.
         </p>
+        {company && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, color: 'var(--text)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={form.news_reminders} onChange={e => onChange({ ...form, news_reminders: e.target.checked })}
+              style={{ width: 16, height: 16, accentColor: '#157A6E' }} />
+            Remind me once a week to share company news
+          </label>
+        )}
       </div>
 
       {hasPreview && (

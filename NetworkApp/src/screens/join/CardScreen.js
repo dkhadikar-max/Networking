@@ -8,6 +8,7 @@ import { IconCamera } from '../../ui/icons';
 import { C } from '../../utils/theme';
 import { INTERESTS } from '../../utils/words';
 import { markJoined } from '../me/smallSheets';
+import { NewsDate, withScheme } from '../../whynow/WhyNow';
 
 export default function CardScreen({ onBack, onMissingGoal }) {
   const { user, setUser, refreshUser } = useAuth();
@@ -15,11 +16,15 @@ export default function CardScreen({ onBack, onMissingGoal }) {
   const [role, setRole] = useState(user?.profession ?? ''), [company, setCompany] = useState(user?.company_name ?? '');
   const [working, setWorking] = useState(user?.working_on ?? ''), [bio, setBio] = useState(user?.bio ?? ''), [advice, setAdvice] = useState(user?.can_help?.topic ?? '');
   const [city, setCity] = useState(user?.location ?? ''), [interests, setInterests] = useState(user?.interests ?? []);
+  // Company news, asked for here instead of after a match. Optional, but once started it needs all three parts.
+  const [news, setNews] = useState(user?.company_update?.text ?? ''), [newsUrl, setNewsUrl] = useState(user?.company_update?.source_url ?? ''), [newsDate, setNewsDate] = useState(user?.company_update?.date ?? '');
+  const askNews = !!user?.why_now_enabled && !!company.trim(), newsStarted = askNews && !!(news.trim() || newsUrl.trim());
+  const newsProblem = !newsStarted ? '' : !news.trim() ? 'Say what the news is, or clear the link.' : !newsUrl.trim() ? 'Add a link to where the news was shared.' : !newsDate ? 'Add the date it was announced.' : '';
   const [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [error, setError] = useState('');
   const scroll = useRef(null), at = useRef({});
 
   // Needed to join. The server checks the same ones.
-  const gaps = [!photo && ['photo', 'photo'], !role.trim() && ['role', 'role'], !working.trim() && ['working', 'what you’re working on'], bio.trim().length < 10 && ['bio', 'bio']].filter(Boolean);
+  const gaps = [!photo && ['photo', 'photo'], !role.trim() && ['role', 'role'], !working.trim() && ['working', 'what you’re working on'], bio.trim().length < 10 && ['bio', 'bio'], !!newsProblem && ['news', 'company news']].filter(Boolean);
   const lacks = key => tried && gaps.some(([k]) => k === key);
   const mark = key => e => { at.current[key] = e.nativeEvent.layout.y; };
 
@@ -45,7 +50,10 @@ export default function CardScreen({ onBack, onMissingGoal }) {
         profession: role.trim(), working_on: working.trim(), bio: bio.trim(), interests,
         ...(company.trim() && { company_name: company.trim() }), ...(city.trim() && { location: city.trim() }),
       });
-      if (advice.trim()) await api.put('/api/me', { can_help: { modes: user?.can_help?.modes?.length ? user.can_help.modes : ['advise'], topic: advice.trim() } }).catch(() => say('We couldn’t save what you can give advice on. You can add it later.'));
+      // After the profile, so the company the news belongs to is already saved.
+      const extra = { ...(advice.trim() && { can_help: { modes: user?.can_help?.modes?.length ? user.can_help.modes : ['advise'], topic: advice.trim() } }),
+        ...(newsStarted && { company_update: { text: news.trim(), source_url: withScheme(newsUrl.trim()), date: newsDate } }) };
+      if (Object.keys(extra).length) await api.put('/api/me', extra).catch(e => say(newsStarted ? `We couldn’t save your company news: ${messageOf(e)} You can add it in your profile.` : 'We couldn’t save what you can give advice on. You can add it later.'));
       markJoined();
       await refreshUser().catch(() => setUser({ ...user, onboarding_stage: data.stage })); // now they're in
     } catch (e) {
@@ -72,6 +80,11 @@ export default function CardScreen({ onBack, onMissingGoal }) {
       </View>
       <View onLayout={mark('role')}><Field label="Your role" value={role} onChangeText={setRole} maxLength={100} placeholder="e.g. Founder" autoCapitalize="sentences" error={lacks('role') && 'Add your role. Student or freelancer is fine too.'} /></View>
       <Field label="Company" note="Optional" value={company} onChangeText={setCompany} maxLength={80} placeholder="e.g. Tallyroute" help="Shown on your card with your role." />
+      {askNews && <View onLayout={mark('news')}>
+        <Field label={`Any news at ${company.trim()}?`} note="Optional" value={news} onChangeText={setNews} maxLength={120} placeholder="e.g. Opened in Germany"
+          help="Something public from the last 90 days. People you connect with see it for seven days. We’ll remind you once a week. You can turn that off in your profile." error={lacks('news') && !news.trim() && newsProblem} />
+        {!!news.trim() && <><Field label="Link to the news" value={newsUrl} onChangeText={setNewsUrl} maxLength={500} autoCapitalize="none" keyboardType="url" placeholder="A LinkedIn post or web page" error={lacks('news') && !newsUrl.trim() && newsProblem} /><NewsDate value={newsDate} onChange={setNewsDate} />{lacks('news') && !!newsUrl.trim() && !!newsProblem && <ErrorText>{newsProblem}</ErrorText>}</>}
+      </View>}
       <View onLayout={mark('working')}><Field label="What are you working on?" value={working} onChangeText={setWorking} maxLength={140} placeholder="e.g. a stock app for restaurants" error={lacks('working') && 'Say what you’re working on.'} /></View>
       <View onLayout={mark('bio')}><Field label="Short bio" help="Your background, or what you’re good at." value={bio} onChangeText={setBio} maxLength={180} multiline placeholder="e.g. 8 years in restaurant tech, good at sales" error={lacks('bio') && (bio.trim() ? 'A little longer, at least 10 characters.' : 'Write a short bio.')} /></View>
       <Field label="What could you give advice on?" note="Optional" value={advice} onChangeText={setAdvice} maxLength={60} placeholder="e.g. selling to restaurants" />
