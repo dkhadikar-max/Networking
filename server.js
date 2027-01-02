@@ -9742,6 +9742,57 @@ app.get('/api/admin/analytics', adminAuth, async (req, res) => {
   }
 });
 
+// Daily series for the admin charts (2027-01-02): sign-ups, finished sign-ups and paid orders/revenue per day for
+// the last N days (7 to 90, default 30), in UTC days. Read-only, from users and payments. Nothing new is tracked:
+// "active" has no history (only last_active), so it is a snapshot by how recently members were last seen.
+app.get('/api/admin/trends', adminAuth, async (req, res) => {
+  try {
+    const days = Math.min(90, Math.max(7, parseInt(req.query.days, 10) || 30));
+    const now = Date.now();
+    const start = new Date(new Date(now).setUTCHours(0, 0, 0, 0) - (days - 1) * 86400000);
+    const startIso = start.toISOString();
+    const dayKey = iso => String(iso || '').slice(0, 10);
+    const keys = Array.from({ length: days }, (_, i) => new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10));
+    const ago = d => new Date(now - d * 86400000).toISOString();
+    const [joined, done, paid, seen1, seen7, seen30, everyone] = await Promise.all([
+      supabase.from('users').select('created_at').is('deleted_at', null).gte('created_at', startIso).limit(100000),
+      supabase.from('users').select('onboarding_completed_at').is('deleted_at', null).gte('onboarding_completed_at', startIso).limit(100000),
+      supabase.from('payments').select('created_at, plan, currency, amount, refunded_amount').eq('status', 'paid').gte('created_at', startIso).limit(100000),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('last_active', ago(1)),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('last_active', ago(7)),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).gte('last_active', ago(30)),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null),
+    ]);
+    for (const r of [joined, done, paid, seen1, seen7, seen30, everyone]) if (r.error) throw r.error;
+    const signups = Object.fromEntries(keys.map(k => [k, 0]));
+    const finished = Object.fromEntries(keys.map(k => [k, 0]));
+    for (const u of joined.data || []) { const k = dayKey(u.created_at); if (k in signups) signups[k] += 1; }
+    for (const u of done.data || []) { const k = dayKey(u.onboarding_completed_at); if (k in finished) finished[k] += 1; }
+    const orders = Object.fromEntries(keys.map(k => [k, 0]));
+    const revenue = {}; // currency -> { day: whole units after refunds }
+    for (const p of paid.data || []) {
+      const k = dayKey(p.created_at); if (!(k in orders)) continue;
+      orders[k] += 1;
+      const cur = p.currency || '?';
+      revenue[cur] = revenue[cur] || Object.fromEntries(keys.map(d => [d, 0]));
+      revenue[cur][k] += Math.max(0, (Number(p.amount) || 0) - (Number(p.refunded_amount) || 0)) / 100;
+    }
+    const total = everyone.count || 0, a1 = seen1.count || 0, a7 = seen7.count || 0, a30 = seen30.count || 0;
+    res.json({
+      days: keys,
+      signups: keys.map(k => signups[k]),
+      finished: keys.map(k => finished[k]),
+      paid_orders: keys.map(k => orders[k]),
+      revenue: Object.fromEntries(Object.entries(revenue).map(([c, m]) => [c, keys.map(k => Math.round(m[k] * 100) / 100)])),
+      // Snapshot: how recently members were last seen. Buckets don't overlap and add up to total.
+      last_seen: { today: a1, week: a7 - a1, month: a30 - a7, older: Math.max(0, total - a30), total },
+    });
+  } catch (e) {
+    console.error('Admin trends error:', e.message || e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Read-only view of payment records and the refund / dispute ledger (migration 027), so a refund or
 // chargeback can be seen and reconciled without database access. No write endpoint by design.
 app.get('/api/admin/payments', adminAuth, async (req, res) => {
