@@ -45,7 +45,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
   // Optional device location, rounded to about 1 km (the privacy policy's wording; the server rounds the same way).
   // It is what BYN uses for "near you" and for the admin location filter; the typed city is still what others see.
   const [gps, setGps] = useState<'idle' | 'asking' | 'saved' | 'blocked' | 'failed'>('idle');
-  function useDeviceLocation() {
+  function shareDeviceLocation() {
     if (typeof navigator === 'undefined' || !navigator.geolocation) { setGps('failed'); return; }
     setGps('asking');
     navigator.geolocation.getCurrentPosition(
@@ -207,7 +207,7 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
         <p className="ob-help">Helps you find people nearby. Type one city, and you can also share your device location (to about 1 km, never shown exactly).</p>
         <input id="ob-city" className="ob-input" value={location} onChange={e => setLocation(e.target.value)}
           placeholder="e.g. Bengaluru" autoComplete="address-level2" maxLength={100} />
-        <button type="button" className="ob-link" onClick={useDeviceLocation} disabled={gps === 'asking' || gps === 'saved'}
+        <button type="button" className="ob-link" onClick={shareDeviceLocation} disabled={gps === 'asking' || gps === 'saved'}
           style={{ marginTop: 8, background: 'none', border: 'none', padding: 0, color: 'var(--accent, #157A6E)', fontWeight: 600, cursor: 'pointer' }}>
           {gps === 'saved' ? 'Device location added' : gps === 'asking' ? 'Finding your location…' : 'Use my device location'}
         </button>
