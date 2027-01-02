@@ -7301,9 +7301,9 @@ function ageOn(birthDate, now) {
 async function saveWithoutMissing(updates, save) {
   const r = await save(updates);
   if (!isMissingSchema(r.error)) return r;
-  const { birth_date, gender, company_public, ...rest } = updates;
+  const { birth_date, gender, company_public, news_reminders, ...rest } = updates;
   if (Object.keys(rest).length === Object.keys(updates).length) return r; // something else is missing
-  console.error('[profile] columns missing, apply migrations 031 and 032:', r.error.message);
+  console.error('[profile] columns missing, apply migrations 031, 032 and 034:', r.error.message);
   return save(rest);
 }
 
@@ -7395,6 +7395,12 @@ app.put('/api/me', auth, async (req, res) => {
     // Showing one company is no permission to show the next one typed after it was cleared.
     if (updates.company_name === null) updates.company_public = false;
 
+    // The weekly company news reminder (migration 034). Off stays off until the member turns it back on.
+    if (req.body.news_reminders !== undefined) {
+      if (typeof req.body.news_reminders !== 'boolean') return res.status(400).json({ error: 'news_reminders must be true or false' });
+      updates.news_reminders = req.body.news_reminders;
+    }
+
     if (whyNowOnFor(user)) {
       const checked = whyNow.validateProfileFields(req.body, user, Date.now());
       if (checked.error) return res.status(400).json({ error: checked.error });
@@ -7432,6 +7438,11 @@ app.put('/api/me', auth, async (req, res) => {
 
     const { data: worksData } = await supabase.from('works')
       .select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+
+    // New, changed or cleared company news, or reminders switched off, answers the weekly reminder.
+    if (updates.company_update !== undefined || updates.company_name !== undefined || updates.news_reminders === false) {
+      await clearNewsReminder(user.id);
+    }
 
     const u = clean(updated);
     if (proof) u.trust_steps = trustSteps(updated, proof, CONNECTABLE);
@@ -12861,6 +12872,38 @@ app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, a
   }
 });
 
+// ── COMPANY NEWS REMINDER: answering it in the app ──
+// keep: the news stays as it is and the reminder goes. remove: the news is taken off the profile, then the same.
+// Update is done in Edit profile, whose save clears the reminder (PUT /api/me).
+async function clearNewsReminder(userId) {
+  const { error } = await supabase.from('notifications').delete().eq('user_id', userId).eq('type', 'news_reminder');
+  if (error) console.error('[NewsReminder] clear failed:', error.message);
+  return !error;
+}
+app.post('/api/notifications/news-reminder', auth, async (req, res) => {
+  try {
+    const action = req.body?.action;
+    if (action !== 'keep' && action !== 'remove') return res.status(400).json({ error: 'action must be keep or remove' });
+    let user = null;
+    if (action === 'remove') {
+      const { data, error } = await supabase.from('users').update({ company_update: null }).eq('id', req.user.id).select().single();
+      if (error) {
+        console.error('[NewsReminder] remove failed:', error.message);
+        return res.status(500).json({ error: 'That didn’t save. Please try again' });
+      }
+      authCacheInvalidate(req.user.id);
+      user = clean(data);
+    }
+    if (!(await clearNewsReminder(req.user.id)) && action === 'keep') {
+      return res.status(500).json({ error: 'That didn’t save. Please try again' });
+    }
+    res.json({ ok: true, ...(user && { user }) });
+  } catch (e) {
+    console.error('[NewsReminder] answer failed:', e.message);
+    res.status(500).json({ error: 'That didn’t save. Please try again' });
+  }
+});
+
 app.get('/api/notifications', auth, async (req, res) => {
   try {
     const { data, error } = await supabase.from('notifications')
@@ -13097,6 +13140,64 @@ async function sendConversationNudges() {
   }
 }
 
+// ── COMPANY NEWS REMINDER (weekly) ──
+// Runs hourly, but sends only in the Indian daytime. Each member with a company gets at most one reminder a week
+// (why-now.js newsReminderDue), by app push and browser push, and none while they have it switched off in their
+// profile. news_reminded_at is claimed before sending, so a restart or a second server never sends it twice.
+let _newsReminderSchemaWarned = false;
+async function sendNewsReminders() {
+  if (!WHY_NOW_ENABLED) return;
+  try {
+    const now = Date.now();
+    const istHour = new Date(now + 5.5 * 3600000).getUTCHours();
+    if (istHour < 10 || istHour >= 19) return; // no pings at night
+    const weekAgo = new Date(now - whyNow.NEWS_REMINDER_DAYS * 24 * 3600000).toISOString();
+    const { data: users, error } = await supabase.from('users')
+      .select('id, email, created_at, onboarding_stage, deleted_at, banned, company_name, company_update, news_reminders, news_reminded_at')
+      .eq('onboarding_stage', 'complete')
+      .eq('news_reminders', true)
+      .not('company_name', 'is', null)
+      .is('deleted_at', null)
+      .lt('created_at', weekAgo)
+      .or(`news_reminded_at.is.null,news_reminded_at.lt.${weekAgo}`)
+      .limit(500);
+    if (error) {
+      if (isMissingSchema(error)) {
+        if (!_newsReminderSchemaWarned) console.error('[NewsReminder] apply migrations/034_news_reminders.sql; no reminders sent until then');
+        _newsReminderSchemaWarned = true;
+        return;
+      }
+      throw error;
+    }
+    let sent = 0;
+    for (const u of users || []) {
+      if (!whyNowOnFor(u) || !whyNow.newsReminderDue(u, now)) continue;
+      // Claim it first. If another run got there since the read, nothing comes back and nothing is sent.
+      const { data: claimed, error: claimErr } = await supabase.from('users')
+        .update({ news_reminded_at: new Date(now).toISOString() })
+        .eq('id', u.id)
+        .or(`news_reminded_at.is.null,news_reminded_at.lt.${weekAgo}`)
+        .select('id');
+      if (claimErr || !claimed?.length) continue;
+      const { title, body, news } = whyNow.newsReminderText(u, now);
+      // In the app's own notifications too, so members without push see it. One at a time: last week's goes.
+      await supabase.from('notifications').delete().eq('user_id', u.id).eq('type', 'news_reminder');
+      const { error: notifErr } = await supabase.from('notifications').insert({
+        id: uuidv4(), user_id: u.id, type: 'news_reminder', actor_id: null, actor_name: null, actor_photo: null,
+        ref_id: null, ref_type: 'company_news', ref_text: news ? news.slice(0, 120) : null, // their own news, shown back to them
+        read: false, created_at: new Date(now).toISOString(),
+      });
+      if (notifErr) console.error('[NewsReminder] in-app notification failed:', notifErr.message);
+      sendPush([u.id], title, body, { screen: 'EditProfile' }).catch(() => {});
+      sendWebPush([u.id], title, body, { screen: 'EditProfile' }).catch(() => {});
+      sent++;
+    }
+    if (sent) console.log(`[NewsReminder] Sent the weekly company news reminder to ${sent} member(s)`);
+  } catch (e) {
+    console.error('[NewsReminder] Error:', e.message);
+  }
+}
+
 // ── START SERVER ──
 app.listen(PORT, () => {
   console.log(`[${new Date().toISOString()}] Server on port ${PORT}`);
@@ -13234,6 +13335,10 @@ app.listen(PORT, () => {
     runConnectedReconcile();
     setInterval(runConnectedReconcile, contactReconcileMs);
   }
+
+  // Weekly company news reminder: checked hourly, sent in the daytime, once a week per member.
+  sendNewsReminders();
+  setInterval(sendNewsReminders, 60 * 60 * 1000);
 
   // Conversation nudge: run daily
   sendConversationNudges();

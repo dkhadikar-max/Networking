@@ -60,6 +60,8 @@ export type User = {
   company_website?: string | null;
   careers_url?: string | null;
   company_update?: { text: string; source_url: string; date: string } | null;
+  // The weekly company news reminder (migration 034). Missing means on.
+  news_reminders?: boolean;
 };
 
 export type HelpMode = 'decide' | 'introduce' | 'advise';
@@ -195,7 +197,8 @@ export type LinkPreview = {
 export type CircleNotification = {
   id: string;
   user_id: string;
-  type: 'circle_collaborate' | 'circle_like' | 'circle_invite';
+  // news_reminder: the weekly company news reminder (server.js sendNewsReminders). ref_text is their own news, if any.
+  type: 'circle_collaborate' | 'circle_like' | 'circle_invite' | 'news_reminder';
   actor_id: string | null;
   actor_name: string | null;
   actor_photo: string | null;

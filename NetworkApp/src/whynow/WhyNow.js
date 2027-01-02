@@ -5,7 +5,7 @@ import api, { messageOf } from '../utils/api';
 import { Button, Chip, Chips, ErrorText, Field, say, T } from '../ui';
 import { C, F } from '../utils/theme';
 import { MONTHS } from '../utils/words';
-import { newsWanted, promptDue, snoozePrompt } from './useWhyNow';
+import { promptDue, snoozePrompt } from './useWhyNow';
 
 const day = iso => { const [, m, d] = iso.slice(0, 10).split('-'); return `${Number(d)} ${MONTHS[m - 1].slice(0, 3)}`; };
 const host = url => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
@@ -68,18 +68,18 @@ export function NewsDate({ value, onChange }) {
 }
 export const withScheme = url => (!url || /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
 
-// Asked after a match: one line about now, and optionally some company news.
+// Asked after a match: one line about now. Company news is asked for when joining (CardScreen) and in Edit profile.
 export function WhyNowPrompt({ name }) {
   const { user, setUser } = useAuth();
-  const [due, setDue] = useState(false), [open, setOpen] = useState(false), [news, setNews] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const now = user?.right_now ?? '', [f, setF] = useState({ now, company: '', text: '', link: '', date: '' }), set = k => v => { setError(''); setF(x => ({ ...x, [k]: v })); };
+  const [due, setDue] = useState(false), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const now = user?.right_now ?? '', [f, setF] = useState({ now }), set = k => v => { setError(''); setF(x => ({ ...x, [k]: v })); };
   useEffect(() => { let live = true; if (user?.why_now_enabled) promptDue(user.id).then(yes => { if (live) setDue(yes); }); return () => { live = false; }; }, [user?.id, user?.why_now_enabled]);
   if (!due) return null;
-  const close = days => { snoozePrompt(user.id, days); setDue(false); }, changed = f.now.trim() !== now, hasNews = news && !!(f.text.trim() || f.link.trim());
+  const close = days => { snoozePrompt(user.id, days); setDue(false); }, changed = f.now.trim() !== now;
   async function save() {
     setBusy(true); setError('');
     try {
-      const { data } = await api.put('/api/me', { ...(changed && { right_now: f.now.trim() }), ...(hasNews && !user.company_name && { company_name: f.company.trim() }), ...(hasNews && { company_update: { text: f.text.trim(), source_url: withScheme(f.link.trim()), date: f.date } }) });
+      const { data } = await api.put('/api/me', { right_now: f.now.trim() });
       setUser({ ...user, ...data }); close(30); say(`Saved. ${name} can see it when they open your chat.`);
     } catch (e) { setError(messageOf(e)); } finally { setBusy(false); }
   }
@@ -89,10 +89,8 @@ export function WhyNowPrompt({ name }) {
   return (
     <View style={s.prompt}>
       <Field label="Right now I’m…" help="Everyone you connect with sees this for seven days." value={f.now} onChangeText={set('now')} maxLength={140} placeholder="preparing our launch in Germany" style={{ marginBottom: 10 }} />
-      {newsWanted(user) && !news && <Button kind="quiet" label="Add company news" onPress={() => setNews(true)} />}
-      {news && <>{!user.company_name && <Field label="Company" value={f.company} onChangeText={set('company')} maxLength={80} />}<Field label="What’s new?" value={f.text} onChangeText={set('text')} maxLength={120} placeholder="Opening in Germany" /><Field label="Link to the news" value={f.link} onChangeText={set('link')} maxLength={500} autoCapitalize="none" keyboardType="url" placeholder="A LinkedIn post or web page" /><NewsDate value={f.date} onChange={set('date')} /></>}
       {!!error && <ErrorText>{error}</ErrorText>}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Button label="Save" onPress={save} busy={busy} disabled={!changed && !hasNews} style={s.small} /><Button kind="quiet" label="Skip" onPress={() => close(7)} style={s.small} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Button label="Save" onPress={save} busy={busy} disabled={!changed} style={s.small} /><Button kind="quiet" label="Skip" onPress={() => close(7)} style={s.small} /></View>
     </View>
   );
 }

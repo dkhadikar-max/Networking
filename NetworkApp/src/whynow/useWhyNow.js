@@ -9,7 +9,6 @@ const get = key => AsyncStorage.getItem(key).catch(() => null), keep = (key, val
 export const countWhyNow = metric => { api.post('/api/why-now/count', { metric }).catch(() => {}); };
 export const promptDue = async id => !(Number(await get(`byn_why_now_prompt:${id}`)) > Date.now());
 export const snoozePrompt = (id, days) => keep(`byn_why_now_prompt:${id}`, String(Date.now() + days * DAY));
-export const newsWanted = u => !u.company_update?.date || Date.now() - Date.parse(`${u.company_update.date}T00:00:00Z`) > 90 * DAY;
 
 export default function useWhyNow({ connectionId, userId, enabled, matchedAt }) {
   const id = enabled && connectionId && userId ? `${userId}:${connectionId}` : null;

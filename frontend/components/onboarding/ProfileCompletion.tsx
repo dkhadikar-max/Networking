@@ -18,9 +18,13 @@ export type ProfileSubmit = {
   company_name?: string;
 };
 export type HelpAnswer = NonNullable<User['can_help']>;
+export type NewsAnswer = NonNullable<User['company_update']>;
+
+const withScheme = (url: string) => (!url || /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Props {
-  onNext: (data: ProfileSubmit, help: HelpAnswer | null) => void;
+  onNext: (data: ProfileSubmit, help: HelpAnswer | null, news: NewsAnswer | null) => void;
   onPhotos: (photos: string[]) => void;
   loading: boolean;
   // From the signed-in user, so a resumed session shows what's already there.
@@ -34,9 +38,12 @@ interface Props {
   initialWorkingOn?: string | null;
   initialBio?: string | null;
   initialHelp?: User['can_help'];
+  /** Company news is part of Why Now, so it is only asked for when that is on for this member. */
+  askNews?: boolean;
+  initialNews?: User['company_update'];
 }
 
-export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialRole, initialCompany, initialWorkingOn, initialBio, initialHelp }: Props) {
+export default function ProfileCompletion({ onNext, onPhotos, loading, name, intent, existingPhoto, initialLocation, initialInterests = [], initialRole, initialCompany, initialWorkingOn, initialBio, initialHelp, askNews, initialNews }: Props) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(existingPhoto ?? null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -49,6 +56,9 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
   const [helpTopic, setHelpTopic] = useState(initialHelp?.topic ?? '');
   const [role, setRole] = useState(initialRole ?? '');
   const [company, setCompany] = useState(initialCompany ?? '');
+  const [news, setNews] = useState(initialNews?.text ?? '');
+  const [newsLink, setNewsLink] = useState(initialNews?.source_url ?? '');
+  const [newsDate, setNewsDate] = useState(initialNews?.date ?? '');
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -77,11 +87,23 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
   const topic = helpTopic.trim();
   const bioTrim = bio.trim();
   // Needed to join. The server checks the same four (POST /api/onboarding/profile).
+  // Company news is optional, but once started it needs all three parts (the server checks the rest).
+  const newsShown = !!askNews && !!company.trim();
+  const newsStarted = newsShown && !!(news.trim() || newsLink.trim());
+  const newsAge = newsDate ? (Date.now() - Date.parse(newsDate + 'T00:00:00Z')) / DAY_MS : NaN;
+  const newsProblem = !newsStarted ? null
+    : !news.trim() ? 'Say what the news is, or clear the link.'
+    : !newsLink.trim() ? 'Add a link to where the news was shared.'
+    : !newsDate ? 'Add the date it was announced.'
+    : newsAge < -1 ? 'The date can’t be in the future.'
+    : newsAge > 90 ? 'Pick news from the last 90 days.'
+    : null;
   const missing = [
     !photoUrl && { id: 'ob-photo-input', name: 'photo' },
     !role.trim() && { id: 'ob-role', name: 'role' },
     !workingOn.trim() && { id: 'ob-working', name: 'what you’re working on' },
     bioTrim.length < 10 && { id: 'ob-bio', name: 'bio' },
+    !!newsProblem && { id: 'ob-news', name: 'company news' },
   ].filter(m => m !== false);
   const lacks = (id: string) => tried && missing.some(m => m.id === id);
   const problem = (id: string, text: string) => lacks(id) && <p id={`${id}-error`} role="alert" className="ob-field-error">{text}</p>;
@@ -115,7 +137,8 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       profession: role.trim() || undefined,
       company_name: company.trim() || undefined,
       // "Advise" is what the question asks about; a choice made earlier in the profile editor is kept.
-    }, topic ? { modes: initialHelp?.modes?.length ? initialHelp.modes : ['advise'], topic } : null);
+    }, topic ? { modes: initialHelp?.modes?.length ? initialHelp.modes : ['advise'], topic } : null,
+    newsStarted ? { text: news.trim(), source_url: withScheme(newsLink.trim()), date: newsDate } : null);
   }
 
   return (
@@ -161,6 +184,31 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
         {problem('ob-role', 'Add your role. Student or Freelancer is fine too.')}
         <p className="ob-help" style={{ margin: '6px 2px 0' }}>Shown under your name.</p>
       </div>
+
+      {/* Company news: asked for here, once, instead of after a match (why-now.js companyLines) */}
+      {newsShown && (
+        <div className="ob-section">
+          <label className="ob-label" htmlFor="ob-news">Any news at {company.trim()}? <small>optional</small></label>
+          <p className="ob-help">Something public from the last 90 days, like a launch or a new office. People you connect with see it for seven days.</p>
+          <input id="ob-news" className="ob-input" maxLength={120} value={news} onChange={e => setNews(e.target.value)}
+            placeholder="e.g. Opened in Germany" {...invalid('ob-news')} />
+          {news.trim() && (
+            <div className="ob-pair" style={{ marginTop: 8 }}>
+              <div>
+                <label className="ob-label" htmlFor="ob-news-link">Link to the news</label>
+                <input id="ob-news-link" className="ob-input" inputMode="url" autoCapitalize="none" maxLength={500} value={newsLink}
+                  onChange={e => setNewsLink(e.target.value)} placeholder="A LinkedIn post or web page" />
+              </div>
+              <div>
+                <label className="ob-label" htmlFor="ob-news-date">When was it announced?</label>
+                <input id="ob-news-date" type="date" className="ob-input" value={newsDate} onChange={e => setNewsDate(e.target.value)} />
+              </div>
+            </div>
+          )}
+          {problem('ob-news', newsProblem ?? '')}
+          <p className="ob-help" style={{ margin: '6px 2px 0' }}>Leave out salaries, layoffs and percentages. We’ll remind you once a week to share new news. You can turn that off in your profile.</p>
+        </div>
+      )}
 
       {/* What a match insight is written from (server: why-now.js) */}
       <div className="ob-section">

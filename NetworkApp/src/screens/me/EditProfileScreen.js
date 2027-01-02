@@ -55,7 +55,7 @@ function Words({ label, items, onChange, placeholder }) {
 export default function EditProfileScreen({ navigation }) {
   const { user, setUser, refreshUser } = useAuth();
   const [f, setF] = useState(() => ({ ...Object.fromEntries([...TEXT, ...WHY].map(k => [k, user[k] ?? ''])), intent: user.intent ?? '', interests: user.interests ?? [], skills: user.skills ?? [], remote: !!user.remote, showCompany: user.company_name ? user.company_public === true : true,
-    modes: user.can_help?.modes ?? [], topic: user.can_help?.topic ?? '', news: user.company_update?.text ?? '', newsUrl: user.company_update?.source_url ?? '', newsDate: user.company_update?.date ?? '' }));
+    modes: user.can_help?.modes ?? [], topic: user.can_help?.topic ?? '', news: user.company_update?.text ?? '', newsUrl: user.company_update?.source_url ?? '', newsDate: user.company_update?.date ?? '', newsReminders: user.news_reminders !== false }));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [leaving, setLeaving] = useState(null), clean = useRef(JSON.stringify(f)), done = useRef(false);
   const set = part => { setError(''); setF(x => ({ ...x, ...part })); }, dirty = JSON.stringify(f) !== clean.current;
   useEffect(() => navigation.addListener('beforeRemove', e => { if (done.current || !dirty) return; e.preventDefault(); setLeaving(e.data.action); }), [navigation, dirty]);
@@ -66,7 +66,7 @@ export default function EditProfileScreen({ navigation }) {
     const t = Object.fromEntries(TEXT.map(k => [k, f[k].trim()]));
     try {
       const { data } = await api.put('/api/me', { ...t, linkedin: withScheme(t.linkedin), website: withScheme(t.website), instagram: t.instagram.replace(/^@/, ''), intent: f.intent, interests: f.interests, skills: f.skills, remote: f.remote, company_public: f.showCompany && !!t.company_name,
-        ...(user.why_now_enabled && { right_now: f.right_now.trim(), can_help: { modes: f.modes, topic: f.topic.trim() }, company_website: withScheme(f.company_website.trim()), careers_url: withScheme(f.careers_url.trim()), company_update: { text: f.news.trim(), source_url: withScheme(f.newsUrl.trim()), date: f.newsDate } }) });
+        ...(user.why_now_enabled && { right_now: f.right_now.trim(), can_help: { modes: f.modes, topic: f.topic.trim() }, company_website: withScheme(f.company_website.trim()), careers_url: withScheme(f.careers_url.trim()), company_update: { text: f.news.trim(), source_url: withScheme(f.newsUrl.trim()), date: f.newsDate }, news_reminders: f.newsReminders }) });
       done.current = true; setUser({ ...user, ...data }); refreshUser().catch(() => {}); navigation.goBack(); say('Profile saved');
     } catch (e) { setError(messageOf(e)); }
     finally { setBusy(false); }
@@ -99,7 +99,8 @@ export default function EditProfileScreen({ navigation }) {
         {line('topic', 'With what?', { maxLength: 60, placeholder: 'e.g. customer onboarding' })}
         {line('company_website', 'Company website', { ...url, placeholder: 'company.com' })}{line('careers_url', 'Careers page', { ...url, placeholder: 'company.com/careers' })}
         {line('news', 'Company news', { maxLength: 120, placeholder: 'e.g. Launched a driver app', help: 'Something public from the last 90 days. Leave out salaries, layoffs and percentages.' })}
-        {!!f.news.trim() && <>{line('newsUrl', 'Link to the news', { ...url, placeholder: 'A LinkedIn post or web page' })}<NewsDate value={f.newsDate} onChange={newsDate => set({ newsDate })} /></>}</View>}
+        {!!f.news.trim() && <>{line('newsUrl', 'Link to the news', { ...url, placeholder: 'A LinkedIn post or web page' })}<NewsDate value={f.newsDate} onChange={newsDate => set({ newsDate })} /></>}
+        {!!f.company_name.trim() && <View style={{ marginBottom: 18 }}><Tick on={f.newsReminders} label="Remind me once a week to share company news" onPress={() => set({ newsReminders: !f.newsReminders })} /></View>}</View>}
       <T kind="heading" style={{ marginBottom: 14 }}>Links</T>
       {line('linkedin', 'LinkedIn', { ...url, placeholder: 'linkedin.com/in/yourname' })}{line('website', 'Website', { ...url, placeholder: 'yoursite.com' })}{line('instagram', 'Instagram', { autoCapitalize: 'none', autoCorrect: false, maxLength: 60, placeholder: 'yourname' })}
       <Sheet open={!!leaving} onClose={() => setLeaving(null)} title="Leave without saving?" footer={<View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}><Button kind="line" label="Leave" onPress={() => { done.current = true; const go = leaving; setLeaving(null); navigation.dispatch(go); }} style={{ flex: 1 }} /><Button label="Keep editing" onPress={() => setLeaving(null)} style={{ flex: 1.4 }} /></View>}><T>Your changes to the text will be lost. Photos are already saved.</T></Sheet>

@@ -13,7 +13,7 @@ import { canConnect } from '@/lib/profileStrength';
 import { takeTripResult } from '@/lib/connect';
 import ConfirmWhoYouAre from '@/components/onboarding/ConfirmWhoYouAre';
 import IntentSelector, { type GoalAnswer } from '@/components/onboarding/IntentSelector';
-import ProfileCompletion, { type HelpAnswer, type ProfileSubmit } from '@/components/onboarding/ProfileCompletion';
+import ProfileCompletion, { type HelpAnswer, type NewsAnswer, type ProfileSubmit } from '@/components/onboarding/ProfileCompletion';
 import SuggestedConnections from '@/components/onboarding/SuggestedConnections';
 
 // Value-first onboarding (2026-11-30 redesign):
@@ -109,7 +109,7 @@ export default function OnboardingPage() {
     } finally { setLoading(false); }
   }
 
-  async function submitProfile(data: ProfileSubmit, help: HelpAnswer | null) {
+  async function submitProfile(data: ProfileSubmit, help: HelpAnswer | null, news: NewsAnswer | null) {
     setLoading(true); setError(null);
     try {
       await apiPost('/api/onboarding/profile', data);
@@ -118,8 +118,14 @@ export default function OnboardingPage() {
       // "You're in" shows now. The matches and the saved profile arrive behind it.
       apiGet<{ profiles?: DiscoverProfile[] }>('/api/discover?limit=3')
         .then(r => setSuggestions((r.profiles ?? []).slice(0, 3)), () => setSuggestions([]));
-      (help ? apiPut<User>('/api/me', { can_help: help }) : apiGet<User>('/api/me'))
-        .then(setUser, () => { if (help) setError('We couldn’t save what you can give advice on. You can add it in your profile.'); });
+      // After the profile, so the company it belongs to is already saved.
+      const extra = { ...(help && { can_help: help }), ...(news && { company_update: news }) };
+      (Object.keys(extra).length ? apiPut<User>('/api/me', extra) : apiGet<User>('/api/me'))
+        .then(setUser, (err: unknown) => {
+          const why = err instanceof Error && err.message ? ` (${err.message.replace(/[.\s]+$/, '')})` : '';
+          if (news) setError(`We couldn’t save your company news${why}. You can add it in your profile.`);
+          else if (help) setError('We couldn’t save what you can give advice on. You can add it in your profile.');
+        });
       track('onboarding_complete');
       setStep('done');
     } catch (e) {
@@ -199,6 +205,8 @@ export default function OnboardingPage() {
                     initialWorkingOn={user.working_on}
                     initialBio={user.bio}
                     initialHelp={user.can_help}
+                    askNews={user.why_now_enabled}
+                    initialNews={user.company_update}
                   />
                 )}
 

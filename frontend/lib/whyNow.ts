@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost } from '@/lib/api';
-import type { User, WhyNowInsight } from '@/lib/types';
+import type { WhyNowInsight } from '@/lib/types';
 
 const CACHE_PREFIX = 'byn_why_now:';
 const OUTCOME_PREFIX = 'byn_why_now_outcome:';
@@ -61,12 +61,7 @@ export function promptDue(userId: string): boolean {
 export function snoozePrompt(userId: string, days: number) {
   try { localStorage.setItem(PROMPT_PREFIX + userId, String(Date.now() + days * DAY_MS)); } catch { /* may be asked again */ }
 }
-/** News over 90 days old is no longer shown (why-now.js UPDATE_MAX_AGE_DAYS), so it is worth asking again. */
-export function companyNewsWanted(user: User): boolean {
-  const date = user.company_update?.date;
-  return !date || Date.now() - Date.parse(date + 'T00:00:00Z') > 90 * DAY_MS;
-}
-type PromptDraft = { form: { now: string; company: string; news: string; link: string; date: string }; newsOpen: boolean };
+type PromptDraft = { form: { now: string } };
 /** Unsaved answers, in memory only. */
 export const promptDraft = new Map<string, PromptDraft>();
 
