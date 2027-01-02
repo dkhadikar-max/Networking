@@ -35,6 +35,8 @@ self.addEventListener('notificationclick', function (event) {
     url = '/likes';
   } else if (data.screen === 'Profile') {
     url = '/profile';
+  } else if (data.screen === 'EditProfile') {
+    url = '/profile?edit=1';
   }
 
   event.waitUntil(

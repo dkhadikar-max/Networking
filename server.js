@@ -7439,6 +7439,11 @@ app.put('/api/me', auth, async (req, res) => {
     const { data: worksData } = await supabase.from('works')
       .select('*').eq('user_id', user.id).order('created_at', { ascending: false });
 
+    // New, changed or cleared company news, or reminders switched off, answers the weekly reminder.
+    if (updates.company_update !== undefined || updates.company_name !== undefined || updates.news_reminders === false) {
+      await clearNewsReminder(user.id);
+    }
+
     const u = clean(updated);
     if (proof) u.trust_steps = trustSteps(updated, proof, CONNECTABLE);
     u.works = worksData || [];
@@ -12867,6 +12872,38 @@ app.post('/api/circles/posts/:id/collaborate', circleGroupActionLimiter, auth, a
   }
 });
 
+// ── COMPANY NEWS REMINDER: answering it in the app ──
+// keep: the news stays as it is and the reminder goes. remove: the news is taken off the profile, then the same.
+// Update is done in Edit profile, whose save clears the reminder (PUT /api/me).
+async function clearNewsReminder(userId) {
+  const { error } = await supabase.from('notifications').delete().eq('user_id', userId).eq('type', 'news_reminder');
+  if (error) console.error('[NewsReminder] clear failed:', error.message);
+  return !error;
+}
+app.post('/api/notifications/news-reminder', auth, async (req, res) => {
+  try {
+    const action = req.body?.action;
+    if (action !== 'keep' && action !== 'remove') return res.status(400).json({ error: 'action must be keep or remove' });
+    let user = null;
+    if (action === 'remove') {
+      const { data, error } = await supabase.from('users').update({ company_update: null }).eq('id', req.user.id).select().single();
+      if (error) {
+        console.error('[NewsReminder] remove failed:', error.message);
+        return res.status(500).json({ error: 'That didn’t save. Please try again' });
+      }
+      authCacheInvalidate(req.user.id);
+      user = clean(data);
+    }
+    if (!(await clearNewsReminder(req.user.id)) && action === 'keep') {
+      return res.status(500).json({ error: 'That didn’t save. Please try again' });
+    }
+    res.json({ ok: true, ...(user && { user }) });
+  } catch (e) {
+    console.error('[NewsReminder] answer failed:', e.message);
+    res.status(500).json({ error: 'That didn’t save. Please try again' });
+  }
+});
+
 app.get('/api/notifications', auth, async (req, res) => {
   try {
     const { data, error } = await supabase.from('notifications')
@@ -13142,9 +13179,17 @@ async function sendNewsReminders() {
         .or(`news_reminded_at.is.null,news_reminded_at.lt.${weekAgo}`)
         .select('id');
       if (claimErr || !claimed?.length) continue;
-      const { title, body } = whyNow.newsReminderText(u);
-      sendPush([u.id], title, body, { screen: 'Profile' }).catch(() => {});
-      sendWebPush([u.id], title, body, { screen: 'Profile' }).catch(() => {});
+      const { title, body, news } = whyNow.newsReminderText(u, now);
+      // In the app's own notifications too, so members without push see it. One at a time: last week's goes.
+      await supabase.from('notifications').delete().eq('user_id', u.id).eq('type', 'news_reminder');
+      const { error: notifErr } = await supabase.from('notifications').insert({
+        id: uuidv4(), user_id: u.id, type: 'news_reminder', actor_id: null, actor_name: null, actor_photo: null,
+        ref_id: null, ref_type: 'company_news', ref_text: news ? news.slice(0, 120) : null, // their own news, shown back to them
+        read: false, created_at: new Date(now).toISOString(),
+      });
+      if (notifErr) console.error('[NewsReminder] in-app notification failed:', notifErr.message);
+      sendPush([u.id], title, body, { screen: 'EditProfile' }).catch(() => {});
+      sendWebPush([u.id], title, body, { screen: 'EditProfile' }).catch(() => {});
       sent++;
     }
     if (sent) console.log(`[NewsReminder] Sent the weekly company news reminder to ${sent} member(s)`);

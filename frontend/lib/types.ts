@@ -197,7 +197,8 @@ export type LinkPreview = {
 export type CircleNotification = {
   id: string;
   user_id: string;
-  type: 'circle_collaborate' | 'circle_like' | 'circle_invite';
+  // news_reminder: the weekly company news reminder (server.js sendNewsReminders). ref_text is their own news, if any.
+  type: 'circle_collaborate' | 'circle_like' | 'circle_invite' | 'news_reminder';
   actor_id: string | null;
   actor_name: string | null;
   actor_photo: string | null;

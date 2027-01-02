@@ -25,10 +25,16 @@ check('not due: shared news 2 days ago', !W.newsReminderDue({ ...base, company_u
 check('due: last news is 10 days old', W.newsReminderDue({ ...base, company_update: { text: 'x', source_url: 'https://a.com', date: dateAgo(10) } }, NOW));
 check('not due: unreadable join date and never reminded', !W.newsReminderDue({ ...base, created_at: 'nope' }, NOW));
 check('not due: no user', !W.newsReminderDue(null, NOW));
-const t = W.newsReminderText(base);
+const shown = { ...base, company_update: { text: 'Opened in Germany', source_url: 'https://tallyroute.example.com/de', date: dateAgo(20) } };
+const a = W.newsReminderText(shown, NOW);
+check('news still shown: asks whether it is still relevant', a.title === 'Is your Tallyroute news still relevant?' && a.news === 'Opened in Germany');
+check('news still shown: body quotes it and offers keep, update, remove', /Opened in Germany/.test(a.body) && /Keep it, update it or remove it/.test(a.body));
+const old = W.newsReminderText({ ...base, company_update: { ...shown.company_update, date: dateAgo(120) } }, NOW);
+check('news too old to show: asks for new news instead', old.news === null && /this week\?$/.test(old.title));
+const t = W.newsReminderText(base, NOW);
 check('title names the company', t.title === 'Any news at Tallyroute this week?');
 check('body says how to turn it off', /turn this reminder off/.test(t.body));
-check('no dashes in the copy', !/[—–]/.test(t.title + t.body));
+check('no dashes in the copy', !/[—–]/.test(t.title + t.body + a.title + a.body));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -447,10 +447,20 @@ export function newsReminderDue(user, now) {
   const age = updateAgeDays(user.company_update?.date, now);
   return age === null || age >= NEWS_REMINDER_DAYS;
 }
-export function newsReminderText(user) {
+export function newsReminderText(user, now = Date.now()) {
   const company = tidy(user?.company_name, 80) || 'your company';
+  // Their news is still shown to matches: ask whether it still holds. Otherwise ask for some.
+  const shown = companyLines(user, now)[0];
+  if (shown) {
+    return {
+      title: `Is your ${company} news still relevant?`,
+      body: `“${shown.text}” is what people you connect with see. Keep it, update it or remove it.`,
+      news: shown.text,
+    };
+  }
   return {
     title: `Any news at ${company} this week?`,
     body: 'Add it to your profile so the people you connect with see what’s new. You can turn this reminder off in your profile.',
+    news: null,
   };
 }

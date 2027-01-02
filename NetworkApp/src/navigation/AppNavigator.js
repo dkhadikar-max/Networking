@@ -61,6 +61,7 @@ export default function AppNavigator() {
       else if (to === 'Circles') { if (groupId) nav.navigate('Circle', { id: groupId }); else nav.navigate(postId ? 'Notifications' : 'Tabs', postId ? undefined : { screen: 'Circles' }); }
       else if (to === 'LikedMe') nav.navigate('Tabs', { screen: 'Likes' });
       else if (to === 'ProfileComplete' || to === 'Profile') nav.navigate('Tabs', { screen: 'Profile' });
+      else if (to === 'EditProfile') nav.navigate('EditProfile');
     });
     return () => sub.remove();
   }, [joined]);

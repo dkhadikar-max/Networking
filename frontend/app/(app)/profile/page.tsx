@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import ProfileView from '@/components/profile/ProfileView';
 import ProfileEdit from '@/components/profile/ProfileEdit';
@@ -9,6 +9,13 @@ import type { User } from '@/lib/types';
 export default function OwnProfilePage() {
   const { user, setUser } = useAuth();
   const [editing, setEditing] = useState(false);
+  // /profile?edit=1 (the weekly company news reminder) opens the editor straight away.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('edit') !== '1') return;
+    setEditing(true);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
 
   if (!user) return null;
 
