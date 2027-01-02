@@ -108,6 +108,11 @@ tbody td{padding:11px 14px;vertical-align:middle}
    so content past the viewport edge was simply unreachable, not just
    visually tight. Fixed above (login-box/tabs/.sh/.sb/.tw) for widths
    down to ~360px; this block trims header chrome further at <=480px. */
+/* Heatmap (2027-01-02) */
+.heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;font-size:10px;color:var(--muted)}
+.heat .hc{height:16px;border-radius:2px;background:var(--card)}
+.heat .hl2{display:flex;align-items:center}
+.heat .hh{text-align:center}
 /* Filters (2027-01-02) */
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px}
 .filters select{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 10px;font-size:13px;outline:none}
@@ -207,6 +212,7 @@ tbody td{padding:11px 14px;vertical-align:middle}
         <select id="f-stopped" onchange="applyUserFilters()" aria-label="Where they stopped"><option value="">Any step</option><option value="email">Before confirming email</option><option value="goal">At step 1: goal</option><option value="profile">At profile step</option><option value="nophoto">At profile step, no photo</option></select>
         <select id="f-plan" onchange="applyUserFilters()" aria-label="Plan"><option value="">Free and Premium</option><option value="premium">Premium</option><option value="free">Free</option></select>
         <select id="f-joined" onchange="applyUserFilters()" aria-label="Joined"><option value="">Joined any time</option><option value="1">Joined today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+        <select id="f-swipe" onchange="applyUserFilters()" aria-label="Swiping"><option value="">Swiping or not</option><option value="7">Swiped in last 7 days</option><option value="lapsed">Swiped before, not in 7 days</option><option value="never">Never swiped</option></select>
         <select id="f-place" onchange="applyUserFilters()" aria-label="Location"><option value="">Anywhere</option></select>
         <select id="f-verified" onchange="applyUserFilters()" aria-label="Checked by BYN"><option value="">Checked or not</option><option value="yes">Checked by BYN</option><option value="no">Not checked</option></select>
         <button class="clear" onclick="clearUserFilters()">Clear filters</button>
@@ -630,6 +636,11 @@ function placeOf(u){
   }
   u._place=p;return p;
 }
+function swipeLabel(u){
+  if(!ENG||!ENG.per_member||!u.is_active)return'';
+  const m=ENG.per_member[u.id];if(!m)return'Never swiped';
+  return`Swipes: ${m.swipes} (${Math.round(m.right/m.swipes*100)}% likes), last ${timeAgo(m.last)}`;
+}
 function placeLabel(u){
   const p=placeOf(u);if(!p)return'';
   if(p.source==='gps')return p.city?`Near ${p.city}, ${p.country} (device location)`:p.country?`${p.country} (device location)`:'Device location, far from listed cities';
@@ -667,7 +678,7 @@ const daysAgo=n=>Date.now()-n*864e5;
 function withinDays(iso,n){if(!n)return true;if(!iso)return false;const t=new Date(iso).getTime();return n==='1'?new Date(iso).toDateString()===new Date().toDateString():t>=daysAgo(Number(n))}
 function val(id){return document.getElementById(id).value}
 function applyUserFilters(){
-  const q=val('user-search').toLowerCase().trim(),st=val('f-status'),sp=val('f-stopped'),pl=val('f-plan'),jn=val('f-joined'),vf=val('f-verified'),pf=val('f-place');
+  const q=val('user-search').toLowerCase().trim(),st=val('f-status'),sp=val('f-stopped'),pl=val('f-plan'),jn=val('f-joined'),vf=val('f-verified'),pf=val('f-place'),sw=val('f-swipe');
   renderUsers(allUsers.filter(u=>{
     if(q&&![u.name,u.email,u.id,u.location].some(v=>String(v||'').toLowerCase().includes(q)))return false;
     if(st==='active'&&!u.is_active)return false;
@@ -682,10 +693,12 @@ function applyUserFilters(){
     if(vf==='yes'&&!checked)return false;
     if(vf==='no'&&checked)return false;
     if(!matchesPlace(u,pf))return false;
+    if(sw&&ENG&&ENG.per_member){const m=ENG.per_member[u.id],recent=m&&m.last&&new Date(m.last).getTime()>=daysAgo(7);
+      if(sw==='7'&&!recent)return false;if(sw==='lapsed'&&(!m||recent))return false;if(sw==='never'&&m)return false}
     return true;
   }));
 }
-function clearUserFilters(){['user-search','f-status','f-stopped','f-plan','f-joined','f-verified','f-place'].forEach(id=>document.getElementById(id).value='');applyUserFilters()}
+function clearUserFilters(){['user-search','f-status','f-stopped','f-plan','f-joined','f-verified','f-place','f-swipe'].forEach(id=>document.getElementById(id).value='');applyUserFilters()}
 function filterUsers(){applyUserFilters()}
 function renderUsers(users){
   const tb=document.getElementById('users-tbody');
@@ -711,7 +724,7 @@ function renderUsers(users){
     const stoppedAt={email:'Stopped before confirming email',goal:'Stopped at step 1: goal',profile:'Stopped at profile step',nophoto:'Stopped at profile step (no photo yet)'}[stopStep(u)]||'';
     const tr=u.trust_score||0;
     return`<tr id="row-${u.id}">
-      <td><div class="un">${esc(u.name||'Unnamed')}</div><div class="ue">${esc(u.email||'')}</div>${placeLabel(u)?`<div class="ue">${esc(placeLabel(u))}</div>`:''}</td>
+      <td><div class="un">${esc(u.name||'Unnamed')}</div><div class="ue">${esc(u.email||'')}</div>${placeLabel(u)?`<div class="ue">${esc(placeLabel(u))}</div>`:''}${swipeLabel(u)?`<div class="ue">${esc(swipeLabel(u))}</div>`:''}</td>
       <td>${badges}${stoppedAt?`<div class="ue" style="margin-top:4px">${esc(stoppedAt)}</div>`:''}</td>
       <td><div class="tb"><div class="tf" style="width:${Math.min(tr,100)}%"></div></div><div class="tv">${tr}/100</div></td>
       <td>${timeAgo(u.last_active)}</td>
@@ -1344,11 +1357,24 @@ function stackBar(parts){
 }
 const legend=items=>`<div class="legend">${items.map(i=>`<span><i style="background:${i.color}"></i>${esc(i.label)}</span>`).join('')}</div>`;
 const sum=a=>a.reduce((x,y)=>x+y,0);
+let ENG=null;
+async function loadEngagement(){
+  try{ENG=await apiCall('GET','/api/admin/engagement?days='+RANGE)}catch(e){ENG={error:e.message}}
+  if(allUsers.length)applyUserFilters();
+  return ENG;
+}
+function heatmap(h){
+  const max=Math.max(1,...h.flat()),days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  let g='<div class="heat"><span></span>'+Array.from({length:24},(_,i)=>`<span class="hh">${i%3===0?i:''}</span>`).join('');
+  h.forEach((row,d)=>{g+=`<span class="hl2">${days[d]}</span>`+row.map((v,hr)=>`<span class="hc" title="${days[d]} ${hr}:00 to ${hr+1}:00 IST: ${v}" style="${v?`background:rgba(20,184,166,${(0.15+0.85*v/max).toFixed(2)})`:''}"></span>`).join('')});
+  return g+'</div>';
+}
+function busiest(h){let best=[0,0,-1];h.forEach((r,d)=>r.forEach((v,hr)=>{if(v>best[2])best=[d,hr,v]}));if(best[2]<=0)return'';const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];return`Busiest: ${days[best[0]]} ${best[1]}:00 to ${best[1]+1}:00 IST`}
 async function loadTrends(){
   const el=document.getElementById('charts');
   el.innerHTML='<div class="chart"><div class="empty"><span class="spinner"></span></div></div>';
   try{
-    const t=await apiCall('GET','/api/admin/trends?days='+RANGE);
+    const [t,e]=await Promise.all([apiCall('GET','/api/admin/trends?days='+RANGE),loadEngagement()]);
     const cards=[];
     cards.push(`<div class="chart"><h3>Sign-ups per day</h3><div class="cs">${sum(t.signups)} joined, ${sum(t.finished)} finished signing up in the last ${RANGE} days</div>${barChart(t.days,[{name:'joined',color:C.teal,values:t.signups},{name:'finished sign-up',color:C.purple,values:t.finished}])}${legend([{color:C.teal,label:'Joined'},{color:C.purple,label:'Finished sign-up'}])}</div>`);
     const curs=Object.keys(t.revenue||{});
@@ -1358,6 +1384,10 @@ async function loadTrends(){
     cards.push(`<div class="chart"><h3>Paid orders per day</h3><div class="cs">${sum(t.paid_orders)} in the last ${RANGE} days</div>${barChart(t.days,[{name:'orders',color:C.amber,values:t.paid_orders}])}</div>`);
     const ls=t.last_seen||{};const parts=[{name:'Today',value:ls.today||0,color:C.green},{name:'This week',value:ls.week||0,color:C.teal},{name:'This month',value:ls.month||0,color:C.blue},{name:'Longer ago',value:ls.older||0,color:C.muted}];
     cards.push(`<div class="chart"><h3>When members were last seen</h3><div class="cs">All ${ls.total||0} members, right now</div>${stackBar(parts)}${legend(parts.map(p=>({color:p.color,label:`${p.name}: ${p.value}`})))}</div>`);
+    if(e&&!e.error){
+      cards.push(`<div class="chart"><h3>Swipes per day</h3><div class="cs">${e.swipers_in_range} members swiped in the last ${RANGE} days (${e.swipers_7d} in the last 7). ${Math.max(0,e.joined_members-e.ever_swiped)} of ${e.joined_members} joined members have never swiped.</div>${barChart(e.days,[{name:'likes',color:C.teal,values:e.swipes_right},{name:'passes',color:C.muted,values:e.swipes_left}])}${legend([{color:C.teal,label:'Likes'},{color:C.muted,label:'Passes'}])}</div>`);
+      cards.push(`<div class="chart"><h3>When members are active (India time)</h3><div class="cs">Swipes and messages sent, by weekday and hour, last ${RANGE} days. ${esc(busiest(e.heat_ist))}</div>${heatmap(e.heat_ist)}</div>`);
+    }else if(e&&e.error)cards.push(`<div class="chart"><h3>Swiping</h3><div class="cs">Couldn't load: ${esc(e.error)}</div></div>`);
     el.innerHTML=cards.join('');
   }catch(e){el.innerHTML=`<div class="chart"><div class="empty">Charts failed: ${esc(e.message)}</div></div>`}
 }

@@ -9804,6 +9804,67 @@ app.get('/api/admin/trends', adminAuth, async (req, res) => {
   }
 });
 
+// Swiping and when members are active, for the admin page (2027-01-02). Read-only, from what BYN already keeps:
+// swipes (one row per pair, created_at moves to the latest swipe on that pair) and messages. There is no record
+// of app opens, so "active times" means when members swiped or sent messages, counted by hour and weekday in
+// India time (UTC+5:30). Message text is never read, only sender_id and created_at.
+const IST_OFFSET_MS = 330 * 60 * 1000;
+app.get('/api/admin/engagement', adminAuth, async (req, res) => {
+  try {
+    const days = Math.min(90, Math.max(7, parseInt(req.query.days, 10) || 30));
+    const now = Date.now();
+    const start = new Date(new Date(now).setUTCHours(0, 0, 0, 0) - (days - 1) * 86400000);
+    const keys = Array.from({ length: days }, (_, i) => new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10));
+    const [allSwipes, msgs, members] = await Promise.all([
+      supabase.from('swipes').select('from_user, direction, created_at').limit(200000),
+      supabase.from('messages').select('sender_id, created_at').gte('created_at', start.toISOString()).limit(200000),
+      supabase.from('users').select('*', { count: 'exact', head: true }).is('deleted_at', null).eq('onboarding_stage', 'complete'),
+    ]);
+    for (const r of [allSwipes, msgs, members]) if (r.error) throw r.error;
+
+    const right = Object.fromEntries(keys.map(k => [k, 0])), left = Object.fromEntries(keys.map(k => [k, 0]));
+    const perMember = {};            // user id -> { swipes, right, last }  (all time)
+    const heat = Array.from({ length: 7 }, () => Array(24).fill(0)); // [weekday Mon=0][hour] in IST
+    const swipedIn7 = new Set(), swipedInRange = new Set();
+    const week = now - 7 * 86400000, startMs = start.getTime();
+    const addHeat = iso => {
+      const t = new Date(iso).getTime(); if (!Number.isFinite(t) || t < startMs) return;
+      const d = new Date(t + IST_OFFSET_MS);
+      heat[(d.getUTCDay() + 6) % 7][d.getUTCHours()] += 1;
+    };
+    for (const w of allSwipes.data || []) {
+      const m = perMember[w.from_user] || (perMember[w.from_user] = { swipes: 0, right: 0, last: null });
+      m.swipes += 1; if (w.direction === 'right') m.right += 1;
+      if (!m.last || w.created_at > m.last) m.last = w.created_at;
+      const t = new Date(w.created_at).getTime();
+      if (t >= week) swipedIn7.add(w.from_user);
+      if (t >= startMs) {
+        swipedInRange.add(w.from_user);
+        const k = String(w.created_at).slice(0, 10);
+        if (k in right) (w.direction === 'right' ? right : left)[k] += 1;
+        addHeat(w.created_at);
+      }
+    }
+    const messagers = new Set();
+    for (const m of msgs.data || []) { messagers.add(m.sender_id); addHeat(m.created_at); }
+    res.json({
+      days: keys,
+      swipes_right: keys.map(k => right[k]),
+      swipes_left: keys.map(k => left[k]),
+      swipers_7d: swipedIn7.size,
+      swipers_in_range: swipedInRange.size,
+      messagers_in_range: messagers.size,
+      joined_members: members.count || 0,
+      ever_swiped: Object.keys(perMember).length,
+      per_member: perMember,
+      heat_ist: heat,
+    });
+  } catch (e) {
+    console.error('Admin engagement error:', e.message || e);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Read-only view of payment records and the refund / dispute ledger (migration 027), so a refund or
 // chargeback can be seen and reconciled without database access. No write endpoint by design.
 app.get('/api/admin/payments', adminAuth, async (req, res) => {
