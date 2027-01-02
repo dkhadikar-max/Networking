@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { apiUpload } from '@/lib/api';
+import { apiUpload, apiPut } from '@/lib/api';
 import { shrinkPhoto } from '@/lib/shrinkPhoto';
 import type { User } from '@/lib/types';
 import OpportunityTags from './OpportunityTags';
@@ -42,6 +42,22 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [location, setLocation] = useState(initialLocation ?? '');
+  // Optional device location, rounded to about 1 km (the privacy policy's wording; the server rounds the same way).
+  // It is what BYN uses for "near you" and for the admin location filter; the typed city is still what others see.
+  const [gps, setGps] = useState<'idle' | 'asking' | 'saved' | 'blocked' | 'failed'>('idle');
+  function useDeviceLocation() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) { setGps('failed'); return; }
+    setGps('asking');
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
+        const round = (n: number) => Math.round(n * 100) / 100;
+        try { await apiPut('/api/me', { lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) }); setGps('saved'); }
+        catch { setGps('failed'); }
+      },
+      err => setGps(err.code === err.PERMISSION_DENIED ? 'blocked' : 'failed'),
+      { timeout: 15000, maximumAge: 600000 },
+    );
+  }
   const [interests, setInterests] = useState<string[]>(initialInterests);
   const [bio, setBio] = useState(initialBio ?? '');
   const [tried, setTried] = useState(false); // pressed the button with something missing
@@ -188,9 +204,15 @@ export default function ProfileCompletion({ onNext, onPhotos, loading, name, int
       {/* City */}
       <div className="ob-section">
         <label className="ob-label" htmlFor="ob-city">Where are you based? <small>{location.trim() ? '' : 'needed to connect'}</small></label>
-        <p className="ob-help">Helps you find people nearby. City is enough.</p>
+        <p className="ob-help">Helps you find people nearby. Type one city, and you can also share your device location (to about 1 km, never shown exactly).</p>
         <input id="ob-city" className="ob-input" value={location} onChange={e => setLocation(e.target.value)}
           placeholder="e.g. Bengaluru" autoComplete="address-level2" maxLength={100} />
+        <button type="button" className="ob-link" onClick={useDeviceLocation} disabled={gps === 'asking' || gps === 'saved'}
+          style={{ marginTop: 8, background: 'none', border: 'none', padding: 0, color: 'var(--accent, #157A6E)', fontWeight: 600, cursor: 'pointer' }}>
+          {gps === 'saved' ? 'Device location added' : gps === 'asking' ? 'Finding your location…' : 'Use my device location'}
+        </button>
+        {gps === 'blocked' && <p className="ob-help" role="status">Location is blocked for this site. You can allow it in your browser settings, or just type your city.</p>}
+        {gps === 'failed' && <p className="ob-help" role="status">We couldn’t get your location. Typing your city is enough.</p>}
       </div>
 
       {/* Interests */}
